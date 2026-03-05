@@ -120,7 +120,7 @@ from .file import touch_if_not_exists
 
 ## Pull Requests
 
-Use the pull request template provided. All checklist items must be addressed before requesting review.
+Branch from `main`, open a PR back to `main`. Use the pull request template provided. All checklist items must be addressed before requesting review.
 
 ## Commit Messages — Conventional Commits
 
