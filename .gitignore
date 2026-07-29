@@ -136,3 +136,7 @@ dmypy.json
 .swn
 .sublime-project
 .sublime-workspace
+
+# Generated test / lock files
+test_scaffold.yml
+uv.lock
