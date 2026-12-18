@@ -48,7 +48,7 @@ flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statist
 
 ### General
 
-- Python 3.10+
+- Python 3.11+
 - Max line length: **127 characters**
 - No auto-formatter (black, isort). Follow PEP 8 manually, consistent with existing code.
 - No f-strings. Use `+` for string concatenation:
