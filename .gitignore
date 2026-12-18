@@ -137,13 +137,28 @@ dmypy.json
 .sublime-project
 .sublime-workspace
 
-# AI tools
-AGENTS.md
-
 # Generated test / lock files
 test_scaffold.yml
 uv.lock
+
+# AI tools / agents / plugins (never commit)
+AGENTS.md
+AGENT.md
 CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+.claude/
+.claude-plugin/
+.mcp.json
+.agents/
+.gemini/
+.codex/
+.kiro/
+.junie/
+.amazonq/
+.kilocode/
+.augment/
+.trae/
 .cursor/
 .cursorignore
 .cursorindexingignore
@@ -151,8 +166,10 @@ CLAUDE.md
 .aider*
 .opencode/
 opencode.json
-.claude/
 .github/copilot-instructions.md
+.github/instructions/
+.github/prompts/
+.github/chatmodes/
 .continue/
 .codeium/
 .tabnine/
