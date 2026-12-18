@@ -141,7 +141,7 @@ dmypy.json
 test_scaffold.yml
 uv.lock
 
-# AI tools / agents / plugins (never commit)
+# no AI please
 AGENTS.md
 AGENT.md
 CLAUDE.md
