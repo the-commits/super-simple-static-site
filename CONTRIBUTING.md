@@ -118,18 +118,6 @@ from .file import find_config
 from .file import touch_if_not_exists
 ```
 
-## AI Tools Policy
-
-AI coding assistants (Cursor, Copilot, Aider, Claude, OpenCode, etc.) are permitted as productivity aids, but their configuration files, instruction files, and working directories **must not be committed to this repository**.
-
-This is enforced via `.gitignore`. The following are ignored and must stay that way:
-
-- Agent instruction files: `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, `.roomodes`
-- Tool directories: `.cursor/`, `.opencode/`, `.claude/`, `.continue/`, `.codeium/`, `.tabnine/`, `.windsurf/`, `.qodo/`, `.plandex/`, `.roo/`, `.smol/`, `.boltnew/`, `.supermaven/`, `.codium/`, `.copilot/`
-- Config files: `opencode.json`, `.cursorignore`, `.cursorindexingignore`, `.aider*`, `.github/copilot-instructions.md`
-
-Do not force-add any of these to the repository.
-
 ## Pull Requests
 
 Branch from `main`, open a PR back to `main`. Use the pull request template provided. All checklist items must be addressed before requesting review.

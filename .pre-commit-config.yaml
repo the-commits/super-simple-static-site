@@ -4,10 +4,3 @@ repos:
     hooks:
       - id: commitizen
         stages: [commit-msg]
-  - repo: local
-    hooks:
-      - id: forbid-ai-tool-files
-        name: forbid AI tool / agent / plugin files
-        language: fail
-        entry: AI tool files must not be committed (see .gitignore)
-        files: (^|/)(AGENTS?\.md|CLAUDE(\.local)?\.md|GEMINI\.md|\.mcp\.json|opencode\.json|\.cursor(rules|ignore|indexingignore)|\.windsurfrules|\.roomodes|\.clinerules|\.aider[^/]*)$|(^|/)\.(claude|claude-plugin|agents|gemini|codex|kiro|junie|amazonq|kilocode|augment|trae|cursor|opencode|continue|codeium|tabnine|windsurf|qodo|plandex|plandex-agent|smol|roo|boltnew|supermaven|codium|copilot)/|^\.github/(copilot-instructions\.md|instructions/|prompts/|chatmodes/)
