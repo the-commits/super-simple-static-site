@@ -377,21 +377,6 @@ files = [
 dev = ["black", "build", "flake8", "mypy", "pre-commit", "pytest", "pytest-cov", "pytest-mypy", "twine"]
 
 [[package]]
-name = "easywatch"
-version = "0.0.5"
-description = "super simple directory monitoring"
-optional = false
-python-versions = "*"
-groups = ["main"]
-files = [
-    {file = "easywatch-0.0.5-py2-none-any.whl", hash = "sha256:d1968677a284dbb345357b6195faf805c6822a2d0cc2b8b6c3a8dd7dcb811c53"},
-    {file = "easywatch-0.0.5.tar.gz", hash = "sha256:0cded70106083eade6e32f66eef1f9400cb039f4c6f70e91c4499ffda26480ac"},
-]
-
-[package.dependencies]
-watchdog = "*"
-
-[[package]]
 name = "filelock"
 version = "4.6.2"
 description = "A platform independent file lock."
@@ -875,23 +860,20 @@ prompt_toolkit = ">=2.0,<4.0"
 
 [[package]]
 name = "staticjinja"
-version = "4.1.3"
+version = "5.0.0"
 description = "jinja based static site generator"
 optional = false
-python-versions = ">=3.6.2,<4.0.0"
+python-versions = ">=3.7,<4.0"
 groups = ["main"]
 files = [
-    {file = "staticjinja-4.1.3-py3-none-any.whl", hash = "sha256:809d766440d5d2b71387bca07a891d5c36d6a8f8a2eecd98c87a97f2ee33459d"},
-    {file = "staticjinja-4.1.3.tar.gz", hash = "sha256:3b6d501273a24b3923592908edf53a1730a8c79d7e50686a8134432799d6b428"},
+    {file = "staticjinja-5.0.0-py3-none-any.whl", hash = "sha256:fee04fc31cc07b159823741fcfb64bb52f66e690797a3d8463a4150bf0088244"},
+    {file = "staticjinja-5.0.0.tar.gz", hash = "sha256:1c27f314c6b582e0eb22231211a3c4d3defe8b3c19853695bbb4983029c0afc4"},
 ]
 
 [package.dependencies]
 docopt-ng = ">=0.7.2"
-easywatch = ">=0.0.5,<0.0.6"
 jinja2 = ">=2.10.1"
-
-[package.extras]
-dev = ["black (>=21.12b0,<22.0)", "flake8 (>=3.8.4,<4.0.0)", "markdown (>=3.3.3,<4.0.0)", "pytest (>=6.0.0,<7.0.0)", "pytest-check (>=1.0.1,<2.0.0)", "pytest-cov (>=2.5,<3.0)", "sphinx (>=4.1.1,<5.0.0)", "sphinx-rtd-theme (>=0.5.1,<0.6.0)", "tomlkit (>=0.5.8,<0.6.0)", "tox (>=3.0.0,<4.0.0)", "twine (>=3.3.0,<4.0.0)"]
+watchdog = ">=1.0.0"
 
 [[package]]
 name = "termcolor"
@@ -1101,4 +1083,4 @@ type = ["pytest-mypy"]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "e32398969ebf987259083e26852a6e4dc5e7c197a98d21ab80512f1bf6ef4ea3"
+content-hash = "058e5d44004ac41812e6c3a70635efac1e6af427f4124d40c5f2f212ac91c2b5"
