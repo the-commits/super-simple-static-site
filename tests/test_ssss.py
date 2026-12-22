@@ -417,3 +417,91 @@ def test_ssss_scaffold_overwrite_yes_replaces_file():
 
     assert "replaced" not in content
     assert "<!doctype html>" in content
+
+
+def test_ssss_build_renders_other_files_as_themselves():
+    run_ssss("--scaffold")
+
+    os.makedirs("site/source/static/css")
+    with open("site/source/static/css/style.css", "w", encoding="utf-8") as f:
+        f.write("/* {{ title }} */\nbody { color: red; }\n")
+
+    output, returncode = run_ssss()
+
+    with open("site/build/static/css/style.css", "r", encoding="utf-8") as f:
+        css = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert css == "/* Site Name */\nbody { color: red; }"
+
+
+def test_ssss_build_skips_partial_and_hidden_files():
+    run_ssss("--scaffold")
+
+    os.makedirs("site/source/_parts")
+    os.makedirs("site/source/.hidden")
+    for path in ("_draft.md", ".secret.md", "_parts/part.md", ".hidden/page.md", "blog/_draft.md"):
+        with open("site/source/" + path, "w", encoding="utf-8") as f:
+            f.write("# Not rendered\n")
+
+    output, returncode = run_ssss()
+
+    built = sorted(os.path.join(root, name) for root, _, names in os.walk("site/build") for name in names)
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert built == [
+        "site/build/blog/first-post.html",
+        "site/build/blog/index.html",
+        "site/build/feed.xml",
+        "site/build/index.html",
+        "site/build/llms.txt",
+        "site/build/robots.txt",
+        "site/build/rss.xml",
+        "site/build/sitemap.xml",
+    ]
+
+
+def test_ssss_build_renders_nested_directories():
+    run_ssss("--scaffold")
+
+    os.makedirs("site/source/docs/guide")
+    for path in ("docs/guide/index.md", "docs/guide/start.md"):
+        with open("site/source/" + path, "w", encoding="utf-8") as f:
+            f.write("# " + path + "\n")
+
+    output, returncode = run_ssss()
+
+    with open("site/build/docs/guide/index.html", "r", encoding="utf-8") as f:
+        index = f.read()
+    with open("site/build/docs/guide/start.html", "r", encoding="utf-8") as f:
+        start = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert "Looking at: _templates/docs/guide.j2, using default template: _templates/default.j2" in output
+    assert '<link rel="canonical" href="http://localhost:8000/docs/guide">' in index
+    assert '<link rel="canonical" href="http://localhost:8000/docs/guide/start">' in start
+
+
+def test_ssss_build_reports_undecodable_file():
+    run_ssss("--scaffold")
+
+    with open("site/source/image.png", "wb") as f:
+        f.write(b"\x89PNG\xff\xfe")
+
+    output, returncode = run_ssss()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 1
+    assert "Unable to decode image.png" in output
+    assert "Traceback" not in output
