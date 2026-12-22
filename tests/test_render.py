@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from ssss.render.contract import Engine, Rule, Specification, Value
+from ssss.render.specification import Matching, Visible
 from ssss.render.value import Name, OutputName, PageUrl, Url
 
 
@@ -68,6 +69,19 @@ class Values(unittest.TestCase):
         self.assertEqual(PageUrl("blog/index.md").value(), "/blog")
         self.assertEqual(PageUrl("index.md").value(), "/")
         self.assertEqual(PageUrl("reindex.md").value(), "/reindex")
+
+
+class Specifications(unittest.TestCase):
+    def test_visible_refuses_partial_and_hidden_parts(self):
+        for name in ("_draft.md", ".secret.md", "_parts/part.md", "blog/_draft.md", "a/.b/page.md"):
+            self.assertFalse(Visible().is_satisfied_by(name), name)
+        for name in ("index.md", "blog/my_post.md", "static/css/pico.min.css"):
+            self.assertTrue(Visible().is_satisfied_by(name), name)
+
+    def test_matching_matches_from_the_start_of_the_name(self):
+        self.assertTrue(Matching(r"blog/.*\.md").is_satisfied_by("blog/post.md"))
+        self.assertTrue(Matching(r".*\.md").is_satisfied_by("post.md.txt"))
+        self.assertFalse(Matching(r"post\.md").is_satisfied_by("blog/post.md"))
 
 
 if __name__ == "__main__":
