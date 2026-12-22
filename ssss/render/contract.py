@@ -38,7 +38,7 @@ class Route:
 class Rule(Specification):
     """A specification that knows how to render what satisfies it."""
 
-    def render(self, site, template):
+    def render(self, site, name):
         raise NotImplementedError("Must be implemented by subclass.")
 
 

@@ -143,7 +143,8 @@ Templates live in `site/source/_templates/` and are written in [Jinja2](https://
 - Subdirectory templates — e.g. `_templates/blog/__index.j2` applies only to `blog/index.md`
 
 Every file in `site/source/` is built. Markdown files become pages; any other text file, e.g. a stylesheet, is rendered
-through Jinja2 and keeps its name. Files and directories prefixed with `_` or `.` are skipped.
+through Jinja2 and keeps its name. Images and other binary files are copied unchanged.
+Files and directories prefixed with `_` or `.` are skipped.
 Set `followlinks: false` in `ssss.yml` to leave out symlinked directories.
 
 The default scaffold includes [Pico CSS](https://github.com/picocss/pico) as a local copy — a minimal,
