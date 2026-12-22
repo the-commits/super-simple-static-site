@@ -66,6 +66,14 @@ def application_default_filters() -> dict:
     return {}
 
 
+def application_default_blog_directory() -> str:
+    return "blog"
+
+
+def application_default_blog_url() -> str:
+    return "/" + application_default_blog_directory()
+
+
 def application_default_site() -> dict:
     return {
         "title": "Site Name",
@@ -73,6 +81,7 @@ def application_default_site() -> dict:
         "author": "developer",
         "url": "http://localhost:8000",
         "email": "developer@localhost",
+        "blog_url": application_default_blog_url(),
     }
 
 

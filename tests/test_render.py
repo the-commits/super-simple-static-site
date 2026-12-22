@@ -7,9 +7,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ssss.render.contract import Engine, Rule, Specification, Value
+from ssss.render.contract import Engine, Route, Rule, Specification, Value
 from ssss.render.engine import JinjaEngine
 from ssss.render.page import find_template
+from ssss.render.route import BlogRoute
 from ssss.render.rule import MarkdownRule, PlainRule
 from ssss.render.site import Site
 from ssss.render.specification import Matching, Visible
@@ -36,6 +37,8 @@ class Contract(unittest.TestCase):
             lambda: Specification().is_satisfied_by("index.md"),
             lambda: Rule().is_satisfied_by("index.md"),
             lambda: Rule().render(None, None),
+            lambda: Route().published("index.md"),
+            lambda: Route().source("index.md"),
             lambda: Engine().names(),
             lambda: Engine().get("index.md"),
             lambda: Engine().parse("text"),
@@ -156,9 +159,9 @@ class SiteDirectory(SourceDirectory):
         self.build = self.root / "build"
         self.write("_templates/default.j2", "Default {{ page_url }}: {{ content }}")
 
-    def site(self, rules=(), encoding="utf-8"):
+    def site(self, rules=(), encoding="utf-8", route=BlogRoute()):
         config = {"searchpath": str(self.source), "outpath": str(self.build), "encoding": encoding, "rules": rules,
-                  "env_globals": {"title": "Home"}}
+                  "env_globals": {"title": "Home"}, "route": route}
         return Site(config, JinjaEngine(str(self.source), variables=config["env_globals"]))
 
     def built(self, name):
@@ -272,6 +275,42 @@ class Layouts(SiteDirectory):
         self.write("_templates/blog.j2", "")
         self.write("blog/post.md", "")
         self.assertEqual(self.layout("blog/post.md"), "_templates/blog.j2")
+
+
+class Routes(SiteDirectory):
+    def test_blog_is_published_where_it_lies_by_default(self):
+        self.assertIsInstance(BlogRoute(), Route)
+        self.assertEqual(BlogRoute().url(), "/blog")
+        self.assertEqual(BlogRoute().published("blog/post.md"), "blog/post.md")
+
+    def test_blog_is_published_under_its_url_and_found_again(self):
+        route = BlogRoute("/news/articles")
+        for name, published in (("blog/post.md", "news/articles/post.md"), ("blog/2026/a.md", "news/articles/2026/a.md"),
+                                ("blog.md", "blog.md"), ("docs/blog/a.md", "docs/blog/a.md"), ("index.md", "index.md")):
+            self.assertEqual(route.published(name), published)
+            self.assertEqual(route.source(published), name)
+
+    def test_blog_url_is_normalised(self):
+        for url in ("articles", "/articles", "/articles/", "//articles//"):
+            self.assertEqual(BlogRoute(url).url(), "/articles", url)
+        self.assertEqual(BlogRoute(2026).url(), "/2026")
+
+    def test_blog_url_must_be_a_path_below_the_site_root(self):
+        for url in ("/", "../blog", "/a/../b", "https://example.com/blog", "/blog?page=1", "/my blog"):
+            with self.assertRaises(ValueError) as raised:
+                BlogRoute(url)
+            self.assertIn("blog_url must be a path like /blog: " + url, str(raised.exception))
+
+    def test_rules_and_listings_use_the_route(self):
+        self.write("blog/index.md", "{% for post in posts('blog') %}{{ post.url }} {{ post.page_url }}{% endfor %}\n")
+        self.write("blog/post.md", "# Post\n")
+        self.write("blog/style.css", "a {}")
+        self.write("_templates/blog.j2", "Blog {{ page_url }}: {{ content }}")
+        self.site(rules=[MarkdownRule(r".*\.md")], route=BlogRoute("/articles")).render()
+        self.assertEqual(self.built("articles/index.html"), "Blog /articles: <p>/articles/post.html /articles/post</p>")
+        self.assertEqual(self.built("articles/post.html"), "Blog /articles/post: <h1>Post</h1>")
+        self.assertEqual(self.built("articles/style.css"), "a {}")
+        self.assertFalse((self.build / "blog").exists())
 
 
 if __name__ == "__main__":

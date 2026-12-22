@@ -623,6 +623,74 @@ def test_ssss_scaffold_names_the_site_on_pages_with_their_own_title():
     assert 'title="Site Name RSS Feed"' in html
 
 
+def set_blog_url(url):
+    with open("ssss.yml", "r", encoding="utf-8") as f:
+        config = f.read()
+    with open("ssss.yml", "w", encoding="utf-8") as f:
+        f.write(config.replace("blog_url: /blog", "blog_url: " + url))
+
+
+def test_ssss_build_publishes_the_blog_under_its_url():
+    run_ssss("--scaffold")
+    set_blog_url("/articles")
+
+    output, returncode = run_ssss()
+
+    built = {}
+    for path in ("index.html", "articles/index.html", "articles/first-post.html", "sitemap.xml", "rss.xml"):
+        with open("site/build/" + path, "r", encoding="utf-8") as f:
+            built[path] = f.read()
+    old_directory_built = os.path.exists("site/build/blog")
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert not old_directory_built
+    assert '<a href="/articles">Blog</a>' in built["index.html"]
+    assert '<a href="/articles/first-post.html">Hello, World!</a>' in built["articles/index.html"]
+    assert '<link rel="canonical" href="http://localhost:8000/articles">' in built["articles/index.html"]
+    assert '<a href="/articles">← Back to blog</a>' in built["articles/first-post.html"]
+    assert "<loc>http://localhost:8000/articles/index.html</loc>" in built["sitemap.xml"]
+    assert "<changefreq>weekly</changefreq>" in built["sitemap.xml"]
+    assert "<title>Hello, World!</title>" in built["rss.xml"]
+    assert all('"/blog' not in html for html in built.values())
+
+
+def test_ssss_build_without_blog_url_uses_the_default():
+    run_ssss("--scaffold")
+    set_blog_url("")
+
+    output, returncode = run_ssss()
+    built = os.path.exists("site/build/blog/first-post.html")
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert built
+
+
+def test_ssss_build_refuses_an_unusable_blog_url():
+    run_ssss("--scaffold")
+
+    set_blog_url("https://example.com/blog")
+    not_a_path = run_ssss()
+
+    unlink("ssss.yml")
+    run_ssss("--init")
+    os.makedirs("site/source/docs")
+    set_blog_url("/docs")
+    taken = run_ssss()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert not_a_path == ("blog_url must be a path like /blog: https://example.com/blog\n", 1)
+    assert taken[1] == 1
+    assert "blog_url /docs is taken by the source directory" in taken[0]
+
+
 def test_ssss_build_accepts_any_frontmatter_key():
     run_ssss("--scaffold")
 

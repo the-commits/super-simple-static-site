@@ -15,8 +15,9 @@ class MarkdownRule(Matching, Rule):
         self.__pattern = pattern
 
     def render(self, site, template):
-        context = variables(template, self.__pattern, site.variables) | {"page_url": PageUrl(template.name).value()}
-        site.write(OutputName(template.name), site.get_template(find_template(site, template)), context)
+        published = site.route.published(template.name)
+        context = variables(template, self.__pattern, site.variables, site.route) | {"page_url": PageUrl(published).value()}
+        site.write(OutputName(published), site.get_template(find_template(site, template)), context)
 
 
 class PlainRule(Rule):
@@ -26,4 +27,4 @@ class PlainRule(Rule):
         return True
 
     def render(self, site, template):
-        site.write(Name(template.name), template, {})
+        site.write(Name(site.route.published(template.name)), template, {})

@@ -11,9 +11,10 @@ from ssss.common.application.variables import application_default_data, applicat
 from ssss.common.md.info import markdown_escape, read_meta
 from ssss.render.engine import JinjaEngine
 from ssss.render.listing import posts
+from ssss.render.route import BlogRoute
 
 
-def variables(template, data=application_default_data(), site_variables=None) -> dict:
+def variables(template, data=application_default_data(), site_variables=None, route=BlogRoute()) -> dict:
     """Return the frontmatter of a Markdown file, and its body as HTML in ``content``.
 
     The body may use the frontmatter and, where that says nothing, the variables of the site.
@@ -24,7 +25,7 @@ def variables(template, data=application_default_data(), site_variables=None) ->
     engine = JinjaEngine(filters={"markdown_escape": markdown_escape}, variables=site_variables)
     # Passed after the frontmatter so a "posts" key can't hide the helper.
     rendered_markdown = engine.parse(raw_content).render(
-        returned_variables, posts=lambda directory: posts(_searchpath(template), directory, data)
+        returned_variables, posts=lambda directory: posts(_searchpath(template), directory, data, route)
     )
 
     md = markdown.Markdown(extensions=["meta", "fenced_code", "tables", "sane_lists"])

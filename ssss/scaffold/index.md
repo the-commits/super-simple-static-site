@@ -2,6 +2,6 @@
 
 This is your new **ssss** site.
 
-- [Blog](/blog)
+- [Blog]({{ blog_url }})
 
 Edit `site/source/index.md` to get started.

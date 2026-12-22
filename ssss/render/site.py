@@ -20,6 +20,7 @@ class Site:
         self.outpath = config["outpath"]
         self.encoding = config["encoding"]
         self.variables = config["env_globals"]
+        self.route = config["route"]
         self.__rules = [*config["rules"], PlainRule()]
         self.__engine = engine
 

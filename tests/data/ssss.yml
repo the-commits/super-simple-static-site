@@ -1,5 +1,6 @@
 site:
   author: developer
+  blog_url: /blog
   description: Site Description
   email: developer@localhost
   title: Site Name

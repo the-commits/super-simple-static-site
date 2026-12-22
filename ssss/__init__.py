@@ -24,6 +24,9 @@ def main():
     except PermissionError:
         print("No write permission for configuration directory.")
         exit(1)
+    except ValueError as e:
+        print(str(e))
+        exit(1)
 
     try:
         site.build(__ssss_config__)
