@@ -12,6 +12,7 @@ from ssss.common.application.variables import (
     application_default_template_extension,
     application_default_template_file,
     application_default_base_html,
+    application_default_stylesheet,
     application_default_source,
     application_default_output,
     application_default_data,
@@ -22,6 +23,7 @@ from ssss.common.application.variables import (
     application_default_base_html_content,
     application_default_base_html_no_seo_content,
     application_default_template_file_content,
+    application_default_stylesheet_content,
     application_default_index_md_content,
     application_default_sitemap_content,
     application_default_rss_content,
@@ -235,6 +237,12 @@ class Application(Arguments):
                 application_default_template_file_content(),
             ),
             (
+                os.path.join(
+                    self.config["searchpath"], application_default_stylesheet()
+                ),
+                application_default_stylesheet_content(),
+            ),
+            (
                 os.path.join(self.config["searchpath"], "index.md"),
                 application_default_index_md_content(),
             ),
@@ -291,5 +299,6 @@ class Application(Arguments):
 
         for path, content in files:
             if not os.path.exists(path) or confirm_overwrite(path):
+                create_directory_if_not_exists(os.path.dirname(path))
                 with open(path, "w", encoding="utf-8") as file:
                     file.write(content)

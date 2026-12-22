@@ -97,6 +97,10 @@ def application_default_base_html() -> str:
     return application_default_template_path() + "base.html"
 
 
+def application_default_stylesheet() -> str:
+    return "static/css/blades.min.css"
+
+
 def application_default_config_data() -> dict:
     return {
         "site": application_default_site(),
@@ -121,6 +125,10 @@ def strip_seo_blocks(content) -> str:
 
 def application_default_template_file_content() -> str:
     return read_scaffold_file("default.j2")
+
+
+def application_default_stylesheet_content() -> str:
+    return read_scaffold_file("blades.min.css")
 
 
 def application_default_index_md_content() -> str:
