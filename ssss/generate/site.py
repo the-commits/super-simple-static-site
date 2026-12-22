@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from ssss.common.application.variables import (
+    application_default_encoding,
     application_default_sitemap_content,
     application_default_rss_content,
     application_default_llms_txt_content,
@@ -39,6 +40,7 @@ def generate_special_files(config):
     searchpath = Path(cfg_dict.get("searchpath", "site/source"))
     site_globals = cfg_dict.get("env_globals", {})
     route = cfg_dict.get("route", BlogRoute())
+    encoding = cfg_dict.get("encoding", application_default_encoding())
 
     site_title = site_globals.get("title", "Site Name")
     site_desc = site_globals.get("description", "Site Description")
@@ -54,14 +56,14 @@ def generate_special_files(config):
     for html_file in sorted(outpath.glob("**/*.html")):
         rel_path = html_file.relative_to(outpath)
         url_path = Url(rel_path).value()
-        content = html_file.read_text(encoding="utf-8")
+        content = html_file.read_text(encoding=encoding)
 
         # Try to read matching markdown file metadata
         md_path = searchpath / route.source(rel_path.with_suffix(".md"))
         meta = {}
         if md_path.exists():
             try:
-                meta = read_meta(md_path)
+                meta = read_meta(md_path, encoding)
             except Exception:
                 pass
 
@@ -93,7 +95,7 @@ def generate_special_files(config):
 
     # Render sitemap.xml
     if not no_sitemap:
-        sitemap_tmpl = _get_template_content(searchpath, "sitemap.xml.j2", application_default_sitemap_content())
+        sitemap_tmpl = _get_template_content(searchpath, "sitemap.xml.j2", application_default_sitemap_content(), encoding)
         rendered = xml_engine.parse(sitemap_tmpl).render(
             pages=pages,
             site=site_globals,
@@ -103,7 +105,7 @@ def generate_special_files(config):
 
     # Render rss.xml and feed.xml
     if not no_feed:
-        rss_tmpl = _get_template_content(searchpath, "rss.xml.j2", application_default_rss_content())
+        rss_tmpl = _get_template_content(searchpath, "rss.xml.j2", application_default_rss_content(), encoding)
         rendered = xml_engine.parse(rss_tmpl).render(
             pages=pages,
             posts=pages,
@@ -117,7 +119,7 @@ def generate_special_files(config):
 
     # Render llms.txt
     if not no_llm:
-        llms_tmpl = _get_template_content(searchpath, "llms.txt.j2", application_default_llms_txt_content())
+        llms_tmpl = _get_template_content(searchpath, "llms.txt.j2", application_default_llms_txt_content(), encoding)
         rendered = text_engine.parse(llms_tmpl).render(
             pages=pages,
             site=site_globals,
@@ -141,11 +143,11 @@ def _first(value) -> str | None:
     return value[0] if isinstance(value, list) else value
 
 
-def _get_template_content(searchpath, filename, default_content):
+def _get_template_content(searchpath, filename, default_content, encoding=application_default_encoding()):
     custom = searchpath / filename
     if custom.exists():
-        return custom.read_text(encoding="utf-8")
+        return custom.read_text(encoding=encoding)
     tmpl_custom = searchpath / application_default_template_path() / filename
     if tmpl_custom.exists():
-        return tmpl_custom.read_text(encoding="utf-8")
+        return tmpl_custom.read_text(encoding=encoding)
     return default_content

@@ -6,27 +6,28 @@ from pathlib import Path
 
 import markdown
 
-from ssss.common.application.variables import application_default_data, application_default_template_file, \
-    application_default_template_path, application_default_template_extension
+from ssss.common.application.variables import application_default_data, application_default_encoding, \
+    application_default_template_file, application_default_template_path, application_default_template_extension
 from ssss.common.md.info import markdown_escape, read_meta
 from ssss.render.engine import JinjaEngine
 from ssss.render.listing import posts
 from ssss.render.route import BlogRoute
 
 
-def variables(template, data=application_default_data(), site_variables=None, route=BlogRoute(), names=None) -> dict:
+def variables(template, data=application_default_data(), site_variables=None, route=BlogRoute(), names=None,
+              encoding=application_default_encoding()) -> dict:
     """Return the frontmatter of a Markdown file, and its body as HTML in ``content``.
 
     The body may use the frontmatter and, where that says nothing, the variables of the site.
     ``posts()`` in the body lists from ``names``, see there.
     """
-    raw_content = Path(template.filename).read_text(encoding="utf-8")
-    returned_variables = read_meta(template.filename)
+    raw_content = Path(template.filename).read_text(encoding=encoding)
+    returned_variables = read_meta(template.filename, encoding)
 
     engine = JinjaEngine(filters={"markdown_escape": markdown_escape}, variables=site_variables)
     # Passed after the frontmatter so a "posts" key can't hide the helper.
     rendered_markdown = engine.parse(raw_content).render(
-        returned_variables, posts=lambda directory: posts(_searchpath(template), directory, data, route, names)
+        returned_variables, posts=lambda directory: posts(_searchpath(template), directory, data, route, names, encoding)
     )
 
     md = markdown.Markdown(extensions=["meta", "fenced_code", "tables", "sane_lists"])

@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from urllib.parse import quote
 
-from ssss.common.application.variables import application_default_data
+from ssss.common.application.variables import application_default_data, application_default_encoding
 from ssss.common.md.info import parse_date, read_meta
 from ssss.render.engine import JinjaEngine
 from ssss.render.route import BlogRoute
@@ -13,7 +13,8 @@ from ssss.render.specification import Matching, Visible
 from ssss.render.value import PageUrl, Url
 
 
-def posts(searchpath, directory, data=application_default_data(), route=BlogRoute(), names=None) -> list[dict]:
+def posts(searchpath, directory, data=application_default_data(), route=BlogRoute(), names=None,
+          encoding=application_default_encoding()) -> list[dict]:
     """List the Markdown pages in ``directory`` with their frontmatter.
 
     ``index.md``, files the site skips (prefixed with ``_`` or ``.``) and
@@ -22,7 +23,8 @@ def posts(searchpath, directory, data=application_default_data(), route=BlogRout
     inside it. Pages are sorted newest first by ``date`` (see ``parse_date``);
     pages without a date, or with one that can't be parsed, come last. Their
     urls are where ``route`` publishes them. ``names`` are the source files of
-    the site, by default every file in ``searchpath``.
+    the site, by default every file in ``searchpath``, and are read in
+    ``encoding``.
     """
     searchpath = Path(os.path.normpath(searchpath))
     post_directory = _post_directory(searchpath, directory)
@@ -34,7 +36,7 @@ def posts(searchpath, directory, data=application_default_data(), route=BlogRout
     for name in names:
         md_file = searchpath / name
         if md_file.parent == post_directory and _is_listed(md_file) and Matching(data).is_satisfied_by(name):
-            result.append(_post(md_file, route.published(name)))
+            result.append(_post(md_file, route.published(name), encoding))
     # Sorting is stable, so pre-sorting by url gives posts with the same date
     # the same order on every filesystem.
     result.sort(key=lambda p: p["url"])
@@ -57,8 +59,8 @@ def _is_listed(file) -> bool:
     return file.suffix == ".md" and file.name != "index.md" and Visible().is_satisfied_by(file.name)
 
 
-def _post(md_file, name) -> dict:
-    meta = read_meta(md_file)
+def _post(md_file, name, encoding) -> dict:
+    meta = read_meta(md_file, encoding)
     meta.setdefault("title", md_file.stem.replace("-", " ").title())
     meta["url"] = quote(Url(name).value())
     meta["page_url"] = quote(PageUrl(name).value())
