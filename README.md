@@ -131,12 +131,16 @@ These variables are available in templates as `{{ title }}`, `{{ date }}`, `{{ d
 
 ## Templates
 
-Templates live in `site/source/_templates/`. ssss uses [staticjinja](https://staticjinja.readthedocs.io) for rendering.
+Templates live in `site/source/_templates/` and are written in [Jinja2](https://jinja.palletsprojects.com).
 
 - `base.html` — base HTML layout, extended by Jinja2 templates
 - `default.j2` — default template, applied to all Markdown files without a dedicated template
 - `__<stem>.j2` — template applied only to the content file with the matching stem
 - Subdirectory templates — e.g. `_templates/blog/__index.j2` applies only to `blog/index.md`
+
+Every file in `site/source/` is built. Markdown files become pages; any other text file, e.g. a stylesheet, is rendered
+through Jinja2 and keeps its name. Files and directories prefixed with `_` or `.` are skipped.
+Set `followlinks: false` in `ssss.yml` to leave out symlinked directories.
 
 The default scaffold includes [Pico CSS](https://github.com/picocss/pico) as a local copy — a minimal,
 classless CSS framework for semantic HTML that makes every page look clean with zero extra effort.
