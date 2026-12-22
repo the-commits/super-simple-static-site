@@ -19,7 +19,7 @@
     <meta property="og:title" content="{% block og_title %}{{ title | default('') }}{% endblock %}">
     <meta property="og:description" content="{% block og_description %}{{ description | default('') }}{% endblock %}">
     <meta property="og:url" content="{{ url | default('') }}{{ page_url | default('') }}">
-    <meta property="og:site_name" content="{{ title | default('') }}">
+    <meta property="og:site_name" content="{{ site.title | default('') }}">
     {% if image %}<meta property="og:image" content="{{ image }}">{% endif %}
 
     <!-- Twitter Card -->
@@ -30,7 +30,7 @@
     {% if image %}<meta name="twitter:image" content="{{ image }}">{% endif %}
 
     <!-- Feed & sitemap autodiscovery -->
-    <link rel="alternate" type="application/rss+xml" title="{{ title | default('') }} RSS Feed" href="{{ url | default('') }}/rss.xml">
+    <link rel="alternate" type="application/rss+xml" title="{{ site.title | default('') }} RSS Feed" href="{{ url | default('') }}/rss.xml">
     <link rel="sitemap" type="application/xml" href="{{ url | default('') }}/sitemap.xml">
 
     <!-- LLM / AI crawler -->
