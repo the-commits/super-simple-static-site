@@ -6,7 +6,7 @@ from .engine import JinjaEngine
 from .listing import posts
 from .page import find_template, variables
 from .route import BlogRoute
-from .rule import MarkdownRule, PlainRule
+from .rule import CopyRule, MarkdownRule, PlainRule
 from .site import Site
-from .specification import Matching, Visible
+from .specification import Binary, Matching, Visible
 from .value import Name, OutputName, PageUrl, Url
