@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import tempfile
 import unittest
 from pathlib import Path
 
 from ssss.render.contract import Engine, Rule, Specification, Value
+from ssss.render.engine import JinjaEngine
 from ssss.render.specification import Matching, Visible
 from ssss.render.value import Name, OutputName, PageUrl, Url
 
@@ -82,6 +84,63 @@ class Specifications(unittest.TestCase):
         self.assertTrue(Matching(r"blog/.*\.md").is_satisfied_by("blog/post.md"))
         self.assertTrue(Matching(r".*\.md").is_satisfied_by("post.md.txt"))
         self.assertFalse(Matching(r"post\.md").is_satisfied_by("blog/post.md"))
+
+
+class SourceDirectory(unittest.TestCase):
+    """A real source directory, removed after each test."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.source = self.root / "source"
+        self.write("index.md", "# Home\n")
+
+    def write(self, name, text):
+        path = self.source / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+class Engines(SourceDirectory):
+    def test_engine_without_source_has_no_names(self):
+        self.assertEqual(JinjaEngine().names(), [])
+
+    def test_names_are_sorted_and_relative_to_the_source(self):
+        self.write("blog/post.md", "")
+        self.write("_templates/base.html", "")
+        self.assertEqual(JinjaEngine(str(self.source)).names(), ["_templates/base.html", "blog/post.md", "index.md"])
+
+    def test_names_follow_links_only_when_asked(self):
+        (self.root / "linked").mkdir()
+        (self.root / "linked" / "page.md").write_text("")
+        (self.source / "link").symlink_to(self.root / "linked")
+        self.assertIn("link/page.md", JinjaEngine(str(self.source)).names())
+        self.assertNotIn("link/page.md", JinjaEngine(str(self.source), followlinks=False).names())
+
+    def test_get_knows_the_name_and_the_file(self):
+        template = JinjaEngine(str(self.source)).get("index.md")
+        self.assertEqual(template.name, "index.md")
+        self.assertEqual(template.filename, str(self.source / "index.md"))
+        self.assertEqual(template.render(), "# Home")
+
+    def test_get_names_the_file_it_cannot_decode(self):
+        (self.source / "image.png").write_bytes(b"\x89PNG\xff")
+        with self.assertRaises(UnicodeError) as raised:
+            JinjaEngine(str(self.source)).get("image.png")
+        self.assertIn("Unable to decode image.png: ", str(raised.exception))
+
+    def test_get_uses_the_encoding(self):
+        (self.source / "latin.txt").write_bytes("å".encode("latin-1"))
+        self.assertEqual(JinjaEngine(str(self.source), encoding="latin-1").get("latin.txt").render(), "å")
+
+    def test_parse_uses_filters_and_variables(self):
+        engine = JinjaEngine(filters={"loud": str.upper}, variables={"title": "home"})
+        self.assertEqual(engine.parse("{{ title | loud }}").render(), "HOME")
+
+    def test_parse_escapes_only_when_asked(self):
+        self.assertEqual(JinjaEngine().parse("{{ '<a>' }}").render(), "<a>")
+        self.assertEqual(JinjaEngine(autoescape=True).parse("{{ text }}").render(text="<a>"), "&lt;a&gt;")
 
 
 if __name__ == "__main__":
