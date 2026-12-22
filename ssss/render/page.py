@@ -11,7 +11,6 @@ from ssss.common.application.variables import application_default_data, applicat
 from ssss.common.md.info import markdown_escape, read_meta
 from ssss.render.engine import JinjaEngine
 from ssss.render.listing import posts
-from ssss.render.value import OutputName, PageUrl
 
 
 def variables(template, data=application_default_data()) -> dict:
@@ -57,10 +56,3 @@ def find_template(site, data) -> str:
         template = default_template
 
     return template
-
-
-def run(site, data, **kwargs):
-    out = site.outpath / Path(OutputName(data.name).value())
-    os.makedirs(out.parent, exist_ok=True)
-    kwargs["page_url"] = PageUrl(data.name).value()
-    site.get_template(find_template(site, data)).stream(**kwargs).dump(str(out), encoding=site.encoding)

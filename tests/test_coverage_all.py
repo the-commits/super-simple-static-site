@@ -17,7 +17,6 @@ from ssss.common.fs import directory, file
 from ssss.common.io import prompt
 from ssss.configuration.application import Application
 from ssss.generate import site
-from ssss.render import page as render
 
 
 class CoverageTests(unittest.TestCase):
@@ -92,31 +91,6 @@ class CoverageTests(unittest.TestCase):
             self.assertFalse(prompt.confirm_overwrite("foo"))
         with patch("builtins.input", side_effect=EOFError):
             self.assertFalse(prompt.confirm_overwrite("foo"))
-
-    def test_render_run_and_find_template(self):
-        source_dir = self.test_dir / "site" / "source"
-        templates_dir = source_dir / "_templates"
-        templates_dir.mkdir(parents=True, exist_ok=True)
-        (templates_dir / "default.j2").write_text("Default: {{ content }}")
-        (templates_dir / "__index.j2").write_text("Index: {{ content }}")
-
-        mock_site = SimpleNamespace(
-            searchpath=str(source_dir),
-            outpath=self.test_dir / "site" / "build",
-            encoding="utf-8",
-            get_template=lambda t: SimpleNamespace(
-                stream=lambda **kw: SimpleNamespace(
-                    dump=lambda path, encoding: Path(path).write_text("Rendered", encoding=encoding)
-                )
-            ),
-        )
-
-        mock_data = SimpleNamespace(name="index.md")
-        tmpl = render.find_template(mock_site, mock_data)
-        self.assertEqual(tmpl, "_templates/__index.j2")
-
-        render.run(mock_site, mock_data, content="Hello")
-        self.assertTrue((self.test_dir / "site" / "build" / "index.html").exists())
 
     def test_application_and_site_build(self):
         sys_argv_orig = sys.argv
@@ -225,16 +199,6 @@ class CoverageTests(unittest.TestCase):
                         app.load_config()
         finally:
             sys.argv = sys_argv_orig
-
-    def test_render_find_template_missing(self):
-        mock_site = SimpleNamespace(
-            searchpath=str(self.test_dir),
-            outpath=self.test_dir,
-            encoding="utf-8"
-        )
-        mock_data = SimpleNamespace(name="nonexistent.md")
-        tmpl = render.find_template(mock_site, mock_data)
-        self.assertEqual(tmpl, "_templates/default.j2")
 
     def test_site_get_template_content_custom(self):
         searchpath = self.test_dir / "site" / "source"

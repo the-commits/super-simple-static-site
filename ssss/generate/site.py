@@ -3,16 +3,16 @@
 
 import re
 from pathlib import Path
-from jinja2 import Environment, Template, select_autoescape
-from staticjinja import Site
 
 from ssss.common.application.variables import (
     application_default_sitemap_content,
     application_default_rss_content,
     application_default_llms_txt_content,
+    application_default_template_path,
 )
 from ssss.common.fs.directory import make_empty
 from ssss.common.md.info import read_meta
+from ssss.render import JinjaEngine, PageUrl, Site, Url
 
 
 def build(config):
@@ -20,21 +20,16 @@ def build(config):
     generate_special_files(config)
 
 
-def bake(config=None, reload_on_change=False):
+def bake(config):
     make_empty(config["outpath"])
-    cfg_dict = config.config if hasattr(config, "config") else config
-    staticjinja_keys = {
-        "searchpath",
-        "outpath",
-        "contexts",
-        "rules",
-        "encoding",
-        "followlinks",
-        "filters",
-        "env_globals",
-    }
-    parameters = {k: v for k, v in cfg_dict.items() if k in staticjinja_keys}
-    Site.make_site(**parameters).render(use_reloader=reload_on_change)
+    engine = JinjaEngine(
+        config["searchpath"],
+        encoding=config["encoding"],
+        followlinks=config["followlinks"],
+        filters=config["filters"],
+        variables=config["env_globals"],
+    )
+    Site(config, engine).render()
 
 
 def generate_special_files(config):
@@ -57,7 +52,7 @@ def generate_special_files(config):
     pages = []
     for html_file in sorted(outpath.glob("**/*.html")):
         rel_path = html_file.relative_to(outpath)
-        url_path = "/" + str(rel_path)
+        url_path = Url(rel_path).value()
         content = html_file.read_text(encoding="utf-8")
 
         # Try to read matching markdown file metadata
@@ -82,13 +77,9 @@ def generate_special_files(config):
         description = _first(meta.get("description", site_desc))
         date = _first(meta.get("date"))
 
-        page_url = "/" + str(rel_path.with_suffix(""))
-        if page_url.endswith("/index"):
-            page_url = page_url[:-6] or "/"
-
         pages.append({
             "url": url_path,
-            "page_url": page_url,
+            "page_url": PageUrl(rel_path).value(),
             "title": title,
             "description": description,
             "date": date,
@@ -97,12 +88,13 @@ def generate_special_files(config):
             "content": content
         })
 
-    xml_env = Environment(autoescape=select_autoescape(["xml", "html"]))
+    xml_engine = JinjaEngine(autoescape=True)
+    text_engine = JinjaEngine()
 
     # Render sitemap.xml
     if not no_sitemap:
         sitemap_tmpl = _get_template_content(searchpath, "sitemap.xml.j2", application_default_sitemap_content())
-        rendered = xml_env.from_string(sitemap_tmpl).render(
+        rendered = xml_engine.parse(sitemap_tmpl).render(
             pages=pages,
             site=site_globals,
             url=site_url
@@ -112,7 +104,7 @@ def generate_special_files(config):
     # Render rss.xml and feed.xml
     if not no_feed:
         rss_tmpl = _get_template_content(searchpath, "rss.xml.j2", application_default_rss_content())
-        rendered = xml_env.from_string(rss_tmpl).render(
+        rendered = xml_engine.parse(rss_tmpl).render(
             pages=pages,
             posts=pages,
             site=site_globals,
@@ -126,7 +118,7 @@ def generate_special_files(config):
     # Render llms.txt
     if not no_llm:
         llms_tmpl = _get_template_content(searchpath, "llms.txt.j2", application_default_llms_txt_content())
-        rendered = Template(llms_tmpl).render(
+        rendered = text_engine.parse(llms_tmpl).render(
             pages=pages,
             site=site_globals,
             title=site_title,
@@ -140,7 +132,7 @@ def generate_special_files(config):
 
     # Render robots.txt
     robots_tmpl = "User-agent: *\nAllow: /\n\nSitemap: {{ url }}/sitemap.xml\n"
-    rendered_robots = Template(robots_tmpl).render(site=site_globals, url=site_globals.get("url", ""))
+    rendered_robots = text_engine.parse(robots_tmpl).render(site=site_globals, url=site_globals.get("url", ""))
     (outpath / "robots.txt").write_text(rendered_robots, encoding="utf-8")
 
 
@@ -153,8 +145,7 @@ def _get_template_content(searchpath, filename, default_content):
     custom = searchpath / filename
     if custom.exists():
         return custom.read_text(encoding="utf-8")
-    tmpl_custom = searchpath / "_templates" / filename
+    tmpl_custom = searchpath / application_default_template_path() / filename
     if tmpl_custom.exists():
         return tmpl_custom.read_text(encoding="utf-8")
     return default_content
-

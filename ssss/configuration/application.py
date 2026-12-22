@@ -2,7 +2,6 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import os
-from functools import partial
 from pathlib import Path
 
 import yaml
@@ -40,7 +39,7 @@ from ssss.common.io import confirm_overwrite
 from ssss.common.md import markdown_escape
 from ssss.configuration.arguments import Arguments
 from ssss.configuration.default import config_file_path
-from ssss.render.page import run, variables
+from ssss.render import MarkdownRule
 
 
 class Application(Arguments):
@@ -155,13 +154,7 @@ class Application(Arguments):
         self.config["outpath"] = get_full_path(
             self.data.get("output", application_default_output())
         )
-        data_pattern = self.data.get("data", application_default_data())
-        self.config["contexts"] = [
-            (data_pattern, partial(variables, data=data_pattern))
-        ]
-        self.config["rules"] = [
-            (data_pattern, run)
-        ]
+        self.config["rules"] = [MarkdownRule(self.data.get("data", application_default_data()))]
         self.config["encoding"] = str(
             self.data.get("encoding", application_default_encoding())
         )

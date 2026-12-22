@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ssss.render.contract import Engine, Rule, Specification, Value
 from ssss.render.engine import JinjaEngine
+from ssss.render.page import find_template
 from ssss.render.rule import MarkdownRule, PlainRule
 from ssss.render.site import Site
 from ssss.render.specification import Matching, Visible
@@ -233,11 +234,35 @@ class Sites(SiteDirectory):
         self.assertEqual(self.built("index.md"), "# Home")
         self.assertFalse((self.build / "_templates").exists())
 
+    def test_site_logs_each_file_it_renders(self):
+        with self.assertLogs("ssss.render.site", "INFO") as logs:
+            self.site().render()
+        self.assertEqual([record.getMessage() for record in logs.records], ["Rendering index.md..."])
+
     def test_site_writes_in_its_encoding(self):
         self.write("a/b/page.txt", "å")
         site = self.site(encoding="latin-1")
         site.write(Name("c/d/page.txt"), site.get_template("a/b/page.txt"), {})
         self.assertEqual((self.build / "c" / "d" / "page.txt").read_bytes(), "å".encode("latin-1"))
+
+
+class Layouts(SiteDirectory):
+    def layout(self, name):
+        site = self.site()
+        with contextlib.redirect_stdout(io.StringIO()):
+            return find_template(site, site.get_template(name))
+
+    def test_page_without_a_layout_gets_the_default(self):
+        self.assertEqual(self.layout("index.md"), "_templates/default.j2")
+
+    def test_page_gets_its_own_layout(self):
+        self.write("_templates/__index.j2", "")
+        self.assertEqual(self.layout("index.md"), "_templates/__index.j2")
+
+    def test_page_gets_the_layout_of_its_directory(self):
+        self.write("_templates/blog.j2", "")
+        self.write("blog/post.md", "")
+        self.assertEqual(self.layout("blog/post.md"), "_templates/blog.j2")
 
 
 if __name__ == "__main__":

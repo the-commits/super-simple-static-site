@@ -505,3 +505,37 @@ def test_ssss_build_reports_undecodable_file():
     assert returncode == 1
     assert "Unable to decode image.png" in output
     assert "Traceback" not in output
+
+
+def test_ssss_build_reports_each_file_on_stderr():
+    run_ssss("--scaffold")
+
+    result = subprocess.run([sys.executable, "-m", "ssss"], capture_output=True, text=True)
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert result.returncode == 0
+    assert result.stderr.splitlines() == [
+        "Rendering blog/first-post.md...",
+        "Rendering blog/index.md...",
+        "Rendering index.md...",
+    ]
+
+
+def test_ssss_build_accepts_any_frontmatter_key():
+    run_ssss("--scaffold")
+
+    with open("site/source/index.md", "w", encoding="utf-8") as f:
+        f.write("Title: Home\nSite: mine\nData: yours\n\n# {{ site }} and {{ data }}\n")
+
+    output, returncode = run_ssss()
+
+    with open("site/build/index.html", "r", encoding="utf-8") as f:
+        html = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert "<h1>mine and yours</h1>" in html

@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import logging
 import os
 
 from ssss.common.fs.directory import create_directory_if_not_exists
 from ssss.render.rule import PlainRule
 from ssss.render.specification import Visible
+
+logger = logging.getLogger(__name__)
 
 
 class Site:
@@ -21,7 +24,9 @@ class Site:
 
     def render(self):
         for name in filter(Visible().is_satisfied_by, self.__engine.names()):
-            self.__rule(name).render(self, self.get_template(name))
+            template = self.get_template(name)
+            logger.info("Rendering %s...", name)
+            self.__rule(name).render(self, template)
 
     def get_template(self, name):
         return self.__engine.get(name)
