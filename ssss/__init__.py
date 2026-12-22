@@ -1,11 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import logging
+
+from ssss.common.application import application_name
 from ssss.configuration import application
 from ssss.generate import site
 
 
 def main():
+    logging.basicConfig(format="%(message)s")
+    logging.getLogger(application_name()).setLevel(logging.INFO)
+
     __ssss_config__ = None
     try:
         __ssss_config__ = application.Application()

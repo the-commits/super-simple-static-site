@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import ast
+import tomllib
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+
+
+def imported_by() -> dict:
+    """Return every module in ssss, as a path, with the full names of what it imports."""
+    result = {}
+    for path in (ROOT / "ssss").rglob("*.py"):
+        names = set()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names |= {alias.name for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                names |= {node.module + "." + alias.name for alias in node.names}
+        result[path.relative_to(ROOT).as_posix()] = names
+    return result
+
+
+def importers_of(package) -> list[str]:
+    return sorted(path for path, names in imported_by().items()
+                  if any(name == package or name.startswith(package + ".") for name in names))
+
+
+class Architecture(unittest.TestCase):
+    def test_staticjinja_is_not_used(self):
+        pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertNotIn("staticjinja", pyproject["tool"]["poetry"]["dependencies"])
+        self.assertEqual(importers_of("staticjinja"), [])
+
+    def test_only_the_engine_knows_jinja2(self):
+        self.assertEqual(importers_of("jinja2"), ["ssss/render/engine.py"])
+
+    def test_common_does_not_know_the_other_packages(self):
+        for package in ("ssss.render", "ssss.configuration", "ssss.generate"):
+            self.assertEqual([path for path in importers_of(package) if path.startswith("ssss/common/")], [], package)
+
+    def test_render_does_not_know_its_callers(self):
+        for package in ("ssss.configuration", "ssss.generate"):
+            self.assertEqual([path for path in importers_of(package) if path.startswith("ssss/render/")], [], package)
+
+
+if __name__ == "__main__":
+    unittest.main()
