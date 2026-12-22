@@ -83,7 +83,7 @@ class Specifications(unittest.TestCase):
     def test_visible_refuses_partial_and_hidden_parts(self):
         for name in ("_draft.md", ".secret.md", "_parts/part.md", "blog/_draft.md", "a/.b/page.md"):
             self.assertFalse(Visible().is_satisfied_by(name), name)
-        for name in ("index.md", "blog/my_post.md", "static/css/pico.min.css"):
+        for name in ("index.md", "blog/my_post.md", "static/css/blades.min.css"):
             self.assertTrue(Visible().is_satisfied_by(name), name)
 
     def test_matching_matches_from_the_start_of_the_name(self):

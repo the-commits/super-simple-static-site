@@ -109,6 +109,15 @@ class ReadScaffoldFile(unittest.TestCase):
         content = read_scaffold_file("base.html")
         self.assertIn('name="color-scheme"', content)
 
+    def test_read_scaffold_base_html_loads_no_stylesheet_from_another_host(self):
+        content = read_scaffold_file("base.html")
+        self.assertNotRegex(content, r'rel="stylesheet" href="(https?:)?//')
+
+    def test_read_scaffold_base_html_keeps_the_space_around_landmarks(self):
+        # blades.css leaves this rule of Pico's out.
+        content = read_scaffold_file("base.html")
+        self.assertIn("body > :is(header, main, footer) { padding-block: var(--pico-block-spacing-vertical); }", content)
+
     def test_read_scaffold_default_j2_returns_string(self):
         content = read_scaffold_file("default.j2")
         self.assertIsInstance(content, str)

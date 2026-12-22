@@ -10,7 +10,7 @@ Welcome to your new blog! This is a sample post to get you started.
 
 - Written in **Markdown**
 - Rendered with **ssss**
-- Styled with **Pico CSS**
+- Styled with **Blades CSS**
 
 Edit `site/source/blog/first-post.md` to change this post,
 or create new `.md` files in `site/source/blog/` for more posts.

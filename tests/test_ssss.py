@@ -2,6 +2,7 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import os
+import re
 import stat
 import subprocess
 from datetime import date
@@ -11,6 +12,7 @@ from ssss.common.application.variables import (
     application_default_base_html_content,
     application_default_template_file_content,
     application_default_index_md_content,
+    application_default_stylesheet_content,
 )
 from ssss.common.fs import make_empty
 from ssss.common.fs.file import touch_if_not_exists
@@ -166,6 +168,29 @@ def test_ssss_scaffold():
     assert index_md_content == application_default_index_md_content()
     assert template_content == application_default_template_file_content()
     assert base_html_content == application_default_base_html_content()
+
+
+def linked_stylesheet_after_scaffold(*args):
+    """The built stylesheet that the scaffold's start page links to."""
+    output, returncode = run_ssss("--scaffold", *args)
+    assert returncode == 0, output
+    try:
+        with open("site/build/index.html", "r", encoding="utf-8") as f:
+            links = re.findall(r'<link rel="stylesheet" href="/([^"]+)">', f.read())
+        assert len(links) == 1
+        with open(os.path.join("site/build", links[0]), "r", encoding="utf-8") as f:
+            return f.read()
+    finally:
+        unlink("ssss.yml")
+        make_empty("site", True)
+
+
+def test_ssss_scaffold_builds_the_stylesheet_it_links_to():
+    assert linked_stylesheet_after_scaffold() == application_default_stylesheet_content().rstrip("\n")
+
+
+def test_ssss_scaffold_no_seo_builds_the_stylesheet_it_links_to():
+    assert linked_stylesheet_after_scaffold("--no-seo") == application_default_stylesheet_content().rstrip("\n")
 
 
 def test_ssss_init_no_write_permission():
@@ -418,7 +443,7 @@ def test_ssss_scaffold_overwrite_yes_replaces_file():
 def test_ssss_build_renders_other_files_as_themselves():
     run_ssss("--scaffold")
 
-    os.makedirs("site/source/static/css")
+    os.makedirs("site/source/static/css", exist_ok=True)
     with open("site/source/static/css/style.css", "w", encoding="utf-8") as f:
         f.write("/* {{ title }} */\nbody { color: red; }\n")
 
@@ -460,6 +485,7 @@ def test_ssss_build_skips_partial_and_hidden_files():
         "site/build/robots.txt",
         "site/build/rss.xml",
         "site/build/sitemap.xml",
+        "site/build/static/css/blades.min.css",
     ]
 
 
@@ -492,7 +518,7 @@ def test_ssss_build_copies_binary_files():
     run_ssss("--scaffold")
 
     image = b"\x89PNG\r\n\x1a\n\x00\x00{{ title }}\n"
-    os.makedirs("site/source/static")
+    os.makedirs("site/source/static", exist_ok=True)
     with open("site/source/static/icon.png", "wb") as f:
         f.write(image)
 
@@ -539,6 +565,7 @@ def test_ssss_build_reports_each_file_on_stderr():
         "Rendering index.md...",
         "No template found for index.md",
         "Looking at: _templates/__index.j2, using default template: _templates/default.j2",
+        "Rendering static/css/blades.min.css...",
     ]
 
 
