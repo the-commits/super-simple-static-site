@@ -12,7 +12,7 @@ from ssss.common.application.variables import (
 )
 from ssss.common.fs.directory import make_empty
 from ssss.common.md.info import read_meta
-from ssss.render import JinjaEngine, PageUrl, Site, Url
+from ssss.render import BlogRoute, JinjaEngine, PageUrl, Site, Url
 
 
 def build(config):
@@ -38,6 +38,7 @@ def generate_special_files(config):
     outpath = Path(cfg_dict.get("outpath", "site/build"))
     searchpath = Path(cfg_dict.get("searchpath", "site/source"))
     site_globals = cfg_dict.get("env_globals", {})
+    route = cfg_dict.get("route", BlogRoute())
 
     site_title = site_globals.get("title", "Site Name")
     site_desc = site_globals.get("description", "Site Description")
@@ -56,8 +57,7 @@ def generate_special_files(config):
         content = html_file.read_text(encoding="utf-8")
 
         # Try to read matching markdown file metadata
-        rel_md = rel_path.with_suffix(".md")
-        md_path = searchpath / rel_md
+        md_path = searchpath / route.source(rel_path.with_suffix(".md"))
         meta = {}
         if md_path.exists():
             try:

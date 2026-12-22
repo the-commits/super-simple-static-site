@@ -112,7 +112,11 @@ site:
   author: Your Name
   url: https://example.com
   email: your@email.com
+  blog_url: /blog
 ```
+
+`blog_url` is where the blog is published. With `blog_url: /articles`, `site/source/blog/my-post.md` becomes
+`/articles/my-post.html`; the files stay in `site/source/blog/`. Link to the blog with `{{ blog_url }}`, not `/blog`.
 
 ### Per-page frontmatter
 
