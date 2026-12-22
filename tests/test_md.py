@@ -261,6 +261,10 @@ class ReadMeta(unittest.TestCase):
             expected = {k: v[0] if len(v) == 1 else v for k, v in full.Meta.items()}
             self.assertEqual(read_meta(self.path), expected)
 
+    def test_read_meta_uses_the_encoding(self):
+        self.path.write_bytes("Title: Å\n\nbody\n".encode("latin-1"))
+        self.assertEqual(read_meta(self.path, "latin-1"), {"title": "Å"})
+
     def test_read_meta_does_not_read_the_body(self):
         body = ("x" * 100 + "\n") * 2000
         self.path.write_bytes("Title: Header only\n\n".encode("utf-8") + body.encode("utf-8") + b"\xff\xfe")

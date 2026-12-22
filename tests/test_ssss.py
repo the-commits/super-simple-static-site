@@ -729,6 +729,35 @@ def test_ssss_build_accepts_any_frontmatter_key():
     assert "<h1>mine and yours</h1>" in html
 
 
+def test_ssss_build_reads_and_writes_in_the_configured_encoding():
+    run_ssss("--scaffold")
+
+    with open("ssss.yml", "a", encoding="utf-8") as f:
+        f.write("encoding: latin-1\n")
+    with open("site/source/blog/page.md", "w", encoding="latin-1") as f:
+        f.write("Title: Räksmörgås\nDescription: Smörgås\n\n# Å i {{ title }}\n")
+    with open("site/source/llms.txt.j2", "w", encoding="latin-1") as f:
+        f.write("Översikt{% for page in pages %} {{ page.title }}{% endfor %}\n")
+
+    output, returncode = run_ssss()
+
+    built = {}
+    for name, encoding in (("blog/page.html", "latin-1"), ("blog/index.html", "latin-1"),
+                           ("llms.txt", "utf-8"), ("rss.xml", "utf-8")):
+        with open("site/build/" + name, "rb") as f:
+            built[name] = f.read().decode(encoding)
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0, output
+    assert "<h1>Å i Räksmörgås</h1>" in built["blog/page.html"]
+    assert "Räksmörgås" in built["blog/index.html"]
+    assert "Översikt" in built["llms.txt"]
+    assert "Räksmörgås" in built["llms.txt"]
+    assert "Smörgås" in built["rss.xml"]
+
+
 def test_ssss_build_follows_links_unless_configured_not_to():
     run_ssss("--scaffold")
 
