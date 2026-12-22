@@ -543,6 +543,71 @@ def test_ssss_build_gives_site_variables_to_templates_and_content():
     assert html == "Site Name | Home | <p>Site Name, Home, developer</p>"
 
 
+def test_ssss_scaffold_describes_a_post_to_social_media():
+    run_ssss("--scaffold")
+
+    with open("site/source/blog/tricky.md", "w", encoding="utf-8") as f:
+        f.write('Title: Say "hi" & <bye>\nDate: 2026-01-02\nDescription: First "line"\n    second line\n'
+                "Image: /static/a.png\n\n# Hi\n")
+    with open("site/source/blog/remote.md", "w", encoding="utf-8") as f:
+        f.write("Title: Remote\nImage: https://example.com/b.png\n\n# Remote\n")
+
+    output, returncode = run_ssss()
+
+    built = {}
+    for name in ("index", "blog/tricky", "blog/remote"):
+        with open("site/build/" + name + ".html", "r", encoding="utf-8") as f:
+            built[name] = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    for start in ("<title>", '<meta property="og:title" content="', '<meta name="twitter:title" content="'):
+        assert start + "Say &#34;hi&#34; &amp; &lt;bye&gt;" in built["blog/tricky"]
+    for name in ('name="description"', 'property="og:description"', 'name="twitter:description"'):
+        assert "<meta " + name + ' content="First &#34;line&#34; second line">' in built["blog/tricky"]
+    for name in ('property="og:image"', 'name="twitter:image"'):
+        assert "<meta " + name + ' content="http://localhost:8000/static/a.png">' in built["blog/tricky"]
+        assert "<meta " + name + ' content="https://example.com/b.png">' in built["blog/remote"]
+        assert name not in built["index"]
+    assert '<meta property="og:type" content="article">' in built["blog/tricky"]
+    assert '<meta property="og:type" content="website">' in built["index"]
+    assert '<meta property="og:locale" content="en_US">' in built["index"]
+
+
+def test_ssss_scaffold_takes_social_media_defaults_from_the_site():
+    run_ssss("--scaffold")
+
+    with open("ssss.yml", "a", encoding="utf-8") as f:
+        f.write("  image: /static/site.png\n  image_alt: A red \"door\"\n  image_width: 1200\n  image_height: 630\n"
+                "  twitter: someone\n  language: sv\n")
+    with open("site/source/blog/own.md", "w", encoding="utf-8") as f:
+        f.write("Title: Own\nImage: /static/own.png\nLocale: sv_SE\n\n# Own\n")
+
+    output, returncode = run_ssss()
+
+    with open("site/build/index.html", "r", encoding="utf-8") as f:
+        index = f.read()
+    with open("site/build/blog/own.html", "r", encoding="utf-8") as f:
+        own = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    for tag in ('property="og:image" content="http://localhost:8000/static/site.png"',
+                'property="og:image:width" content="1200"', 'property="og:image:height" content="630"',
+                'property="og:image:alt" content="A red &#34;door&#34;"',
+                'name="twitter:image:alt" content="A red &#34;door&#34;"',
+                'name="twitter:card" content="summary_large_image"', 'name="twitter:site" content="@someone"'):
+        assert "<meta " + tag + ">" in index
+    assert "og:locale" not in index
+    assert '<meta property="og:locale" content="sv_SE">' in own
+    assert "http://localhost:8000/static/own.png" in own
+    assert "image:alt" not in own
+
+
 def test_ssss_scaffold_names_the_site_on_pages_with_their_own_title():
     output, returncode = run_ssss("--scaffold")
 

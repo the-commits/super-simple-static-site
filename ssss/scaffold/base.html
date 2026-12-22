@@ -6,31 +6,54 @@
     <meta name="color-scheme" content="light dark">
 
     <!-- Primary meta -->
-    <title>{% block title %}{{ title | default('') }}{% endblock %}</title>
-    <meta name="description" content="{% block description %}{{ description | default('') }}{% endblock %}">
-    <meta name="author" content="{{ author | default('') }}">
+    {%- set summary = description if description is string else description | default([]) | join(' ') %}
+    <title>{% block title %}{{ title | default('') | e }}{% endblock %}</title>
+    <meta name="description" content="{% block description %}{{ summary | e }}{% endblock %}">
+    <meta name="author" content="{{ author | default('') | e }}">
     <meta name="robots" content="index, follow">
 
     <!-- Canonical -->
     <link rel="canonical" href="{{ url | default('') }}{{ page_url | default('') }}">
 
     <!-- Open Graph -->
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="{% block og_title %}{{ title | default('') }}{% endblock %}">
-    <meta property="og:description" content="{% block og_description %}{{ description | default('') }}{% endblock %}">
+    {%- set image_url = (url if image and image.startswith('/') else '') ~ image | default('') %}
+    {#- The site's alt text describes the site's image, not one a page brings itself. #}
+    {%- set alt = image_alt if image == site.image or image_alt != site.image_alt else '' %}
+    <meta property="og:type" content="{{ 'article' if date else 'website' }}">
+    <meta property="og:title" content="{% block og_title %}{{ title | default('') | e }}{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}{{ summary | e }}{% endblock %}">
     <meta property="og:url" content="{{ url | default('') }}{{ page_url | default('') }}">
-    <meta property="og:site_name" content="{{ site.title | default('') }}">
-    {% if image %}<meta property="og:image" content="{{ image }}">{% endif %}
+    <meta property="og:site_name" content="{{ site.title | default('') | e }}">
+    {%- if locale or language | default('en') == 'en' %}
+    <meta property="og:locale" content="{{ locale | default('en_US') | e }}">
+    {%- endif %}
+    {%- if image %}
+    <meta property="og:image" content="{{ image_url | e }}">
+    {%- if image_width and image_height %}
+    <meta property="og:image:width" content="{{ image_width }}">
+    <meta property="og:image:height" content="{{ image_height }}">
+    {%- endif %}
+    {%- if alt %}
+    <meta property="og:image:alt" content="{{ alt | e }}">
+    {%- endif %}
+    {%- endif %}
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="{% block twitter_title %}{{ title | default('') }}{% endblock %}">
-    <meta name="twitter:description" content="{% block twitter_description %}{{ description | default('') }}{% endblock %}">
-    {% if twitter %}<meta name="twitter:site" content="{{ twitter }}">{% endif %}
-    {% if image %}<meta name="twitter:image" content="{{ image }}">{% endif %}
+    <meta name="twitter:title" content="{% block twitter_title %}{{ title | default('') | e }}{% endblock %}">
+    <meta name="twitter:description" content="{% block twitter_description %}{{ summary | e }}{% endblock %}">
+    {%- if twitter %}
+    <meta name="twitter:site" content="@{{ twitter | replace('@', '') | e }}">
+    {%- endif %}
+    {%- if image %}
+    <meta name="twitter:image" content="{{ image_url | e }}">
+    {%- if alt %}
+    <meta name="twitter:image:alt" content="{{ alt | e }}">
+    {%- endif %}
+    {%- endif %}
 
     <!-- Feed & sitemap autodiscovery -->
-    <link rel="alternate" type="application/rss+xml" title="{{ site.title | default('') }} RSS Feed" href="{{ url | default('') }}/rss.xml">
+    <link rel="alternate" type="application/rss+xml" title="{{ site.title | default('') | e }} RSS Feed" href="{{ url | default('') }}/rss.xml">
     <link rel="sitemap" type="application/xml" href="{{ url | default('') }}/sitemap.xml">
 
     <!-- LLM / AI crawler -->
