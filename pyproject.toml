@@ -22,6 +22,9 @@ commitizen = "^4.13.9"
 pre-commit = "^4.5.1"
 flake8 = "^7.3.0"
 
+[tool.coverage.run]
+patch = ["subprocess"]
+
 [tool.commitizen]
 name = "cz_conventional_commits"
 tag_format = "v$version"
