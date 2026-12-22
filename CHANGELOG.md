@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v3.0.0 (2026-12-22)
+
+### BREAKING CHANGE
+
+- the Python API changed; the command line and ssss.yml did not. Application.config has "rules" as a list of render rules and no "contexts", generate.bake() has no reload_on_change, variables() and find_template() moved from common.md to render.page, and posts() moved from common.md.info to render.listing.
+
+### Feat
+
+- **render**: copy images and other binary files unchanged
+- **render**: let blog_url choose where the blog is published
+- **render**: render sites without staticjinja
+
+### Fix
+
+- **render**: log a missing template instead of printing it
+- **render**: use dedicated templates in subdirectories
+- **render**: read source files in the configured encoding
+- **render**: list only pages that are built
+- **scaffold**: give social media correct titles, descriptions, images and types
+- **scaffold**: name the site, not the page, in og:site_name and the feed title
+- **render**: give templates and content files the site variables
+- **configuration**: honour followlinks: false
+
+### Refactor
+
+- **render**: add rules and the site that applies them
+- **render**: move pages and listings into the render domain
+- **render**: add the Jinja2 engine
+- **render**: add specifications for visible and matching names
+- **render**: add names and urls as values
+- **render**: add the interfaces of the render domain
+
 ## v2.0.0 (2026-12-19)
 
 ### BREAKING CHANGE
