@@ -2,8 +2,10 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import ast
+import sys
 import tomllib
 import unittest
+from importlib.metadata import packages_distributions
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -28,10 +30,24 @@ def importers_of(package) -> list[str]:
                   if any(name == package or name.startswith(package + ".") for name in names))
 
 
+def declared_dependencies() -> set[str]:
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    return set(pyproject["tool"]["poetry"]["dependencies"]) - {"python"}
+
+
+def imported_distributions() -> set[str]:
+    """Return the packages that provide what ssss imports from outside itself and the standard library."""
+    modules = {name.split(".")[0] for names in imported_by().values() for name in names}
+    distributions = packages_distributions()
+    return {name.lower() for module in modules - sys.stdlib_module_names - {"ssss"} for name in distributions[module]}
+
+
 class Architecture(unittest.TestCase):
+    def test_dependencies_are_exactly_what_is_imported(self):
+        self.assertEqual(declared_dependencies(), imported_distributions())
+
     def test_staticjinja_is_not_used(self):
-        pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-        self.assertNotIn("staticjinja", pyproject["tool"]["poetry"]["dependencies"])
+        self.assertNotIn("staticjinja", declared_dependencies())
         self.assertEqual(importers_of("staticjinja"), [])
 
     def test_only_the_engine_knows_jinja2(self):
