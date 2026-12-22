@@ -15,14 +15,22 @@ def imported_by() -> dict:
     """Return every module in ssss, as a path, with the full names of what it imports."""
     result = {}
     for path in (ROOT / "ssss").rglob("*.py"):
-        names = set()
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Import):
-                names |= {alias.name for alias in node.names}
-            elif isinstance(node, ast.ImportFrom) and node.level == 0:
-                names |= {node.module + "." + alias.name for alias in node.names}
-        result[path.relative_to(ROOT).as_posix()] = names
+        module = path.relative_to(ROOT)
+        result[module.as_posix()] = imports(module, path.read_text(encoding="utf-8"))
     return result
+
+
+def imports(path, source) -> set[str]:
+    """Return the full names of what the module at ``path`` imports."""
+    names = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            package = path.parts[:-node.level] if node.level else ()
+            origin = [*package, node.module] if node.module else package
+            names |= {".".join([*origin, alias.name]) for alias in node.names}
+    return names
 
 
 def importers_of(package) -> list[str]:
@@ -43,6 +51,12 @@ def imported_distributions() -> set[str]:
 
 
 class Architecture(unittest.TestCase):
+    def test_relative_imports_are_seen(self):
+        source = "from . import a\nfrom .b import c\nfrom ..d import e\nfrom f import g\nimport h.i\n"
+        expected = {"ssss.render.a", "ssss.render.b.c", "ssss.d.e", "f.g", "h.i"}
+        for name in ("page.py", "__init__.py"):
+            self.assertEqual(imports(Path("ssss/render") / name, source), expected, name)
+
     def test_dependencies_are_exactly_what_is_imported(self):
         self.assertEqual(declared_dependencies(), imported_distributions())
 
