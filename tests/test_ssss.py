@@ -20,10 +20,14 @@ import sys
 
 
 def run_ssss(*args, stdin=None):
-    result = subprocess.run(
+    result = start_ssss(*args, stdin=stdin)
+    return result.stdout, result.returncode
+
+
+def start_ssss(*args, stdin=None):
+    return subprocess.run(
         [sys.executable, "-m", "ssss"] + list(args), capture_output=True, text=True, input=stdin
     )
-    return result.stdout, result.returncode
 
 
 def test_ssss_no_args():
@@ -45,19 +49,11 @@ def test_ssss_short_version():
 
 
 def test_ssss_no_args_after_init():
-    output, returncode = run_ssss("--scaffold", "-c", "test.yml")
-    assert returncode == 0
-    assert (
-        "Looking at: _templates/__index.j2, using default template: _templates/default.j2"
-        in output
-    )
-
-    output, returncode = run_ssss("-c", "test.yml")
-    assert returncode == 0
-    assert (
-        "Looking at: _templates/__index.j2, using default template: _templates/default.j2"
-        in output
-    )
+    for args in (("--scaffold", "-c", "test.yml"), ("-c", "test.yml")):
+        result = start_ssss(*args)
+        assert result.returncode == 0
+        assert "Looking at: _templates/__index.j2, using default template: _templates/default.j2" in result.stderr
+        assert "Looking at" not in result.stdout
 
     unlink("test.yml")
     make_empty("site", True)
@@ -475,7 +471,7 @@ def test_ssss_build_renders_nested_directories():
         with open("site/source/" + path, "w", encoding="utf-8") as f:
             f.write("# " + path + "\n")
 
-    output, returncode = run_ssss()
+    result = start_ssss()
 
     with open("site/build/docs/guide/index.html", "r", encoding="utf-8") as f:
         index = f.read()
@@ -485,9 +481,9 @@ def test_ssss_build_renders_nested_directories():
     unlink("ssss.yml")
     make_empty("site", True)
 
-    assert returncode == 0
+    assert result.returncode == 0
     assert "Looking at: _templates/docs/guide/__start.j2, _templates/docs/guide.j2, using default template: " \
-        "_templates/default.j2" in output
+        "_templates/default.j2" in result.stderr
     assert '<link rel="canonical" href="http://localhost:8000/docs/guide">' in index
     assert '<link rel="canonical" href="http://localhost:8000/docs/guide/start">' in start
 
@@ -531,7 +527,7 @@ def test_ssss_build_reports_undecodable_file():
 def test_ssss_build_reports_each_file_on_stderr():
     run_ssss("--scaffold")
 
-    result = subprocess.run([sys.executable, "-m", "ssss"], capture_output=True, text=True)
+    result = start_ssss()
 
     unlink("ssss.yml")
     make_empty("site", True)
@@ -541,6 +537,8 @@ def test_ssss_build_reports_each_file_on_stderr():
         "Rendering blog/first-post.md...",
         "Rendering blog/index.md...",
         "Rendering index.md...",
+        "No template found for index.md",
+        "Looking at: _templates/__index.j2, using default template: _templates/default.j2",
     ]
 
 

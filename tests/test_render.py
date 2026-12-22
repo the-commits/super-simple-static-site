@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
-import contextlib
-import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -170,10 +168,7 @@ class SiteDirectory(SourceDirectory):
 
 class Rules(SiteDirectory):
     def render(self, rule, name):
-        site = self.site()
-        with contextlib.redirect_stdout(io.StringIO()) as output:
-            rule.render(site, name)
-        return output.getvalue()
+        rule.render(self.site(), name)
 
     def test_markdown_rule_accepts_names_matching_its_pattern(self):
         rule = MarkdownRule(r".*\.md")
@@ -183,16 +178,18 @@ class Rules(SiteDirectory):
 
     def test_markdown_rule_puts_the_page_in_the_default_layout(self):
         self.write("blog/index.md", "# Blog\n")
-        output = self.render(MarkdownRule(r".*\.md"), "blog/index.md")
+        with self.assertLogs("ssss", "INFO") as logged:
+            self.render(MarkdownRule(r".*\.md"), "blog/index.md")
         self.assertEqual(self.built("blog/index.html"), "Default /blog: <h1>Blog</h1>")
-        self.assertIn("No template found for blog/index.md", output)
+        self.assertIn("No template found for blog/index.md", logged.records[0].getMessage())
 
     def test_markdown_rule_prefers_the_layout_of_the_page_or_directory(self):
         self.write("blog/post.md", "# Post\n")
         self.write("_templates/__index.j2", "Index: {{ content }}")
         self.write("_templates/blog.j2", "Blog: {{ content }}")
-        self.assertEqual(self.render(MarkdownRule(r".*\.md"), "index.md"), "")
-        self.assertEqual(self.render(MarkdownRule(r".*\.md"), "blog/post.md"), "")
+        with self.assertNoLogs("ssss", "INFO"):
+            self.render(MarkdownRule(r".*\.md"), "index.md")
+            self.render(MarkdownRule(r".*\.md"), "blog/post.md")
         self.assertEqual(self.built("index.html"), "Index: <h1>Home</h1>")
         self.assertEqual(self.built("blog/post.html"), "Blog: <h1>Post</h1>")
 
@@ -261,8 +258,7 @@ class Sites(SiteDirectory):
 class Layouts(SiteDirectory):
     def layout(self, name):
         site = self.site()
-        with contextlib.redirect_stdout(io.StringIO()):
-            return find_template(site, site.get_template(name))
+        return find_template(site, site.get_template(name))
 
     def test_page_without_a_layout_gets_the_default(self):
         self.assertEqual(self.layout("index.md"), "_templates/default.j2")
