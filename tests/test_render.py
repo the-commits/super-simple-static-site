@@ -259,6 +259,19 @@ class Layouts(SiteDirectory):
         self.write("_templates/__index.j2", "")
         self.assertEqual(self.layout("index.md"), "_templates/__index.j2")
 
+    def test_page_in_a_directory_prefers_its_own_layout(self):
+        self.write("_templates/blog.j2", "")
+        self.write("_templates/blog/__index.j2", "")
+        self.write("blog/index.md", "")
+        self.write("blog/post.md", "")
+        self.assertEqual(self.layout("blog/index.md"), "_templates/blog/__index.j2")
+        self.assertEqual(self.layout("blog/post.md"), "_templates/blog.j2")
+
+    def test_page_in_a_nested_directory_gets_its_own_layout(self):
+        self.write("_templates/docs/guide/__start.j2", "")
+        self.write("docs/guide/start.md", "")
+        self.assertEqual(self.layout("docs/guide/start.md"), "_templates/docs/guide/__start.j2")
+
     def test_page_gets_the_layout_of_its_directory(self):
         self.write("_templates/blog.j2", "")
         self.write("blog/post.md", "")

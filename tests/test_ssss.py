@@ -486,7 +486,8 @@ def test_ssss_build_renders_nested_directories():
     make_empty("site", True)
 
     assert returncode == 0
-    assert "Looking at: _templates/docs/guide.j2, using default template: _templates/default.j2" in output
+    assert "Looking at: _templates/docs/guide/__start.j2, _templates/docs/guide.j2, using default template: " \
+        "_templates/default.j2" in output
     assert '<link rel="canonical" href="http://localhost:8000/docs/guide">' in index
     assert '<link rel="canonical" href="http://localhost:8000/docs/guide/start">' in start
 
