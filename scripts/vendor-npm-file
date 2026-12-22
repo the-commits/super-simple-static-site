@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import argparse
+import sys
+from pathlib import Path
+
+from npm.archive import read_packaged_file
+from npm.integrity import verify_sha512
+from npm.registry import fetch, read_distribution
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(description="Copy one file from an npm package, checked against its sha512.")
+    parser.add_argument("--package", required=True, help="package name, e.g. @scope/name")
+    parser.add_argument("--version", required=True, help="exact version, e.g. 1.2.3")
+    parser.add_argument("--file", required=True, help="path of the file in the package")
+    parser.add_argument("--to", required=True, type=Path, help="where to write the file")
+    parser.add_argument("--registry", default="https://registry.npmjs.org", help="default: %(default)s")
+    parser.add_argument("--dry-run", action="store_true", help="download and check, but write nothing")
+    return parser.parse_args()
+
+
+def main():
+    args = parse_arguments()
+    source = args.package + "@" + args.version
+    try:
+        distribution = read_distribution(args.registry, args.package, args.version)
+        archive = fetch(distribution["tarball"])
+        verify_sha512(archive, distribution.get("integrity", ""))
+        content = read_packaged_file(archive, args.file)
+    except (OSError, ValueError) as error:
+        sys.exit(source + ": " + str(error))
+    if not args.dry_run:
+        args.to.parent.mkdir(parents=True, exist_ok=True)
+        args.to.write_bytes(content)
+    print("would write" if args.dry_run else "wrote", args.to, "from", source)
+
+
+if __name__ == "__main__":
+    main()
