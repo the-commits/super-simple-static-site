@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
 
 from ssss.render.contract import Engine, Rule, Specification, Value
 from ssss.render.engine import JinjaEngine
+from ssss.render.rule import MarkdownRule, PlainRule
+from ssss.render.site import Site
 from ssss.render.specification import Matching, Visible
 from ssss.render.value import Name, OutputName, PageUrl, Url
 
@@ -141,6 +145,99 @@ class Engines(SourceDirectory):
     def test_parse_escapes_only_when_asked(self):
         self.assertEqual(JinjaEngine().parse("{{ '<a>' }}").render(), "<a>")
         self.assertEqual(JinjaEngine(autoescape=True).parse("{{ text }}").render(text="<a>"), "&lt;a&gt;")
+
+
+class SiteDirectory(SourceDirectory):
+    """A source directory with a default layout, and the site built from it."""
+
+    def setUp(self):
+        super().setUp()
+        self.build = self.root / "build"
+        self.write("_templates/default.j2", "Default {{ page_url }}: {{ content }}")
+
+    def site(self, rules=(), encoding="utf-8"):
+        config = {"searchpath": str(self.source), "outpath": str(self.build), "encoding": encoding, "rules": rules}
+        return Site(config, JinjaEngine(str(self.source), variables={"title": "Home"}))
+
+    def built(self, name):
+        return (self.build / name).read_text(encoding="utf-8")
+
+
+class Rules(SiteDirectory):
+    def render(self, rule, name):
+        site = self.site()
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            rule.render(site, site.get_template(name))
+        return output.getvalue()
+
+    def test_markdown_rule_accepts_names_matching_its_pattern(self):
+        rule = MarkdownRule(r".*\.md")
+        self.assertIsInstance(rule, Rule)
+        self.assertTrue(rule.is_satisfied_by("blog/post.md"))
+        self.assertFalse(rule.is_satisfied_by("style.css"))
+
+    def test_markdown_rule_puts_the_page_in_the_default_layout(self):
+        self.write("blog/index.md", "# Blog\n")
+        output = self.render(MarkdownRule(r".*\.md"), "blog/index.md")
+        self.assertEqual(self.built("blog/index.html"), "Default /blog: <h1>Blog</h1>")
+        self.assertIn("No template found for blog/index.md", output)
+
+    def test_markdown_rule_prefers_the_layout_of_the_page_or_directory(self):
+        self.write("blog/post.md", "# Post\n")
+        self.write("_templates/__index.j2", "Index: {{ content }}")
+        self.write("_templates/blog.j2", "Blog: {{ content }}")
+        self.assertEqual(self.render(MarkdownRule(r".*\.md"), "index.md"), "")
+        self.assertEqual(self.render(MarkdownRule(r".*\.md"), "blog/post.md"), "")
+        self.assertEqual(self.built("index.html"), "Index: <h1>Home</h1>")
+        self.assertEqual(self.built("blog/post.html"), "Blog: <h1>Post</h1>")
+
+    def test_markdown_rule_passes_its_pattern_to_listings(self):
+        self.write("blog/a.md", "# A\n")
+        self.write("blog/b.md", "# B\n")
+        self.write("index.md", "{% for post in posts('blog') %}{{ post.title }}{% endfor %}\n")
+        self.render(MarkdownRule(r"(index|blog/a)\.md"), "index.md")
+        self.assertEqual(self.built("index.html"), "Default /: <p>A</p>")
+
+    def test_markdown_rule_accepts_any_frontmatter_key(self):
+        self.write("_templates/default.j2", "{{ site }} {{ data }} {{ template }} {{ content }}")
+        self.write("index.md", "Site: a\nData: b\nTemplate: c\nSelf: d\nContext: e\n\nText\n")
+        self.render(MarkdownRule(r".*\.md"), "index.md")
+        self.assertEqual(self.built("index.html"), "a b c <p>Text</p>")
+
+    def test_plain_rule_renders_any_file_as_itself(self):
+        self.write("static/style.css", "/* {{ title }} */\n")
+        self.assertIsInstance(PlainRule(), Rule)
+        self.assertTrue(PlainRule().is_satisfied_by("static/style.css"))
+        self.render(PlainRule(), "static/style.css")
+        self.assertEqual(self.built("static/style.css"), "/* Home */")
+
+
+class Sites(SiteDirectory):
+    def test_site_renders_visible_files_in_order_with_the_first_matching_rule(self):
+        for name in ("style.css", "blog/post.md", "_draft.md", ".secret.md"):
+            self.write(name, "")
+        rendered = []
+
+        class Recording(MarkdownRule):
+            def render(self, site, template):
+                rendered.append(template.name)
+
+        self.site(rules=[Recording(r".*\.md"), MarkdownRule(r".*")]).render()
+        self.assertEqual(rendered, ["blog/post.md", "index.md"])
+        self.assertTrue((self.build / "style.html").exists())
+
+    def test_site_renders_files_without_a_rule_as_themselves(self):
+        self.write("style.css", "/* {{ title }} */")
+        self.site().render()
+        self.assertEqual(self.built("style.css"), "/* Home */")
+        self.assertEqual(self.built("index.md"), "# Home")
+        self.assertFalse((self.build / "_templates").exists())
+
+    def test_site_writes_in_its_encoding(self):
+        self.write("a/b/page.txt", "å")
+        site = self.site(encoding="latin-1")
+        site.write(Name("c/d/page.txt"), site.get_template("a/b/page.txt"), {})
+        self.assertEqual((self.build / "c" / "d" / "page.txt").read_bytes(), "å".encode("latin-1"))
 
 
 if __name__ == "__main__":

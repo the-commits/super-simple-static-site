@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+from ssss.render.contract import Rule
+from ssss.render.page import find_template, variables
+from ssss.render.specification import Matching
+from ssss.render.value import Name, OutputName, PageUrl
+
+
+class MarkdownRule(Matching, Rule):
+    """A matching Markdown file becomes a page: its content placed in a layout."""
+
+    def __init__(self, pattern):
+        super().__init__(pattern)
+        self.__pattern = pattern
+
+    def render(self, site, template):
+        context = variables(template, self.__pattern) | {"page_url": PageUrl(template.name).value()}
+        site.write(OutputName(template.name), site.get_template(find_template(site, template)), context)
+
+
+class PlainRule(Rule):
+    """Any file is rendered as itself, e.g. a stylesheet."""
+
+    def is_satisfied_by(self, name):
+        return True
+
+    def render(self, site, template):
+        site.write(Name(template.name), template, {})
