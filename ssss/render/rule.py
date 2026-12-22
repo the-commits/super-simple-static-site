@@ -17,7 +17,8 @@ class MarkdownRule(Matching, Rule):
     def render(self, site, name):
         template = site.get_template(name)
         published = site.route.published(name)
-        context = variables(template, self.__pattern, site.variables, site.route) | {"page_url": PageUrl(published).value()}
+        context = variables(template, self.__pattern, site.variables, site.route, site.names)
+        context["page_url"] = PageUrl(published).value()
         site.write(OutputName(published), site.get_template(find_template(site, template)), context)
 
 

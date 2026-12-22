@@ -4,6 +4,7 @@
 import logging
 import os
 import shutil
+from functools import cached_property
 
 from ssss.common.fs.directory import create_directory_if_not_exists
 from ssss.render.rule import CopyRule, PlainRule
@@ -25,8 +26,13 @@ class Site:
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__engine = engine
 
+    @cached_property
+    def names(self):
+        """The source files. Looked up once, because every page can list them."""
+        return self.__engine.names()
+
     def render(self):
-        for name in filter(Visible().is_satisfied_by, self.__engine.names()):
+        for name in filter(Visible().is_satisfied_by, self.names):
             logger.info("Rendering %s...", name)
             self.__rule(name).render(self, name)
 

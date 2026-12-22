@@ -145,7 +145,7 @@ Templates live in `site/source/_templates/` and are written in [Jinja2](https://
 Every file in `site/source/` is built. Markdown files become pages; any other text file, e.g. a stylesheet, is rendered
 through Jinja2 and keeps its name. Images and other binary files are copied unchanged.
 Files and directories prefixed with `_` or `.` are skipped.
-Set `followlinks: false` in `ssss.yml` to leave out symlinked directories.
+Set `followlinks: false` in `ssss.yml` to leave out symlinked directories, also from `posts()`.
 
 The default scaffold includes [Pico CSS](https://github.com/picocss/pico) as a local copy — a minimal,
 classless CSS framework for semantic HTML that makes every page look clean with zero extra effort.
