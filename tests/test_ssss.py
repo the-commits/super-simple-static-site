@@ -543,6 +543,21 @@ def test_ssss_build_gives_site_variables_to_templates_and_content():
     assert html == "Site Name | Home | <p>Site Name, Home, developer</p>"
 
 
+def test_ssss_scaffold_names_the_site_on_pages_with_their_own_title():
+    output, returncode = run_ssss("--scaffold")
+
+    with open("site/build/blog/first-post.html", "r", encoding="utf-8") as f:
+        html = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert '<meta property="og:title" content="Hello, World!">' in html
+    assert '<meta property="og:site_name" content="Site Name">' in html
+    assert 'title="Site Name RSS Feed"' in html
+
+
 def test_ssss_build_accepts_any_frontmatter_key():
     run_ssss("--scaffold")
 
