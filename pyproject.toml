@@ -25,6 +25,9 @@ flake8 = "^7.3.0"
 [tool.coverage.run]
 patch = ["subprocess"]
 
+[tool.coverage.report]
+fail_under = 100
+
 [tool.commitizen]
 name = "cz_conventional_commits"
 tag_format = "v$version"
