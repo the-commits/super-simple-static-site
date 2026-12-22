@@ -10,7 +10,9 @@ from types import SimpleNamespace
 
 import markdown
 
-from ssss.common.md.info import markdown_escape, parse_date, posts, read_meta, variables
+from ssss.common.md.info import markdown_escape, parse_date, read_meta
+from ssss.render.listing import posts
+from ssss.render.page import variables
 
 
 class Variables(unittest.TestCase):

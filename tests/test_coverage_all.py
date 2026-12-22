@@ -15,9 +15,9 @@ import ssss.__main__
 from ssss.common.application import variables
 from ssss.common.fs import directory, file
 from ssss.common.io import prompt
-from ssss.common.md import render
 from ssss.configuration.application import Application
 from ssss.generate import site
+from ssss.render import page as render
 
 
 class CoverageTests(unittest.TestCase):
