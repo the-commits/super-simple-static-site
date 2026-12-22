@@ -11,9 +11,9 @@ from ssss.render.contract import Engine, Route, Rule, Specification, Value
 from ssss.render.engine import JinjaEngine
 from ssss.render.page import find_template
 from ssss.render.route import BlogRoute
-from ssss.render.rule import MarkdownRule, PlainRule
+from ssss.render.rule import CopyRule, MarkdownRule, PlainRule
 from ssss.render.site import Site
-from ssss.render.specification import Matching, Visible
+from ssss.render.specification import Binary, Matching, Visible
 from ssss.render.value import Name, OutputName, PageUrl, Url
 
 
@@ -172,7 +172,7 @@ class Rules(SiteDirectory):
     def render(self, rule, name):
         site = self.site()
         with contextlib.redirect_stdout(io.StringIO()) as output:
-            rule.render(site, site.get_template(name))
+            rule.render(site, name)
         return output.getvalue()
 
     def test_markdown_rule_accepts_names_matching_its_pattern(self):
@@ -232,8 +232,8 @@ class Sites(SiteDirectory):
         rendered = []
 
         class Recording(MarkdownRule):
-            def render(self, site, template):
-                rendered.append(template.name)
+            def render(self, site, name):
+                rendered.append(name)
 
         self.site(rules=[Recording(r".*\.md"), MarkdownRule(r".*")]).render()
         self.assertEqual(rendered, ["blog/post.md", "index.md"])
@@ -311,6 +311,39 @@ class Routes(SiteDirectory):
         self.assertEqual(self.built("articles/post.html"), "Blog /articles/post: <h1>Post</h1>")
         self.assertEqual(self.built("articles/style.css"), "a {}")
         self.assertFalse((self.build / "blog").exists())
+
+
+class BinaryFiles(SiteDirectory):
+    PNG = b"\x89PNG\r\n\x1a\n\x00\x00{{ not a template }}\n"
+
+    def setUp(self):
+        super().setUp()
+        (self.source / "static").mkdir()
+        (self.source / "static" / "icon.png").write_bytes(self.PNG)
+
+    def test_binary_is_a_file_with_a_nul_byte(self):
+        self.write("å.txt", "å\n")
+        binary = Binary(str(self.source), "utf-8")
+        self.assertTrue(binary.is_satisfied_by("static/icon.png"))
+        self.assertFalse(binary.is_satisfied_by("å.txt"))
+
+    def test_nothing_is_binary_when_the_encoding_writes_nul_bytes(self):
+        (self.source / "wide.txt").write_bytes("text".encode("utf-16"))
+        self.assertFalse(Binary(str(self.source), "utf-16").is_satisfied_by("wide.txt"))
+
+    def test_copy_rule_copies_binary_files_unchanged(self):
+        rule = CopyRule(str(self.source), "utf-8")
+        self.assertIsInstance(rule, Rule)
+        self.assertFalse(rule.is_satisfied_by("index.md"))
+        rule.render(self.site(), "static/icon.png")
+        self.assertEqual((self.build / "static" / "icon.png").read_bytes(), self.PNG)
+
+    def test_site_copies_binary_files_to_where_they_are_published(self):
+        (self.source / "blog").mkdir()
+        (self.source / "blog" / "photo.jpg").write_bytes(self.PNG)
+        self.site(route=BlogRoute("/articles")).render()
+        self.assertEqual((self.build / "static" / "icon.png").read_bytes(), self.PNG)
+        self.assertEqual((self.build / "articles" / "photo.jpg").read_bytes(), self.PNG)
 
 
 if __name__ == "__main__":

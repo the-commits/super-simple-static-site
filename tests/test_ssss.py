@@ -491,6 +491,26 @@ def test_ssss_build_renders_nested_directories():
     assert '<link rel="canonical" href="http://localhost:8000/docs/guide/start">' in start
 
 
+def test_ssss_build_copies_binary_files():
+    run_ssss("--scaffold")
+
+    image = b"\x89PNG\r\n\x1a\n\x00\x00{{ title }}\n"
+    os.makedirs("site/source/static")
+    with open("site/source/static/icon.png", "wb") as f:
+        f.write(image)
+
+    output, returncode = run_ssss()
+
+    with open("site/build/static/icon.png", "rb") as f:
+        built = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert built == image
+
+
 def test_ssss_build_reports_undecodable_file():
     run_ssss("--scaffold")
 

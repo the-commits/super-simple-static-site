@@ -3,9 +3,10 @@
 
 import logging
 import os
+import shutil
 
 from ssss.common.fs.directory import create_directory_if_not_exists
-from ssss.render.rule import PlainRule
+from ssss.render.rule import CopyRule, PlainRule
 from ssss.render.specification import Visible
 
 logger = logging.getLogger(__name__)
@@ -21,22 +22,27 @@ class Site:
         self.encoding = config["encoding"]
         self.variables = config["env_globals"]
         self.route = config["route"]
-        self.__rules = [*config["rules"], PlainRule()]
+        self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__engine = engine
 
     def render(self):
         for name in filter(Visible().is_satisfied_by, self.__engine.names()):
-            template = self.get_template(name)
             logger.info("Rendering %s...", name)
-            self.__rule(name).render(self, template)
+            self.__rule(name).render(self, name)
 
     def get_template(self, name):
         return self.__engine.get(name)
 
     def write(self, name, template, context):
+        template.stream(context).dump(self.__output(name), encoding=self.encoding)
+
+    def copy(self, source, name):
+        shutil.copyfile(os.path.join(self.searchpath, source), self.__output(name))
+
+    def __output(self, name):
         path = os.path.join(self.outpath, name.value())
         create_directory_if_not_exists(os.path.dirname(path))
-        template.stream(context).dump(path, encoding=self.encoding)
+        return path
 
     def __rule(self, name):
         return next(rule for rule in self.__rules if rule.is_satisfied_by(name))
