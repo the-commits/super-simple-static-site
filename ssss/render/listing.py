@@ -7,18 +7,20 @@ from urllib.parse import quote
 
 from ssss.common.application.variables import application_default_data
 from ssss.common.md.info import parse_date, read_meta
+from ssss.render.route import BlogRoute
 from ssss.render.specification import Matching, Visible
 from ssss.render.value import Name, PageUrl, Url
 
 
-def posts(searchpath, directory, data=application_default_data()) -> list[dict]:
+def posts(searchpath, directory, data=application_default_data(), route=BlogRoute()) -> list[dict]:
     """List the Markdown pages in ``directory`` with their frontmatter.
 
     ``index.md``, files the site skips (prefixed with ``_`` or ``.``) and
     files that don't match the ``data`` pattern (so are never rendered) are
     left out. ``directory`` is relative to ``searchpath`` and must exist
     inside it. Pages are sorted newest first by ``date`` (see ``parse_date``);
-    pages without a date, or with one that can't be parsed, come last.
+    pages without a date, or with one that can't be parsed, come last. Their
+    urls are where ``route`` publishes them.
     """
     searchpath = Path(os.path.normpath(searchpath))
     post_directory = _post_directory(searchpath, directory)
@@ -27,7 +29,7 @@ def posts(searchpath, directory, data=application_default_data()) -> list[dict]:
     for md_file in post_directory.glob("*.md"):
         name = Name(md_file.relative_to(searchpath)).value()
         if _is_listed(md_file.name) and Matching(data).is_satisfied_by(name):
-            result.append(_post(md_file, name))
+            result.append(_post(md_file, route.published(name)))
     # Sorting is stable, so pre-sorting by url gives posts with the same date
     # the same order on every filesystem.
     result.sort(key=lambda p: p["url"])

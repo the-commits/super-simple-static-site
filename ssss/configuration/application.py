@@ -9,6 +9,7 @@ import yaml
 from ssss.common.application import application_default_config_data, application_version
 from ssss.common.application.variables import (
     application_default_template_path,
+    application_default_template_extension,
     application_default_template_file,
     application_default_base_html,
     application_default_source,
@@ -25,6 +26,8 @@ from ssss.common.application.variables import (
     application_default_sitemap_content,
     application_default_rss_content,
     application_default_llms_txt_content,
+    application_default_blog_directory,
+    application_default_blog_url,
     application_default_blog_template_content,
     application_default_blog_index_content,
     application_default_blog_first_post_content,
@@ -39,7 +42,7 @@ from ssss.common.io import confirm_overwrite
 from ssss.common.md import markdown_escape
 from ssss.configuration.arguments import Arguments
 from ssss.configuration.default import config_file_path
-from ssss.render import MarkdownRule
+from ssss.render import BlogRoute, MarkdownRule
 
 
 class Application(Arguments):
@@ -165,11 +168,20 @@ class Application(Arguments):
             self.data.get("filters", application_default_filters())
         )
         site = dict(self.data.get("site", application_default_site()))
+        self.config["route"] = BlogRoute(site.get("blog_url") or application_default_blog_url())
+        site["blog_url"] = self.config["route"].url()
         self.config["env_globals"] = {"site": site} | site
         self.config["no_sitemap"] = self.__no_sitemap
         self.config["no_feed"] = self.__no_feed
         self.config["no_llm"] = self.__no_llm
         self.config["no_seo"] = self.__no_seo
+
+        self.refuse_taken_blog_url(site["blog_url"])
+
+    def refuse_taken_blog_url(self, url):
+        directory = os.path.join(self.config["searchpath"], url.lstrip("/"))
+        if url != application_default_blog_url() and os.path.exists(directory):
+            raise ValueError("blog_url " + url + " is taken by the source directory " + directory)
 
     def init_config(self):
 
@@ -199,7 +211,7 @@ class Application(Arguments):
         )
 
         create_directory_if_not_exists(
-            os.path.join(self.config["searchpath"], "blog")
+            os.path.join(self.config["searchpath"], application_default_blog_directory())
         )
 
     def create_scaffold(self):
@@ -229,16 +241,17 @@ class Application(Arguments):
             (
                 os.path.join(
                     self.config["searchpath"],
-                    application_default_template_path() + "blog.j2",
+                    application_default_template_path() + application_default_blog_directory()
+                    + application_default_template_extension(),
                 ),
                 application_default_blog_template_content(),
             ),
             (
-                os.path.join(self.config["searchpath"], "blog", "index.md"),
+                os.path.join(self.config["searchpath"], application_default_blog_directory(), "index.md"),
                 application_default_blog_index_content(),
             ),
             (
-                os.path.join(self.config["searchpath"], "blog", "first-post.md"),
+                os.path.join(self.config["searchpath"], application_default_blog_directory(), "first-post.md"),
                 application_default_blog_first_post_content(),
             ),
         ]

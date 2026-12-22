@@ -25,6 +25,16 @@ class Specification:
         raise NotImplementedError("Must be implemented by subclass.")
 
 
+class Route:
+    """Where a source file is published, and which source file is behind a published one."""
+
+    def published(self, name):
+        raise NotImplementedError("Must be implemented by subclass.")
+
+    def source(self, name):
+        raise NotImplementedError("Must be implemented by subclass.")
+
+
 class Rule(Specification):
     """A specification that knows how to render what satisfies it."""
 

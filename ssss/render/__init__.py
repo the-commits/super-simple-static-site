@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
-from .contract import Engine, Rule, Specification, Value
+from .contract import Engine, Route, Rule, Specification, Value
 from .engine import JinjaEngine
 from .listing import posts
 from .page import find_template, variables
+from .route import BlogRoute
 from .rule import MarkdownRule, PlainRule
 from .site import Site
 from .specification import Matching, Visible
