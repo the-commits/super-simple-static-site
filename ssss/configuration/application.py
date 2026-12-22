@@ -37,10 +37,10 @@ from ssss.common.fs.directory import (
     have_write_permission,
 )
 from ssss.common.io import confirm_overwrite
-from ssss.common.md import variables, render
-from ssss.common.md.info import markdown_escape
+from ssss.common.md import markdown_escape
 from ssss.configuration.arguments import Arguments
 from ssss.configuration.default import config_file_path
+from ssss.render.page import run, variables
 
 
 class Application(Arguments):
@@ -160,7 +160,7 @@ class Application(Arguments):
             (data_pattern, partial(variables, data=data_pattern))
         ]
         self.config["rules"] = [
-            (data_pattern, render.run)
+            (data_pattern, run)
         ]
         self.config["encoding"] = str(
             self.data.get("encoding", application_default_encoding())
