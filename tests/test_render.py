@@ -2,8 +2,10 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import unittest
+from pathlib import Path
 
 from ssss.render.contract import Engine, Rule, Specification, Value
+from ssss.render.value import Name, OutputName, PageUrl, Url
 
 
 class Held(Value):
@@ -46,6 +48,26 @@ class Contract(unittest.TestCase):
 
     def test_value_as_text(self):
         self.assertEqual(str(Held("a")), "a")
+
+
+class Values(unittest.TestCase):
+    def test_name_is_a_posix_path(self):
+        self.assertEqual(Name(Path("blog") / "post.md").value(), "blog/post.md")
+        self.assertEqual(Name("blog/post.md"), Name(Path("blog/post.md")))
+
+    def test_output_name_has_the_output_extension(self):
+        self.assertEqual(OutputName("blog/post.md").value(), "blog/post.html")
+        self.assertEqual(OutputName("v1.2.md").value(), "v1.2.html")
+
+    def test_url_is_the_rooted_output_name(self):
+        self.assertEqual(Url("blog/post.md").value(), "/blog/post.html")
+        self.assertEqual(Url("index.md").value(), "/index.html")
+
+    def test_page_url_has_no_extension_and_no_index(self):
+        self.assertEqual(PageUrl("blog/post.md").value(), "/blog/post")
+        self.assertEqual(PageUrl("blog/index.md").value(), "/blog")
+        self.assertEqual(PageUrl("index.md").value(), "/")
+        self.assertEqual(PageUrl("reindex.md").value(), "/reindex")
 
 
 if __name__ == "__main__":
