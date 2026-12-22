@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+from pathlib import Path
+
+from ssss.common.application.variables import application_default_output_extension
+from ssss.render.contract import Value
+
+
+class Name(Value):
+    """The path of a source file, relative to the source directory."""
+
+    def __init__(self, name):
+        super().__init__()
+        self.__name = Path(name)
+
+    def value(self):
+        return self.__name.as_posix()
+
+    def with_extension(self, extension):
+        return self.__name.with_suffix(extension).as_posix()
+
+
+class OutputName(Name):
+    """The path of the page a source file becomes, relative to the output directory."""
+
+    def value(self):
+        return self.with_extension(application_default_output_extension())
+
+
+class Url(OutputName):
+    """The address of the page file."""
+
+    def value(self):
+        return "/" + super().value()
+
+
+class PageUrl(Name):
+    """The canonical address of a page: no extension, and a directory instead of its index."""
+
+    def value(self):
+        return ("/" + self.with_extension("")).removesuffix("/index") or "/"
