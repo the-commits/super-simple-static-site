@@ -523,6 +523,26 @@ def test_ssss_build_reports_each_file_on_stderr():
     ]
 
 
+def test_ssss_build_gives_site_variables_to_templates_and_content():
+    run_ssss("--scaffold")
+
+    with open("site/source/_templates/default.j2", "w", encoding="utf-8") as f:
+        f.write("{{ site.title }} | {{ title }} | {{ content }}")
+    with open("site/source/index.md", "w", encoding="utf-8") as f:
+        f.write("Title: Home\n\n{{ site.title }}, {{ title }}, {{ author }}\n")
+
+    output, returncode = run_ssss()
+
+    with open("site/build/index.html", "r", encoding="utf-8") as f:
+        html = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert html == "Site Name | Home | <p>Site Name, Home, developer</p>"
+
+
 def test_ssss_build_accepts_any_frontmatter_key():
     run_ssss("--scaffold")
 
