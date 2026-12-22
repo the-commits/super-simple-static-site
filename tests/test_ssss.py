@@ -539,3 +539,28 @@ def test_ssss_build_accepts_any_frontmatter_key():
 
     assert returncode == 0
     assert "<h1>mine and yours</h1>" in html
+
+
+def test_ssss_build_follows_links_unless_configured_not_to():
+    run_ssss("--scaffold")
+
+    os.makedirs("site/linked")
+    with open("site/linked/page.md", "w", encoding="utf-8") as f:
+        f.write("# Linked\n")
+    os.symlink("../linked", "site/source/link")
+
+    run_ssss()
+    followed = os.path.exists("site/build/link/page.html")
+
+    with open("ssss.yml", "a", encoding="utf-8") as f:
+        f.write("followlinks: false\n")
+    output, returncode = run_ssss()
+    followed_when_off = os.path.exists("site/build/link/page.html")
+
+    unlink("site/source/link")
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert followed
+    assert not followed_when_off

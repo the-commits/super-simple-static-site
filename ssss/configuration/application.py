@@ -147,6 +147,9 @@ class Application(Arguments):
             raise NotImplementedError
 
     def set_config(self):
+        # Read before the empty values are dropped: False is a choice here.
+        followlinks = self.data.get("followlinks")
+        self.config["followlinks"] = application_default_followlinks() if followlinks is None else bool(followlinks)
         self.data = {k: v for k, v in self.data.items() if v}
         self.config["searchpath"] = get_full_path(
             self.data.get("source", application_default_source())
@@ -157,9 +160,6 @@ class Application(Arguments):
         self.config["rules"] = [MarkdownRule(self.data.get("data", application_default_data()))]
         self.config["encoding"] = str(
             self.data.get("encoding", application_default_encoding())
-        )
-        self.config["followlinks"] = str(
-            self.data.get("followlinks", application_default_followlinks())
         )
         self.config["filters"] = {"markdown_escape": markdown_escape} | dict(
             self.data.get("filters", application_default_filters())
