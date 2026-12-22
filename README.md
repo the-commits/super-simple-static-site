@@ -139,8 +139,11 @@ Templates live in `site/source/_templates/` and are written in [Jinja2](https://
 
 - `base.html` — base HTML layout, extended by Jinja2 templates
 - `default.j2` — default template, applied to all Markdown files without a dedicated template
-- `__<stem>.j2` — template applied only to the content file with the matching stem
-- Subdirectory templates — e.g. `_templates/blog/__index.j2` applies only to `blog/index.md`
+- `<directory>.j2` — template applied to all Markdown files in that directory, e.g. `blog.j2` or `docs/guide.j2`
+- `__<stem>.j2` — template applied only to the content file with the matching stem, e.g. `__index.j2` for `index.md`
+  and `blog/__index.j2` for `blog/index.md`
+
+The most specific template wins: the page's own, then its directory's, then the default.
 
 Every file in `site/source/` is built. Markdown files become pages; any other text file, e.g. a stylesheet, is rendered
 through Jinja2 and keeps its name. Images and other binary files are copied unchanged.

@@ -47,19 +47,21 @@ def _searchpath(template) -> Path:
 
 def find_template(site, data) -> str:
     """Return the name of the layout for a page: its own, its directory's, or the default."""
+    layouts = _layouts(data.name)
+    for layout in layouts:
+        if os.path.exists(os.path.join(site.searchpath, layout)):
+            return layout
+
     default_template = application_default_template_file()
+    print("No template found for " + str(data.name))
+    print("Looking at: " + ", ".join(layouts) + ", using default template: " + default_template)
+    return default_template
 
-    template_stem = str(Path(data.name).parent)
 
-    if template_stem == ".":
-        template_stem = "__" + str(data.name).split(".")[0]
-
-    template = application_default_template_path() + template_stem + application_default_template_extension()
-    template_path = os.path.join(site.searchpath, template)
-
-    if not os.path.exists(template_path):
-        print("No template found for " + str(data.name))
-        print("Looking at: " + template + ", using default template: " + default_template)
-        template = default_template
-
-    return template
+def _layouts(name) -> list[str]:
+    """Return the names a layout made for this page can have, the most specific first."""
+    page = Path(name)
+    own = page.parent / ("__" + page.name.split(".")[0])
+    layouts = [own] if page.parent == Path() else [own, page.parent]
+    return [application_default_template_path() + layout.as_posix() + application_default_template_extension()
+            for layout in layouts]
