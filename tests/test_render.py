@@ -159,10 +159,10 @@ class SiteDirectory(SourceDirectory):
         self.build = self.root / "build"
         self.write("_templates/default.j2", "Default {{ page_url }}: {{ content }}")
 
-    def site(self, rules=(), encoding="utf-8", route=BlogRoute()):
+    def site(self, rules=(), encoding="utf-8", route=BlogRoute(), followlinks=True):
         config = {"searchpath": str(self.source), "outpath": str(self.build), "encoding": encoding, "rules": rules,
                   "env_globals": {"title": "Home"}, "route": route}
-        return Site(config, JinjaEngine(str(self.source), variables=config["env_globals"]))
+        return Site(config, JinjaEngine(str(self.source), followlinks=followlinks, variables=config["env_globals"]))
 
     def built(self, name):
         return (self.build / name).read_text(encoding="utf-8")
@@ -311,6 +311,27 @@ class Routes(SiteDirectory):
         self.assertEqual(self.built("articles/post.html"), "Blog /articles/post: <h1>Post</h1>")
         self.assertEqual(self.built("articles/style.css"), "a {}")
         self.assertFalse((self.build / "blog").exists())
+
+
+class LinkedListing(SiteDirectory):
+    def listed(self, followlinks):
+        self.site(rules=[MarkdownRule(r".*\.md")], followlinks=followlinks).render()
+        return self.built("index.html"), (self.build / "link" / "page.html").exists()
+
+    def test_posts_lists_a_linked_directory_only_when_it_is_built(self):
+        (self.root / "linked").mkdir()
+        (self.root / "linked" / "page.md").write_text("# Linked\n", encoding="utf-8")
+        (self.source / "link").symlink_to(self.root / "linked")
+        self.write("index.md", "{% for post in posts('link') %}{{ post.url }}{% endfor %}\n")
+
+        text, built = self.listed(followlinks=True)
+        self.assertTrue(built)
+        self.assertIn("/link/page.html", text)
+
+        (self.build / "link" / "page.html").unlink()
+        text, built = self.listed(followlinks=False)
+        self.assertFalse(built)
+        self.assertNotIn("/link/page.html", text)
 
 
 class BinaryFiles(SiteDirectory):
