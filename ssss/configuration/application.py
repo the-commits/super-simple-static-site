@@ -164,9 +164,8 @@ class Application(Arguments):
         self.config["filters"] = {"markdown_escape": markdown_escape} | dict(
             self.data.get("filters", application_default_filters())
         )
-        self.config["env_globals"] = dict(
-            self.data.get("site", application_default_site())
-        )
+        site = dict(self.data.get("site", application_default_site()))
+        self.config["env_globals"] = {"site": site} | site
         self.config["no_sitemap"] = self.__no_sitemap
         self.config["no_feed"] = self.__no_feed
         self.config["no_llm"] = self.__no_llm

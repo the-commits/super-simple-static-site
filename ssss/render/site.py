@@ -19,6 +19,7 @@ class Site:
         self.searchpath = config["searchpath"]
         self.outpath = config["outpath"]
         self.encoding = config["encoding"]
+        self.variables = config["env_globals"]
         self.__rules = [*config["rules"], PlainRule()]
         self.__engine = engine
 

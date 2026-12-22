@@ -152,11 +152,15 @@ Each page receives the following variables during rendering:
 | Variable | Source | Description |
 |---|---|---|
 | `content` | Markdown body | Converted HTML content |
-| `title` | Frontmatter `Title` or `<h1>` | Page title |
+| `title` | Frontmatter `Title` or `site.title` | Page title |
 | `description` | Frontmatter or `site.description` | Meta description |
 | `date` | Frontmatter `Date` | Publish date (for RSS) |
 | `page_url` | Auto-generated | Canonical path (e.g. `/blog/my-post`) |
-| `site` | `ssss.yml` → `site` block | Site-wide variables |
+| `site` | `ssss.yml` → `site` block | Site-wide variables, e.g. `site.title` |
+
+The keys of the `site` block are also variables of their own, e.g. `author`. Frontmatter with the same key replaces them,
+so use `site.title` where a page's `title` would be in the way. Markdown files can use all of these too, except `content`
+and `page_url`.
 
 ### Listing pages with `posts()`
 

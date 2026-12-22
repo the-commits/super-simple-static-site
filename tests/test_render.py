@@ -157,8 +157,9 @@ class SiteDirectory(SourceDirectory):
         self.write("_templates/default.j2", "Default {{ page_url }}: {{ content }}")
 
     def site(self, rules=(), encoding="utf-8"):
-        config = {"searchpath": str(self.source), "outpath": str(self.build), "encoding": encoding, "rules": rules}
-        return Site(config, JinjaEngine(str(self.source), variables={"title": "Home"}))
+        config = {"searchpath": str(self.source), "outpath": str(self.build), "encoding": encoding, "rules": rules,
+                  "env_globals": {"title": "Home"}}
+        return Site(config, JinjaEngine(str(self.source), variables=config["env_globals"]))
 
     def built(self, name):
         return (self.build / name).read_text(encoding="utf-8")
@@ -198,6 +199,14 @@ class Rules(SiteDirectory):
         self.write("index.md", "{% for post in posts('blog') %}{{ post.title }}{% endfor %}\n")
         self.render(MarkdownRule(r"(index|blog/a)\.md"), "index.md")
         self.assertEqual(self.built("index.html"), "Default /: <p>A</p>")
+
+    def test_markdown_rule_gives_site_variables_to_content_unless_frontmatter_has_them(self):
+        self.write("a.md", "{{ title }}\n")
+        self.write("b.md", "Title: Mine\n\n{{ title }}\n")
+        for name in ("a.md", "b.md"):
+            self.render(MarkdownRule(r".*\.md"), name)
+        self.assertEqual(self.built("a.html"), "Default /a: <p>Home</p>")
+        self.assertEqual(self.built("b.html"), "Default /b: <p>Mine</p>")
 
     def test_markdown_rule_accepts_any_frontmatter_key(self):
         self.write("_templates/default.j2", "{{ site }} {{ data }} {{ template }} {{ content }}")
