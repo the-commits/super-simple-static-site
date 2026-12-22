@@ -155,6 +155,7 @@ Each page receives the following variables during rendering:
 | `title` | Frontmatter `Title` or `site.title` | Page title |
 | `description` | Frontmatter or `site.description` | Meta description |
 | `date` | Frontmatter `Date` | Publish date (for RSS) |
+| `image` | Frontmatter `Image` or `site.image` | Preview image, see [social media previews](docs/social-media.md) |
 | `page_url` | Auto-generated | Canonical path (e.g. `/blog/my-post`) |
 | `site` | `ssss.yml` → `site` block | Site-wide variables, e.g. `site.title` |
 
