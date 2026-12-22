@@ -120,6 +120,11 @@ class Posts(unittest.TestCase):
         (self.root / "empty").mkdir()
         self.assertEqual(posts(self.root, "empty"), [])
 
+    def test_posts_lists_only_the_given_names(self):
+        names = ["blog/index.md", "blog/older.md", "blog/older.txt", "blog/deep/page.md", "about.md"]
+        self.assertEqual([p["title"] for p in posts(self.root, "blog", names=names)], ["Older"])
+        self.assertEqual(posts(self.root, "blog", names=[]), [])
+
     def test_variables_exposes_posts_function(self):
         template = SimpleNamespace(filename=str(self.root / "blog" / "index.md"), name="blog/index.md")
         content = variables(template)["content"]
