@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import logging
 import os
 from pathlib import Path
 
@@ -12,6 +13,8 @@ from ssss.common.md.info import markdown_escape, read_meta
 from ssss.render.engine import JinjaEngine
 from ssss.render.listing import posts
 from ssss.render.route import BlogRoute
+
+logger = logging.getLogger(__name__)
 
 
 def variables(template, data=application_default_data(), site_variables=None, route=BlogRoute(), names=None,
@@ -53,8 +56,8 @@ def find_template(site, data) -> str:
             return layout
 
     default_template = application_default_template_file()
-    print("No template found for " + str(data.name))
-    print("Looking at: " + ", ".join(layouts) + ", using default template: " + default_template)
+    logger.info("No template found for %s", data.name)
+    logger.info("Looking at: %s, using default template: %s", ", ".join(layouts), default_template)
     return default_template
 
 
