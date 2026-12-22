@@ -13,13 +13,17 @@ from ssss.render.engine import JinjaEngine
 from ssss.render.listing import posts
 
 
-def variables(template, data=application_default_data()) -> dict:
-    """Return the frontmatter of a Markdown file, and its body as HTML in ``content``."""
+def variables(template, data=application_default_data(), site_variables=None) -> dict:
+    """Return the frontmatter of a Markdown file, and its body as HTML in ``content``.
+
+    The body may use the frontmatter and, where that says nothing, the variables of the site.
+    """
     raw_content = Path(template.filename).read_text(encoding="utf-8")
     returned_variables = read_meta(template.filename)
 
+    engine = JinjaEngine(filters={"markdown_escape": markdown_escape}, variables=site_variables)
     # Passed after the frontmatter so a "posts" key can't hide the helper.
-    rendered_markdown = JinjaEngine(filters={"markdown_escape": markdown_escape}).parse(raw_content).render(
+    rendered_markdown = engine.parse(raw_content).render(
         returned_variables, posts=lambda directory: posts(_searchpath(template), directory, data)
     )
 
