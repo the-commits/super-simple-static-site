@@ -74,7 +74,7 @@
 
     <!-- Icon -->
     {%- if site.icon %}
-    <link rel="icon" href="{{ site.icon | e }}">
+    <link rel="icon"{% if site.icon_sizes %} sizes="{{ site.icon_sizes | e }}"{% endif %} href="{{ site.icon | e }}">
     {%- endif %}
     {%- if site.touch_icon %}
     <link rel="apple-touch-icon" href="{{ site.touch_icon | e }}">
