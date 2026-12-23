@@ -84,6 +84,14 @@ class Values(unittest.TestCase):
             self.assertEqual(CleanPageUrl(name).value(), url)
 
 
+    def test_addresses_are_encoded(self):
+        for name, address in (("blog/what?.md", "/blog/what%3F"), ("c#1.md", "/c%231"), ("100%.md", "/100%25"),
+                              ("å b.md", "/%C3%A5%20b"), ('R&D "x".md', "/R%26D%20%22x%22")):
+            self.assertEqual(Url(name).value(), address + ".html")
+            self.assertEqual(PageUrl(name).value(), address + ".html")
+            self.assertEqual(CleanPageUrl(name).value(), address)
+
+
 class Specifications(unittest.TestCase):
     def test_visible_refuses_partial_and_hidden_parts(self):
         for name in ("_draft.md", ".secret.md", "_parts/part.md", "blog/_draft.md", "a/.b/page.md"):

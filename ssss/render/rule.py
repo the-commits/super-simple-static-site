@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
-from urllib.parse import quote
-
 from ssss.common.md import front_matter, iso_date
 from ssss.render.contract import Rule
 from ssss.render.page import body, find_template, variables
@@ -39,7 +37,7 @@ def _described(page, site) -> str:
         "title": page.get("title", site.get("title")),
         "description": page.get("description", site.get("description")),
         "date": iso_date(page.get("date")),
-        "url": site["url"].rstrip("/") + quote(page["page_url"]),
+        "url": site["url"].rstrip("/") + page["page_url"],
     })
 
 
