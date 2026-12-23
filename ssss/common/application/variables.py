@@ -10,6 +10,32 @@ def scaffold_directory() -> Path:
     return Path(__file__).parent.parent.parent / "scaffold"
 
 
+def shared_directory() -> Path:
+    return scaffold_directory() / "shared"
+
+
+def shared_files() -> list[str]:
+    return _files_in(shared_directory())
+
+
+def shared_static_files() -> list[str]:
+    return [name for name in shared_files() if not name.startswith(application_default_template_path())]
+
+
+def read_shared_file(name) -> str:
+    return read_scaffold_file("shared/" + name)
+
+
+def content_of_a_new_site() -> dict:
+    today = date.today().isoformat()
+    names = _files_in(scaffold_directory() / "content")
+    return {name: read_scaffold_file("content/" + name).replace("__SCAFFOLD_DATE__", today) for name in names}
+
+
+def _files_in(directory) -> list[str]:
+    return sorted(path.relative_to(directory).as_posix() for path in directory.rglob("*") if path.is_file())
+
+
 def read_scaffold_file(filename) -> str:
     return (scaffold_directory() / filename).read_text(encoding="utf-8")
 
@@ -97,89 +123,20 @@ def application_default_template_file() -> str:
     )
 
 
-def application_default_base_html() -> str:
-    return application_default_template_path() + "base.html"
-
-
-def application_default_breadcrumbs_template() -> str:
-    return application_default_template_path() + "breadcrumbs.html"
-
-
-def application_default_stylesheet() -> str:
-    return "static/css/blades.min.css"
-
-
 def application_default_config_data() -> dict:
     return {
         "site": application_default_site(),
     }
 
 
-def application_starter_config_data() -> dict:
+def application_starter_config_data(seo=True) -> dict:
     """The default settings, plus the ones a new site may want to fill in or turn on."""
     return {
         "site": application_default_site()
-        | {"image": "", "image_alt": "", "twitter": "", "fediverse": "", "breadcrumbs": False},
+        | {"image": "", "image_alt": "", "twitter": "", "fediverse": "", "breadcrumbs": False}
+        | ({} if seo else {"seo": False}),
     }
-
-
-def application_default_base_html_content() -> str:
-    return read_scaffold_file("base.html")
-
-
-def application_default_base_html_no_seo_content() -> str:
-    content = read_scaffold_file("base.html")
-    return strip_seo_blocks(content)
-
-
-def strip_seo_blocks(content) -> str:
-    import re
-
-    pattern = r"    <!-- (?:Canonical|Open Graph|Twitter Card|Crawler content hints) -->.*?(?=\n    <!--|\n    <link rel=\"stylesheet\"|\Z)"
-    return re.sub(pattern, "", content, flags=re.DOTALL)
-
-
-def application_default_breadcrumbs_template_content() -> str:
-    return read_scaffold_file("breadcrumbs.html")
-
-
-def application_default_template_file_content() -> str:
-    return read_scaffold_file("default.j2")
-
-
-def application_default_stylesheet_content() -> str:
-    return read_scaffold_file("blades.min.css")
-
-
-def application_default_index_md_content() -> str:
-    return read_scaffold_file("index.md")
-
-
-def application_default_sitemap_content() -> str:
-    return read_scaffold_file("sitemap.xml.j2")
-
-
-def application_default_rss_content() -> str:
-    return read_scaffold_file("rss.xml.j2")
-
-
-def application_default_llms_txt_content() -> str:
-    return read_scaffold_file("llms.txt.j2")
 
 
 def application_default_agent_skill_content() -> str:
     return read_scaffold_file("agents/read-site.md.j2")
-
-
-def application_default_blog_template_content() -> str:
-    return read_scaffold_file("blog.j2")
-
-
-def application_default_blog_index_content() -> str:
-    return read_scaffold_file("blog/index.md")
-
-
-def application_default_blog_first_post_content() -> str:
-    return read_scaffold_file("blog/first-post.md").replace(
-        "__SCAFFOLD_DATE__", date.today().isoformat()
-    )

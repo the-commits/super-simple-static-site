@@ -47,7 +47,8 @@ that you leave out isn't written.
 
 ## Sites made with an older version
 
-A site has its own copies of the templates, so ssss doesn't change them. Add the links to the `<head>` in `base.html`:
+A site made before 3.6.0 has its own copies of the templates, so ssss doesn't change them. Either
+[use the ones from ssss](templates.md#sites-made-before-360), or add the links to the `<head>` in your `base.html`:
 
 ```html
 {%- if markdown_url %}

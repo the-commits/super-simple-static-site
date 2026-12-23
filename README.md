@@ -47,7 +47,7 @@ pip install ssss
 
 ### Quick start
 
-Run `--scaffold` to initialize a new project, write starter templates and content, and build the site in one step:
+Run `--scaffold` to initialize a new project, write starter content, and build the site in one step:
 
 ```bash
 ssss --scaffold
@@ -63,11 +63,7 @@ site/
     blog/
       index.md                    # blog listing
       first-post.md               # sample blog post
-    _templates/
-      base.html                   # HTML base layout
-      default.j2                  # default Jinja2 template
-      blog.j2                     # blog template (index + posts)
-    static/css/blades.min.css     # Blades CSS, also built to build/static/css/
+    _templates/                   # for templates of your own
   build/
     index.html                    # generated homepage
     blog/
@@ -78,11 +74,12 @@ site/
     feed.xml                      # RSS alias
     llms.txt                      # LLM-friendly summary
     robots.txt                    # robots directives
+    static/css/blades.min.css     # Blades CSS
 ```
 
 ### Init only
 
-Use `--init` if you only want to create the configuration file and directory structure, without writing any template or content files:
+Use `--init` if you only want to create the configuration file and directory structure, without writing any content files:
 
 ```bash
 ssss --init
@@ -137,7 +134,8 @@ These variables are available in templates as `{{ title }}`, `{{ date }}`, `{{ d
 
 ## Templates
 
-Templates live in `site/source/_templates/` and are written in [Jinja2](https://jinja.palletsprojects.com).
+The templates come from ssss and are written in [Jinja2](https://jinja.palletsprojects.com). A file of the same name in
+`site/source/_templates/` is used instead: `ssss --customize blog.j2` copies one there. See [Templates](docs/templates.md).
 
 - `base.html` — base HTML layout, extended by Jinja2 templates
 - `default.j2` — default template, applied to all Markdown files without a dedicated template
@@ -145,17 +143,16 @@ Templates live in `site/source/_templates/` and are written in [Jinja2](https://
 - `__<stem>.j2` — template applied only to the content file with the matching stem, e.g. `__index.j2` for `index.md`
   and `blog/__index.j2` for `blog/index.md`
 
-The most specific template wins: the page's own, then its directory's, then the default.
+The most specific template wins: the page's own, then its directory's, then the default. Yours come before those of ssss.
 
 Every file in `site/source/` is built. Markdown files become pages; any other text file, e.g. a stylesheet, is rendered
 through Jinja2 and keeps its name. Images and other binary files are copied unchanged.
 Files and directories prefixed with `_` or `.` are skipped. Put code that contains `{{`, `{%` or `{#` between
 `{% raw %}` and `{% endraw %}`. If a page exists both as Markdown and as HTML, the Markdown is used, and ssss says so.
 Set `followlinks: false` in `ssss.yml` to leave out symlinked directories, also from `posts()`.
-Files are read and pages written in UTF-8. With another `encoding` in `ssss.yml`, e.g. `latin-1`, change the
-`<meta charset>` in `base.html` to match.
+Files are read and pages written in UTF-8, or in the `encoding` in `ssss.yml`, e.g. `latin-1`.
 
-The scaffold has a local copy of [Blades CSS](https://github.com/open-sveti/blades). It works in all [maintained browsers](docs/browsers.md).
+ssss has a local copy of [Blades CSS](https://github.com/open-sveti/blades). It works in all [maintained browsers](docs/browsers.md).
 [Breadcrumbs](docs/breadcrumbs.md) can be turned on for the whole site, and off for single pages.
 
 ### Template variables
@@ -234,10 +231,11 @@ ssss --help
 | `--scaffold` | Create config, directories, and starter files, then build |
 | `--init` | Create config and directories only |
 | `--config`, `-c` | Path to a configuration file |
-| `--no-seo` | Omit SEO meta tags from scaffold |
-| `--no-llm` | Omit `llms.txt` from scaffold and build |
-| `--no-feed` | Omit RSS feed from scaffold and build |
-| `--no-sitemap` | Omit `sitemap.xml` from scaffold and build |
+| `--customize [FILE]` | Copy one of ssss's templates to the site, to change it. Without a name: list them |
+| `--no-seo` | Omit SEO meta tags ([older sites](docs/templates.md#sites-made-before-360) need a change). With `--scaffold`, also from later builds (`seo: false` in `ssss.yml`) |
+| `--no-llm` | Omit `llms.txt` |
+| `--no-feed` | Omit the RSS feed |
+| `--no-sitemap` | Omit `sitemap.xml` |
 | `--version`, `-v` | Print the version and exit |
 | `--help`, `-h` | Show help and exit |
 

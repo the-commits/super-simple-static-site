@@ -8,7 +8,8 @@ from pathlib import Path
 import markdown
 
 from ssss.common.application.variables import application_default_data, application_default_encoding, \
-    application_default_template_file, application_default_template_path, application_default_template_extension
+    application_default_template_file, application_default_template_path, application_default_template_extension, \
+    shared_directory
 from ssss.common.md.info import markdown_escape, read_meta, read_text
 from ssss.render.engine import JinjaEngine
 from ssss.render.listing import posts
@@ -63,13 +64,16 @@ def _searchpath(template) -> Path:
 
 
 def find_template(site, data) -> str:
-    """Return the name of the layout for a page: its own, its directory's, or the default."""
+    """Return the name of the layout for a page: its own, its directory's, or the default. The site's come before ssss's."""
     layouts = _layouts(data.name)
-    for layout in layouts:
-        if os.path.exists(os.path.join(site.searchpath, layout)):
-            return layout
-
     default_template = application_default_template_file()
+    for directory in (site.searchpath, shared_directory()):
+        for layout in layouts:
+            if os.path.exists(os.path.join(directory, layout)):
+                return layout
+        if os.path.exists(os.path.join(directory, default_template)):
+            break
+
     logger.info("No template found for %s", data.name)
     logger.info("Looking at: %s, using default template: %s", ", ".join(layouts), default_template)
     return default_template

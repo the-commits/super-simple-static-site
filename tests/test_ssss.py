@@ -13,12 +13,7 @@ from urllib.parse import unquote, urlsplit
 import pytest
 import yaml
 
-from ssss.common.application.variables import (
-    application_default_base_html_content,
-    application_default_template_file_content,
-    application_default_index_md_content,
-    application_default_stylesheet_content,
-)
+from ssss.common.application.variables import content_of_a_new_site, read_shared_file
 from ssss.common.fs import make_empty
 from ssss.common.fs.file import touch_if_not_exists
 
@@ -147,32 +142,15 @@ def test_ssss_scaffold():
     output, returncode = run_ssss("--scaffold")
     assert returncode == 0
 
-    site_exists = os.path.exists("site")
-    source_exists = os.path.exists("site/source/index.md")
-    template_exists = os.path.exists("site/source/_templates/default.j2")
-    base_exists = os.path.exists("site/source/_templates/base.html")
     data_exists = os.path.exists("site/build/index.html")
-
-    with open("site/source/index.md", "r") as f:
+    with open("site/source/index.md", "r", encoding="utf-8") as f:
         index_md_content = f.read()
-    with open("site/source/_templates/default.j2", "r") as f:
-        template_content = f.read()
-    with open("site/source/_templates/base.html", "r") as f:
-        base_html_content = f.read()
 
     unlink("ssss.yml")
     make_empty("site", True)
 
-    assert (
-        site_exists
-        and source_exists
-        and template_exists
-        and base_exists
-        and data_exists
-    )
-    assert index_md_content == application_default_index_md_content()
-    assert template_content == application_default_template_file_content()
-    assert base_html_content == application_default_base_html_content()
+    assert data_exists
+    assert index_md_content == content_of_a_new_site()["index.md"]
 
 
 def linked_stylesheet_after_scaffold(*args):
@@ -191,11 +169,11 @@ def linked_stylesheet_after_scaffold(*args):
 
 
 def test_ssss_scaffold_builds_the_stylesheet_it_links_to():
-    assert linked_stylesheet_after_scaffold() == application_default_stylesheet_content().rstrip("\n")
+    assert linked_stylesheet_after_scaffold() == read_shared_file("static/css/blades.min.css")
 
 
 def test_ssss_scaffold_no_seo_builds_the_stylesheet_it_links_to():
-    assert linked_stylesheet_after_scaffold("--no-seo") == application_default_stylesheet_content().rstrip("\n")
+    assert linked_stylesheet_after_scaffold("--no-seo") == read_shared_file("static/css/blades.min.css")
 
 
 def test_ssss_init_no_write_permission():
@@ -357,9 +335,6 @@ def test_ssss_scaffold_writes_sitemap_and_rss_and_llms():
     output, returncode = run_ssss("--scaffold", "-c", "test.yml")
     assert returncode == 0
 
-    assert os.path.exists("site/source/_templates/sitemap.xml.j2")
-    assert os.path.exists("site/source/_templates/rss.xml.j2")
-    assert os.path.exists("site/source/_templates/llms.txt.j2")
     assert os.path.exists("site/build/sitemap.xml")
     assert os.path.exists("site/build/rss.xml")
     assert os.path.exists("site/build/feed.xml")
@@ -373,9 +348,7 @@ def test_ssss_scaffold_writes_sitemap_and_rss_and_llms():
 def test_ssss_scaffold_no_sitemap_skips_sitemap():
     output, returncode = run_ssss("--scaffold", "--no-sitemap", "-c", "test.yml")
     assert returncode == 0
-    assert not os.path.exists("site/source/_templates/sitemap.xml.j2")
     assert not os.path.exists("site/build/sitemap.xml")
-    assert os.path.exists("site/source/_templates/rss.xml.j2")
     assert os.path.exists("site/build/rss.xml")
 
     unlink("test.yml")
@@ -385,10 +358,8 @@ def test_ssss_scaffold_no_sitemap_skips_sitemap():
 def test_ssss_scaffold_no_feed_skips_rss():
     output, returncode = run_ssss("--scaffold", "--no-feed", "-c", "test.yml")
     assert returncode == 0
-    assert not os.path.exists("site/source/_templates/rss.xml.j2")
     assert not os.path.exists("site/build/rss.xml")
     assert not os.path.exists("site/build/feed.xml")
-    assert os.path.exists("site/source/_templates/sitemap.xml.j2")
     assert os.path.exists("site/build/sitemap.xml")
 
     unlink("test.yml")
@@ -398,50 +369,33 @@ def test_ssss_scaffold_no_feed_skips_rss():
 def test_ssss_scaffold_no_llm_skips_llms_txt():
     output, returncode = run_ssss("--scaffold", "--no-llm", "-c", "test.yml")
     assert returncode == 0
-    assert not os.path.exists("site/source/_templates/llms.txt.j2")
     assert not os.path.exists("site/build/llms.txt")
-    assert os.path.exists("site/source/_templates/sitemap.xml.j2")
     assert os.path.exists("site/build/sitemap.xml")
 
     unlink("test.yml")
     make_empty("site", True)
 
 
-def test_ssss_scaffold_no_seo_base_html_omits_og():
-    output, returncode = run_ssss("--scaffold", "--no-seo", "-c", "test.yml")
-    assert returncode == 0
-
-    with open("site/source/_templates/base.html", "r") as f:
-        content = f.read()
-
-    unlink("test.yml")
-    make_empty("site", True)
-
-    assert 'property="og:title"' not in content
-    assert 'name="twitter:card"' not in content
-    assert 'rel="canonical"' not in content
-
-
 def test_ssss_scaffold_overwrite_yes_replaces_file():
     run_ssss("--scaffold", "-c", "test.yml")
 
-    with open("site/source/_templates/base.html", "w") as f:
+    with open("site/source/index.md", "w") as f:
         f.write("replaced")
 
-    num_prompts = 6
+    num_prompts = 4
     output, returncode = run_ssss(
         "--scaffold", "-c", "test.yml", stdin="y\n" * num_prompts
     )
     assert returncode == 0
 
-    with open("site/source/_templates/base.html", "r") as f:
+    with open("site/source/index.md", "r") as f:
         content = f.read()
 
     unlink("test.yml")
     make_empty("site", True)
 
     assert "replaced" not in content
-    assert "<!doctype html>" in content
+    assert "# Welcome" in content
 
 
 def test_ssss_build_renders_other_files_as_themselves():
@@ -569,7 +523,6 @@ def test_ssss_build_reports_each_file_on_stderr():
         "Rendering index.md...",
         "No template found for index.md",
         "Looking at: _templates/__index.j2, using default template: _templates/default.j2",
-        "Rendering static/css/blades.min.css...",
     ]
 
 

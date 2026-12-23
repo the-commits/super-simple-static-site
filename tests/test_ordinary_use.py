@@ -45,6 +45,7 @@ class OnlyBuiltFilesAreDeleted(Refusing):
         for output in ("site/source/blog", "site/source/static", "site/source/_templates"):
             with self.subTest(output=output):
                 self.settings(output=output)
+                self.page(output.removeprefix("site/source/") + "/mine.txt", "Mine")
                 before = self.files()
                 self.refused("holds files that ssss did not build")
                 self.assertEqual(self.files(), before)
@@ -201,17 +202,7 @@ class UnusableSources(Refusing):
 
     def test_a_missing_layout_part_of_your_own(self):
         self.page("_templates/default.j2", "{% include '_templates/footer.html' %}")
-        result = self.ssss()
-        self.assertIn("_templates/footer.html is missing", result.stdout)
-        self.assertNotIn("--scaffold", result.stdout)
-
-    def test_missing_layout_says_where_to_get_one(self):
-        (self.root / "site/source/_templates/default.j2").unlink()
-        self.refused("_templates/default.j2 is missing", "--scaffold")
-
-    def test_missing_parent_of_a_layout(self):
-        (self.root / "site/source/_templates/base.html").unlink()
-        self.refused("_templates/base.html is missing", "--scaffold")
+        self.refused("_templates/footer.html is missing")
 
     def test_template_errors_name_the_file(self):
         for name, content, reason in (
@@ -405,5 +396,6 @@ class Pages(Scaffolded):
         self.settings(encoding="latin-1")
         page = self.build()["blog/first-post.html"].decode("latin-1")
         self.assertIsNone(re.search("[^\x00-\x7f]", page))
+        self.assertIn('<meta charset="iso8859-1">', page)
         self.assertIn("&larr; Back to blog", page)
         self.assertRegex(page, "<title>Hello, World! &mdash; It&#39;s: &#34;mine&#34;</title>")

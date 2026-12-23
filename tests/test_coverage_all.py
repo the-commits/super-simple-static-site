@@ -43,15 +43,9 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(variables.application_default_source(), "site/source")
         self.assertTrue(variables.application_default_followlinks())
         self.assertEqual(variables.application_default_filters(), {})
-        self.assertEqual(variables.application_default_base_html(), "_templates/base.html")
         self.assertIn("site", variables.application_default_config_data())
-        self.assertIn("<?xml", variables.application_default_sitemap_content())
-        self.assertIn("<rss", variables.application_default_rss_content())
-        self.assertIn("# {{ title }}", variables.application_default_llms_txt_content())
-        self.assertIn("<!doctype html>", variables.application_default_base_html_content())
-
-        stripped = variables.strip_seo_blocks(variables.application_default_base_html_content())
-        self.assertNotIn('property="og:title"', stripped)
+        self.assertIn("_templates/base.html", variables.shared_files())
+        self.assertEqual(variables.shared_static_files(), ["static/css/blades.min.css"])
 
     def test_directory_and_file_helpers(self):
         self.assertTrue(directory.have_write_permission(str(self.test_dir)))
@@ -118,10 +112,6 @@ class CoverageTests(unittest.TestCase):
                 runpy.run_module("ssss.__main__", run_name="__main__")
                 self.assertTrue(mock_main.called)
 
-    def test_variables_strip_seo_blocks(self):
-        content = variables.application_default_base_html_no_seo_content()
-        self.assertNotIn('property="og:title"', content)
-
     def test_site_generate_special_files_reads_frontmatter(self):
         outpath = self.test_dir / "site" / "build"
         searchpath = self.test_dir / "site" / "source"
@@ -182,13 +172,13 @@ class CoverageTests(unittest.TestCase):
         searchpath = self.test_dir / "site" / "source"
         searchpath.mkdir(parents=True, exist_ok=True)
         (searchpath / "custom.j2").write_text("Custom Content")
-        res = site._get_template_content(searchpath, "custom.j2", "Default")
+        res = site._get_template_content(searchpath, "custom.j2", "utf-8")
         self.assertEqual(res, "Custom Content")
 
         tmpl_dir = searchpath / "_templates"
         tmpl_dir.mkdir(exist_ok=True)
         (tmpl_dir / "tmpl.j2").write_text("Tmpl Content")
-        res2 = site._get_template_content(searchpath, "tmpl.j2", "Default")
+        res2 = site._get_template_content(searchpath, "tmpl.j2", "utf-8")
         self.assertEqual(res2, "Tmpl Content")
 
     def test_main_success_and_error_branches(self):
