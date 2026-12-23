@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v3.2.0 (2026-12-23)
+
+### Feat
+
+- **scaffold**: make link previews complete for any site
+
+### Fix
+
+- **scaffold**: update Blades CSS to 3.1.6 and drop the spacing rule it now has
+
 ## v3.1.0 (2026-12-23)
 
 ### Feat
