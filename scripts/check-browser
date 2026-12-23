@@ -17,6 +17,9 @@ from browsers.serve import pages, serve
 BROWSERS = ("android", "chrome", "edge", "firefox", "ladybird", "lynx", "opera", "safari")
 
 
+STYLESHEETS = ("blades.min.css", "ssss.css", "theme.css")
+
+
 def parse_arguments():
     parser = argparse.ArgumentParser(
         description="Open every page of a built site in a browser, and check its colors, layout, heading and files.")
@@ -26,7 +29,7 @@ def parse_arguments():
     parser.add_argument("--binary", help="the browser's program (default: the installed one)")
     parser.add_argument("--driver", help="the browser's WebDriver program (default: found by Selenium)")
     parser.add_argument("--stylesheet", type=Path,
-                        help="where the theme colors are (default: static/css/blades.min.css in --dir)")
+                        help="where the theme colors are (default: those of ssss in --dir)")
     parser.add_argument("--size", default="1280x900", help="the window, WIDTHxHEIGHT (default: %(default)s; not on Android)")
     parser.add_argument("--screenshots", type=Path, help="directory for a picture of every page in both themes")
     parser.add_argument("--log", type=Path, help="file for what the browser's WebDriver program says")
@@ -42,10 +45,15 @@ def check_text(site, args, names):
         yield name, [] if shows(text, expected) else ["the heading is not shown"]
 
 
+def stylesheets(args) -> str:
+    files = [args.stylesheet] if args.stylesheet else [args.dir / "static/css" / name for name in STYLESHEETS]
+    return "\n".join(file.read_text(encoding="utf-8") for file in files if file.exists())
+
+
 def check_graphics(site, args, names):
     from browsers.webdriver import session
 
-    colors = theme_colors((args.stylesheet or args.dir / "static/css/blades.min.css").read_text(encoding="utf-8"))
+    colors = theme_colors(stylesheets(args))
     with session(args.browser, args.binary, args.driver, args.log) as (browser, dark_system):
         print(browser.capabilities.get("browserName"), browser.capabilities.get("browserVersion"))
         if args.browser == "android":

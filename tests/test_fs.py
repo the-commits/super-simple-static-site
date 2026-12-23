@@ -118,16 +118,6 @@ class ReadScaffoldFile(unittest.TestCase):
         rule = ":is(header,main,footer){padding-block:var(--pico-block-spacing-vertical)}"
         self.assertTrue(rule in read_shared_file("static/css/blades.min.css"), "missing: " + rule)
 
-    def test_read_scaffold_base_html_only_corrects_how_inline_code_breaks_lines(self):
-        content = read_shared_file("_templates/base.html")
-        self.assertEqual(["code, kbd, samp, var { display: inline }"], re.findall(r"<style>(.*?)</style>", content))
-        self.assertLess(content.index('rel="stylesheet"'), content.index("<style>"))
-
-    def test_read_scaffold_blades_css_still_needs_the_correction_of_inline_code(self):
-        blades = read_shared_file("static/css/blades.min.css")
-        needs_correction = "code,var,kbd,samp{padding:.375rem;display:inline-block}" in blades
-        self.assertTrue(needs_correction, "Blades has changed the rule: is the style in base.html still needed?")
-
     def test_read_scaffold_default_j2_returns_string(self):
         content = read_shared_file("_templates/default.j2")
         self.assertIsInstance(content, str)

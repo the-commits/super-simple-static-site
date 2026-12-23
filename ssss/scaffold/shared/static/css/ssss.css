@@ -1,0 +1,118 @@
+{%- set names = ["ink", "paper", "muted", "link", "border", "surface", "on-surface"] -%}
+{%- macro colors_of(theme) %}
+{%- for name in names %}
+  --{{ name }}: var(--{{ theme }}-{{ name }});
+{%- endfor %}
+{%- endmacro -%}
+:where(:root) {
+  --light-ink: #373c44;
+  --light-paper: #ffffff;
+  --light-muted: #646b79;
+  --light-link: #0172ad;
+  --light-border: #e7eaf0;
+  --light-surface: #f3f5f7;
+  --light-on-surface: #4d535e;
+
+  --dark-ink: #c2c7d0;
+  --dark-paper: #13171f;
+  --dark-muted: #8891a4;
+  --dark-link: #01aaff;
+  --dark-border: #2a3140;
+  --dark-surface: #1a1f28;
+  --dark-on-surface: #a4acba;
+
+  --accent-1: #0172ad;
+  --accent-2: #1d7f4b;
+  --accent-3: #b4530a;
+  --accent-4: #a3266b;
+  --on-accent: #ffffff;
+
+  --space-1: .236rem;
+  --space-2: .618rem;
+  --space-3: 1rem;
+  --space-4: 1.618rem;
+  --space-5: 2.618rem;
+  --space-6: 4.236rem;
+  --space-7: 6.854rem;
+
+  --text-1: 1rem;
+  --text-2: 1.272rem;
+  --text-3: 1.618rem;
+  --text-4: 2.058rem;
+
+  --font-body: system-ui, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, Helvetica, Arial, sans-serif;
+  --font-display: var(--font-body);
+  --font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --bullet: disc;
+  --longest-line: 44rem;
+}
+
+:where(:root, [data-theme=light]) {
+{{- colors_of("light") }}
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(:root:not([data-theme])) {
+{{- colors_of("dark") | indent(2) }}
+  }
+}
+
+:where([data-theme=dark]) {
+{{- colors_of("dark") }}
+}
+
+:root, [data-theme=light], [data-theme=dark] {
+  --pico-background-color: var(--paper);
+  --pico-color: var(--ink);
+  --pico-muted-color: var(--muted);
+  --pico-muted-border-color: var(--border);
+{%- for level in range(1, 7) %}
+  --pico-h{{ level }}-color: var(--ink);
+{%- endfor %}
+  --pico-primary: var(--link);
+  --pico-primary-hover: var(--link);
+  --pico-primary-underline: var(--link);
+  --pico-primary-background: var(--accent-1);
+  --pico-primary-hover-background: var(--accent-1);
+  --pico-primary-inverse: var(--on-accent);
+  --pico-code-background-color: var(--surface);
+  --pico-code-color: var(--on-surface);
+  --pico-blockquote-border-color: var(--accent-4);
+  --pico-font-family-sans-serif: var(--font-body);
+  --pico-font-family-monospace: var(--font-code);
+}
+
+h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); }
+h1 { --pico-font-size: var(--text-4); }
+h2 { --pico-font-size: var(--text-3); }
+h3 { --pico-font-size: var(--text-2); }
+h4, h5, h6 { --pico-font-size: var(--text-1); }
+
+blockquote > :last-child { margin-bottom: 0; }
+
+code, kbd, samp, var { display: inline; }
+
+hr { height: 2px; margin: var(--space-5) 0; border: 0; background: var(--accent-3); }
+
+nav[aria-label=breadcrumb] { margin-bottom: var(--space-4); }
+nav[aria-label=breadcrumb] ul { flex-wrap: wrap; overflow-wrap: anywhere; }
+nav[aria-label=breadcrumb] li { padding-block: 0; }
+
+.post { max-width: var(--longest-line); margin: 0; padding: 0; background: none; box-shadow: none; }
+.post > header { margin: 0 0 var(--space-5); padding: 0; background: none; border: 0; }
+.post > header h1 { margin-bottom: var(--space-2); }
+.post ul { list-style-type: var(--bullet); }
+.post ul > li { list-style: inherit; }
+.post ul > li::marker { color: var(--accent-2); }
+
+.post-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; color: var(--muted); }
+
+.post-list ul { padding: 0; }
+.post-list li { padding-block: var(--space-2); border-bottom: 1px solid var(--border); color: var(--muted); list-style: none; }
+.post-list li > a { font-size: var(--text-2); }
+
+.back { margin-top: var(--space-6); }
+
+.site-footer { margin-top: var(--space-7); padding-block: var(--space-3) var(--space-5); color: var(--muted); }
+.site-footer p { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; color: inherit; }

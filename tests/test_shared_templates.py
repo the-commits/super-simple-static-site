@@ -17,7 +17,7 @@ class NewSite(Scaffolded):
     def test_scaffold_writes_only_what_is_yours(self):
         source = self.root / "site/source"
         files = {path.relative_to(source).as_posix() for path in source.rglob("*") if path.is_file()}
-        self.assertEqual(files, {"index.md", "blog/index.md", "blog/first-post.md"})
+        self.assertEqual(files, {"index.md", "blog/index.md", "blog/first-post.md", "static/css/theme.css"})
 
     def test_pages_have_the_shared_layouts_and_stylesheet(self):
         built = self.build()
@@ -59,10 +59,10 @@ class FilesOfYourOwn(Scaffolded):
 
     def test_a_stylesheet_is_built_in_every_encoding(self):
         self.settings(encoding="utf-16")
-        for name in ("index.md", "blog/index.md", "blog/first-post.md"):
+        for name in ("index.md", "blog/index.md", "blog/first-post.md", "static/css/theme.css"):
             path = self.root / "site/source" / name
             path.write_text(path.read_text(encoding="utf-8"), encoding="utf-16")
-        self.assertIn(b"Blades CSS", self.build()[STYLESHEET])
+        self.assertIn("Blades CSS", self.build()[STYLESHEET].decode("utf-16"))
 
     def test_a_file_can_extend_the_one_it_replaces(self):
         self.page("_templates/base.html", '{% extends "ssss/_templates/base.html" %}{% block title %}mine{% endblock %}')
@@ -156,7 +156,7 @@ class Customize(Scaffolded):
         self.customize("blog.j2")
         self.assertEqual(path.read_text(encoding="utf-8"), "mine")
         self.customize("blog.j2", answer="y\n")
-        self.assertIn("Back to blog", path.read_text(encoding="utf-8"))
+        self.assertIn("extends", path.read_text(encoding="utf-8"))
 
     def test_lists_the_files(self):
         result = self.customize()

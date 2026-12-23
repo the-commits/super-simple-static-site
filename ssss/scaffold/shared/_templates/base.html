@@ -101,14 +101,13 @@
     <link rel="apple-touch-icon" href="{{ site.touch_icon | e }}">
     {%- endif %}
 
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
-
     <link rel="stylesheet" href="/static/css/blades.min.css">
-    <style>code, kbd, samp, var { display: inline }</style>
+    <link rel="stylesheet" href="/static/css/ssss.css">
+    <link rel="stylesheet" href="/static/css/theme.css">
+    {% block head_end %}{% include "_templates/head.html" %}{% endblock %}
   </head>
   <body>
-    <main class="container">
+    <main class="{% block main_class %}container{% endblock %}">
       {%- block breadcrumbs %}
       {%- if breadcrumbs %}
       {% include "_templates/breadcrumbs.html" %}
@@ -116,5 +115,6 @@
       {%- endblock %}
       {% block content %}{% endblock %}
     </main>
+    {% block footer %}{% include "_templates/footer.html" %}{% endblock %}
   </body>
 </html>

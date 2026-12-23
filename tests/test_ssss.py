@@ -8,6 +8,7 @@ import subprocess
 from datetime import date
 from html import unescape
 from os import unlink
+from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import pytest
@@ -153,27 +154,25 @@ def test_ssss_scaffold():
     assert index_md_content == content_of_a_new_site()["index.md"]
 
 
-def linked_stylesheet_after_scaffold(*args):
-    """The built stylesheet that the scaffold's start page links to."""
+def linked_stylesheets_after_scaffold(*args):
+    """The built stylesheets that the scaffold's start page links to, in order."""
     output, returncode = run_ssss("--scaffold", *args)
     assert returncode == 0, output
     try:
         with open("site/build/index.html", "r", encoding="utf-8") as f:
             links = re.findall(r'<link rel="stylesheet" href="/([^"]+)">', f.read())
-        assert len(links) == 1
-        with open(os.path.join("site/build", links[0]), "r", encoding="utf-8") as f:
-            return f.read()
+        return {link: Path("site/build", link).read_text(encoding="utf-8") for link in links}
     finally:
         unlink("ssss.yml")
         make_empty("site", True)
 
 
-def test_ssss_scaffold_builds_the_stylesheet_it_links_to():
-    assert linked_stylesheet_after_scaffold() == read_shared_file("static/css/blades.min.css")
-
-
-def test_ssss_scaffold_no_seo_builds_the_stylesheet_it_links_to():
-    assert linked_stylesheet_after_scaffold("--no-seo") == read_shared_file("static/css/blades.min.css")
+@pytest.mark.parametrize("options", [(), ("--no-seo",)])
+def test_ssss_scaffold_builds_the_stylesheets_it_links_to(options):
+    stylesheets = linked_stylesheets_after_scaffold(*options)
+    assert list(stylesheets) == ["static/css/blades.min.css", "static/css/ssss.css", "static/css/theme.css"]
+    assert stylesheets["static/css/blades.min.css"] == read_shared_file("static/css/blades.min.css")
+    assert all(stylesheets.values())
 
 
 def test_ssss_init_no_write_permission():
@@ -444,6 +443,8 @@ def test_ssss_build_skips_partial_and_hidden_files():
         "site/build/rss.xml",
         "site/build/sitemap.xml",
         "site/build/static/css/blades.min.css",
+        "site/build/static/css/ssss.css",
+        "site/build/static/css/theme.css",
     ]
 
 
@@ -523,6 +524,7 @@ def test_ssss_build_reports_each_file_on_stderr():
         "Rendering index.md...",
         "No template found for index.md",
         "Looking at: _templates/__index.j2, using default template: _templates/default.j2",
+        "Rendering static/css/theme.css...",
     ]
 
 

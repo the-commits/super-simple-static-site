@@ -45,7 +45,8 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(variables.application_default_filters(), {})
         self.assertIn("site", variables.application_default_config_data())
         self.assertIn("_templates/base.html", variables.shared_files())
-        self.assertEqual(variables.shared_static_files(), ["static/css/blades.min.css"])
+        self.assertEqual(variables.shared_static_files(),
+                         ["static/css/blades.min.css", "static/css/ssss.css", "static/css/theme.css"])
 
     def test_directory_and_file_helpers(self):
         self.assertTrue(directory.have_write_permission(str(self.test_dir)))

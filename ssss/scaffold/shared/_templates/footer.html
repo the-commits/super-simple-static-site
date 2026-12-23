@@ -1,0 +1,8 @@
+{%- if site.author or not no_feed %}
+<footer class="container site-footer">
+  <p>
+    {%- if site.author %}<span>{{ (site.author | join(', ') if site.author is iterable and site.author is not string else site.author) | e }}</span>{% endif %}
+    {%- if not no_feed %}<a href="/rss.xml">RSS</a>{% endif -%}
+  </p>
+</footer>
+{%- endif %}

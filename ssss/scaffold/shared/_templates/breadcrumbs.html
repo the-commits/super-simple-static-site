@@ -1,5 +1,5 @@
 <nav aria-label="breadcrumb">
-  <ul style="flex-wrap: wrap; overflow-wrap: anywhere">
+  <ul>
     {%- for crumb in breadcrumbs %}
     {%- if loop.last %}
     <li><span aria-current="page">{{ crumb.title | e }}</span></li>

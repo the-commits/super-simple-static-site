@@ -4,6 +4,8 @@
 from ssss.common.md import front_matter, iso_date, read_meta
 from ssss.render.breadcrumbs import breadcrumbs
 from ssss.render.contract import Rule
+from ssss.render.heading import heading_apart
+from ssss.render.listing import posts
 from ssss.render.page import body, find_template, variables
 from ssss.render.specification import Binary, Matching
 from ssss.render.value import MarkdownName, MarkdownUrl, Name, OutputName
@@ -26,7 +28,9 @@ class MarkdownRule(Matching, Rule):
         template = site.get_template(name)
         published = site.route.published(name)
         source = (template, self.__pattern, site.variables, site.route, site.names, site.encoding)
-        context = variables(*source)
+        page = variables(*source)
+        helpers = {"posts": lambda directory: posts(site.searchpath, directory, *source[1:2], *source[3:])}
+        context = _without(site.variables, helpers | heading_apart(page)) | page
         context["page_url"] = site.route.page_url(published)
         context["breadcrumbs"] = breadcrumbs(site, name, context)
         if site.agent_ready and not self.__is_taken(MarkdownName(published), site, name):
@@ -38,6 +42,10 @@ class MarkdownRule(Matching, Rule):
         """Another source file, which isn't a page, is published under the same name."""
         source = site.sources.get(copy.value(), name)
         return source != name and not self.is_satisfied_by(source)
+
+
+def _without(taken, offered) -> dict:
+    return {name: value for name, value in offered.items() if name not in taken}
 
 
 def _described(page, site) -> str:
