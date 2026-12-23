@@ -11,6 +11,7 @@ from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.common.selenium_manager import SeleniumManager
 
 from browsers.android import CHROME, chrome_version
+from browsers.chromium import chromium_version
 
 CHROMIUM = {"chrome": (webdriver.Chrome, webdriver.ChromeOptions, webdriver.ChromeService),
             "opera": (webdriver.Chrome, webdriver.ChromeOptions, webdriver.ChromeService),
@@ -22,6 +23,8 @@ DARK_CHROMIUM = {"features": [{"name": "prefers-color-scheme", "value": "dark"}]
 @contextmanager
 def session(name, binary=None, driver=None):
     """A browser without a window: its WebDriver session, and whether its system is dark."""
+    if name == "opera" and binary and not driver:
+        driver = _chromedriver(chromium_version(binary))
     if name in CHROMIUM:
         opened, dark = _chromium(*CHROMIUM[name], binary, driver), True
     elif name == "firefox":
@@ -55,9 +58,12 @@ def _chromium(browser, options, service, binary, driver):
 def _android(driver):
     settings = webdriver.ChromeOptions()
     settings.enable_mobile(android_package=CHROME)
-    if not driver:
-        driver = SeleniumManager().binary_paths(["--browser", "chrome", "--browser-version", chrome_version()])["driver_path"]
-    return _dark(webdriver.Chrome(options=settings, service=webdriver.ChromeService(executable_path=driver)))
+    service = webdriver.ChromeService(executable_path=driver or _chromedriver(chrome_version()))
+    return _dark(webdriver.Chrome(options=settings, service=service))
+
+
+def _chromedriver(version):
+    return SeleniumManager().binary_paths(["--browser", "chrome", "--browser-version", version])["driver_path"]
 
 
 def _dark(chromium):
