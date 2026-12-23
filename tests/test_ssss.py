@@ -742,6 +742,37 @@ def test_ssss_build_names_addresses_that_any_web_server_has():
     assert clean == pages | {"blog/first-post.html": "/blog/first-post"}
 
 
+def test_ssss_build_gives_the_same_address_to_listings_and_special_files():
+    run_ssss("--scaffold")
+    with open("site/source/blog/index.md", "a", encoding="utf-8") as f:
+        f.write("\n{% for post in posts('blog') %}listed={{ post.page_url }};{% endfor %}\n")
+    for name in ("sitemap.xml", "rss.xml", "llms.txt"):
+        with open("site/source/_templates/" + name + ".j2", "w", encoding="utf-8") as f:
+            f.write("{% for page in pages %}listed={{ page.page_url }};{% endfor %}")
+
+    found = []
+    for setting in ("clean_urls: false\n", "clean_urls: true\n"):
+        with open("ssss.yml", "r", encoding="utf-8") as f:
+            config = f.read().replace("clean_urls: false\n", "")
+        with open("ssss.yml", "w", encoding="utf-8") as f:
+            f.write(config + setting)
+        output, returncode = run_ssss()
+        assert returncode == 0, output
+        addresses = {}
+        for name in ("blog/index.html", "sitemap.xml", "rss.xml", "feed.xml", "llms.txt"):
+            with open("site/build/" + name, "r", encoding="utf-8") as f:
+                addresses[name] = set(re.findall("listed=([^;]*);", f.read()))
+        found.append(addresses)
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    for addresses, post in zip(found, ("/blog/first-post.html", "/blog/first-post")):
+        assert addresses.pop("blog/index.html") == {post}
+        for name, listed in addresses.items():
+            assert listed == {"/", "/blog", post}, name
+
+
 def set_blog_url(url):
     with open("ssss.yml", "r", encoding="utf-8") as f:
         config = f.read()
