@@ -13,6 +13,9 @@
     <meta name="description" content="{% block description %}{{ summary | e }}{% endblock %}">
     <meta name="author" content="{{ author | default('') | e }}">
     <meta name="robots" content="index, follow">
+    {%- for profile in ([me] if me is string and me else me | default([], true)) %}
+    <link rel="me" href="{{ profile | e }}">
+    {%- endfor %}
     {%- if markdown_url %}
     <link rel="alternate" type="text/markdown" href="{{ root }}{{ markdown_url }}">
     <link rel="ai-catalog" href="{{ root }}/.well-known/ai-catalog.json">
@@ -34,6 +37,9 @@
     <meta property="og:url" content="{{ root }}{{ page_url | default('') }}">
     {%- if date | iso_date %}
     <meta property="article:published_time" content="{{ date | iso_date }}">
+    {%- endif %}
+    {%- if fediverse %}
+    <meta name="fediverse:creator" content="@{{ fediverse.lstrip('@') | e }}">
     {%- endif %}
     <meta property="og:site_name" content="{{ site.title | default('') | e }}">
     {%- if locale or language | default('en') == 'en' %}
