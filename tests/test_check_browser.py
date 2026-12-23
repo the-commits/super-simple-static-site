@@ -101,6 +101,11 @@ class Serve(BuiltSite):
             (self.root / name).write_text("<h1>Hello there</h1>", encoding="utf-8")
         self.assertEqual(pages(self.root), ["/", "/blog/", "/blog/post.html", "/c%23%C3%A5.html", "/reindex.html"])
 
+    def test_directories_named_like_pages_are_not_pages(self):
+        (self.root / "old.html").mkdir()
+        (self.root / "old.html" / "page.html").write_text("<h1>Hello there</h1>", encoding="utf-8")
+        self.assertEqual(pages(self.root), ["/", "/blog/", "/blog/post.html", "/old.html/page.html"])
+
     def test_serves_files_and_remembers_what_was_missing(self):
         with serve(self.root) as site:
             self.assertIn(b"Hello", urlopen(site.url + "/blog/").read())

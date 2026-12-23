@@ -10,6 +10,7 @@ from html import unescape
 from os import unlink
 from urllib.parse import unquote, urlsplit
 
+import pytest
 import yaml
 
 from ssss.common.application.variables import (
@@ -710,6 +711,15 @@ def test_ssss_scaffold_names_the_site_on_pages_with_their_own_title():
     assert 'title="Site Name RSS Feed"' in html
 
 
+@pytest.fixture
+def scaffold():
+    """A new site in the working directory, removed again also when the test fails."""
+    run_ssss("--scaffold")
+    yield
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+
 def canonical_addresses():
     """The address each built page names as its own, without the site's."""
     found = {}
@@ -724,8 +734,7 @@ def canonical_addresses():
     return found
 
 
-def test_ssss_build_names_addresses_that_any_web_server_has():
-    run_ssss("--scaffold")
+def test_ssss_build_names_addresses_that_any_web_server_has(scaffold):
     pages = canonical_addresses()
     exists = {page: os.path.exists("site/build" + (address if address.endswith(".html") else address + "/index.html"))
               for page, address in pages.items()}
@@ -735,17 +744,13 @@ def test_ssss_build_names_addresses_that_any_web_server_has():
     output, returncode = run_ssss()
     clean = canonical_addresses()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert pages == {"index.html": "/", "blog/index.html": "/blog", "blog/first-post.html": "/blog/first-post.html"}
     assert all(exists.values())
     assert clean == pages | {"blog/first-post.html": "/blog/first-post"}
 
 
-def test_ssss_build_gives_the_same_address_to_listings_and_special_files():
-    run_ssss("--scaffold")
+def test_ssss_build_gives_the_same_address_to_listings_and_special_files(scaffold):
     with open("site/source/blog/index.md", "a", encoding="utf-8") as f:
         f.write("\n{% for post in posts('blog') %}listed={{ post.page_url }};{% endfor %}\n")
     for name in ("sitemap.xml", "rss.xml", "llms.txt"):
@@ -766,9 +771,6 @@ def test_ssss_build_gives_the_same_address_to_listings_and_special_files():
                 addresses[name] = set(re.findall("listed=([^;]*);", f.read()))
         found.append(addresses)
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     for addresses, post in zip(found, ("/blog/first-post.html", "/blog/first-post")):
         assert addresses.pop("blog/index.html") == {post}
         for name, listed in addresses.items():
@@ -784,8 +786,7 @@ def built_file(address):
     return None if parts.query or parts.fragment or not os.path.isfile(path) else os.path.relpath(path, "site/build")
 
 
-def test_ssss_build_gives_pages_with_any_name_an_address_that_works():
-    run_ssss("--scaffold")
+def test_ssss_build_gives_pages_with_any_name_an_address_that_works(scaffold):
     odd = ["what?", "c#1", "100%", "å b", 'R&D "x"', "it's <new>"]
     for name in odd:
         with open("site/source/blog/" + name + ".md", "w", encoding="utf-8") as f:
@@ -806,9 +807,6 @@ def test_ssss_build_gives_pages_with_any_name_an_address_that_works():
         html = f.read()
     posts = [{built_file(address) for address in re.findall(pattern, html)} for pattern in ("<i>(.*?)</i>", "<b>(.*?)</b>")]
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0, output
     assert posts == [pages - {"index.html", "blog/index.html"}] * 2
     assert own == {page: page for page in pages}
@@ -816,8 +814,7 @@ def test_ssss_build_gives_pages_with_any_name_an_address_that_works():
         assert found == pages, name
 
 
-def test_ssss_build_accepts_directories_named_like_pages():
-    run_ssss("--scaffold")
+def test_ssss_build_accepts_directories_named_like_pages(scaffold):
     set_blog_url("/news.html")
     os.makedirs("site/source/old.html")
     with open("site/source/old.html/page.md", "w", encoding="utf-8") as f:
@@ -828,9 +825,6 @@ def test_ssss_build_accepts_directories_named_like_pages():
         with open("site/build/sitemap.xml", "r", encoding="utf-8") as f:
             found = set(re.findall("<loc>http://localhost:8000(.*?)</loc>", f.read()))
         assert found == {"/index.html", "/news.html/index.html", "/news.html/first-post.html", "/old.html/page.html"}
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
 
 def set_blog_url(url):
