@@ -123,6 +123,10 @@ def application_default_template_file() -> str:
     )
 
 
+def application_default_theme() -> str:
+    return "static/css/theme.css"
+
+
 def application_default_config_data() -> dict:
     return {
         "site": application_default_site(),

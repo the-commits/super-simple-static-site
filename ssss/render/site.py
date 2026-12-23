@@ -7,7 +7,7 @@ import shutil
 from functools import cached_property
 from pathlib import Path
 
-from ssss.common.application.variables import application_default_output_extension, shared_directory, shared_static_files
+from ssss.common.application.variables import application_default_output_extension, shared_static_files
 from ssss.common.fs.directory import create_directory_if_not_exists
 from ssss.render.engine import errors_that_name
 from ssss.render.links import is_linked, stylesheets_linked_from_page, stylesheets_linked_from_stylesheet
@@ -86,7 +86,7 @@ class Site:
             | self.__stylesheets_linked_from("*.css", stylesheets_linked_from_stylesheet)
         for name in shared_static_files():
             if name not in self.sources and is_linked(name, links):
-                shutil.copyfile(shared_directory() / name, self.__output(Name(name)))
+                self.write(Name(name), self.get_template(name), {})
 
     def __stylesheets_linked_from(self, files, find):
         root = Path(self.outpath)

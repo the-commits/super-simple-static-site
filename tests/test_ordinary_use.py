@@ -201,8 +201,8 @@ class UnusableSources(Refusing):
         self.refused("blog/first-post.md", "can't encode")
 
     def test_a_missing_layout_part_of_your_own(self):
-        self.page("_templates/default.j2", "{% include '_templates/footer.html' %}")
-        self.refused("_templates/footer.html is missing")
+        self.page("_templates/default.j2", "{% include '_templates/sidebar.html' %}")
+        self.refused("_templates/sidebar.html is missing")
 
     def test_template_errors_name_the_file(self):
         for name, content, reason in (
@@ -387,7 +387,7 @@ class Pages(Scaffolded):
         self.page("blog/e.md", "Title: E\nDate: soon\n\n# E\n")
         built = self.build()
         self.assertIn('<time datetime="2026-07-29">July 29, 2026</time>', self.text(built, "blog/d.html"))
-        self.assertIn("<p>soon</p>", self.text(built, "blog/e.html"))
+        self.assertRegex(self.text(built, "blog/e.html"), r'<p class="post-meta">\s*<span>soon</span>\s*</p>')
 
     def test_the_starter_templates_work_in_every_encoding(self):
         for path in scaffold_directory().rglob("*"):

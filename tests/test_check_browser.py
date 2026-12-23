@@ -33,6 +33,20 @@ class ThemeColors(unittest.TestCase):
         self.assertEqual(theme_colors(CSS), COLORS)
         self.assertEqual(theme_colors(old), COLORS)
 
+    def test_the_last_theme_of_a_site_decides(self):
+        variables = "--light-paper: {}; --light-ink: #373c44; --light-link: #0172ad; " \
+                    "--dark-paper: #13171f; --dark-ink: #c2c7d0; --dark-link: #01aaff;"
+        self.assertEqual(theme_colors("a{color:red}" + variables.format("#ffffff")), COLORS)
+        black = variables.format("#ffffff") + variables.format("#000")
+        self.assertEqual(theme_colors(CSS + black)["light"][0], "rgb(0, 0, 0)")
+
+    def test_colors_can_be_written_in_capitals(self):
+        names = ("light-paper", "light-ink", "light-link", "dark-paper", "dark-ink", "dark-link")
+        css = "".join("--" + name + ": #21140E;" for name in names)
+        self.assertEqual(theme_colors(css)["dark"], ("rgb(33, 20, 14)",) * 3)
+        with self.assertRaisesRegex(ValueError, "--dark-link is white"):
+            theme_colors(css + "--dark-link: white}")
+
     def test_refuses_a_stylesheet_without_them(self):
         with self.assertRaises(ValueError):
             theme_colors("a{color:red}")

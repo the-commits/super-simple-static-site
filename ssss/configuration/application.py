@@ -12,6 +12,7 @@ from ssss.common.application import application_default_config_data, application
 from ssss.common.application.variables import (
     application_default_template_path,
     application_default_template_file,
+    application_default_theme,
     application_default_source,
     application_default_output,
     application_default_output_extension,
@@ -334,6 +335,7 @@ class Application(Arguments):
     def create_scaffold(self):
         for name, content in content_of_a_new_site().items():
             self.write_source(name, content)
+        self.write_source(application_default_theme(), read_shared_file(application_default_theme()))
 
     def customize(self):
         name = next((name for name in (self.__customize, application_default_template_path() + self.__customize)

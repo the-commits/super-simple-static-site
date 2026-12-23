@@ -1,14 +1,18 @@
 {% extends "_templates/base.html" %}
 {% block content %}
-{% if date %}
-  <article>
-    <header>
-      <p>{% if date | iso_date %}<time datetime="{{ date | iso_date }}">{{ date }}</time>{% else %}{{ date }}{% endif %}</p>
-    </header>
-    {{ content }}
-  </article>
-  <p><a href="{{ blog_url }}">&larr; Back to blog</a></p>
+{% if page_url == blog_url %}
+  {% include "_templates/title.html" %}
+  <div class="post-list">
+    {{ content_without_heading }}
+  </div>
 {% else %}
-  {{ content }}
+  <article class="post">
+    <header>
+      {% include "_templates/title.html" %}
+      {% include "_templates/post-meta.html" %}
+    </header>
+    {{ content_without_heading }}
+  </article>
+  {% include "_templates/back.html" %}
 {% endif %}
 {% endblock %}

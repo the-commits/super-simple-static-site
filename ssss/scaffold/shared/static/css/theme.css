@@ -1,0 +1,17 @@
+:root {
+  --light-ink: #373c44;
+  --light-paper: #ffffff;
+  --light-link: #0172ad;
+
+  --dark-ink: #c2c7d0;
+  --dark-paper: #13171f;
+  --dark-link: #01aaff;
+
+  --accent-1: #0172ad;
+  --accent-2: #1d7f4b;
+  --accent-3: #b4530a;
+  --accent-4: #a3266b;
+
+  --font-body: system-ui, sans-serif;
+  --font-display: var(--font-body);
+}
