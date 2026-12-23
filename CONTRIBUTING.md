@@ -10,6 +10,22 @@ poetry build
 poetry run pre-commit install --hook-type commit-msg
 ```
 
+## Rules
+
+1. **One function, one thing.** At most 25 lines and a complexity of 7.
+2. **One file, one job.** At most 200 lines.
+3. **Names explain the code.** No comments or docstrings, except what tools read, such as the license header and `noqa`.
+4. **Write it once.** Look for a function that does it before you write a new one.
+5. **Test first.** See the test fail, then make it pass. Everything in `ssss/` is covered, every branch too.
+6. **A page has one address**, the same in links, canonical, sitemap and feed.
+7. **What people wrote is theirs.** Never empty a directory that ssss didn't build, and ask before overwriting a file.
+8. **The documentation is true.** Change it together with the code, and try its examples.
+9. **Merge only when every check is green.** Only Safari may be missing.
+10. **Refactoring changes the code, never the result.** Every site is built exactly as before.
+
+`tests/test_rules.py` and flake8 check rules 1 to 3, and tests of the built sites check rules 6 and 7. The limits of 25 and
+200 lines are not for tests.
+
 ## Running Tests
 
 ```bash
@@ -30,18 +46,18 @@ poetry run pytest tests/test_fs.py::Fullpath::test_empty_full_path
 - Integration tests go in `tests/test_ssss.py` as plain `pytest` functions. Run the `ssss` CLI via `subprocess` and assert on exit codes and stdout.
 - Unit tests go in `tests/test_fs.py` (or a new equivalent file) as `unittest.TestCase` classes.
 - Tests must clean up after themselves — remove any files or directories they create.
-- No mocking framework. Use subprocess and the real filesystem only.
+- No mocks in new tests. Use subprocess and the real filesystem. Older tests still patch a few functions.
 
 ## Linting
 
-Two flake8 passes are required. The first must produce zero errors:
+Two flake8 passes are required, and both must produce zero errors:
 
 ```bash
-# Must be clean — syntax errors and undefined names
+# Syntax errors and undefined names, everywhere
 flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
 
-# Advisory — style warnings (exit-zero)
-flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+# Style and complexity
+flake8 ssss scripts/* tests --count --extend-ignore=F401 --max-complexity=7 --max-line-length=127 --statistics
 ```
 
 ## Code Style
@@ -58,11 +74,13 @@ flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statist
 
 ### Imports
 
-Order: stdlib → third-party → internal (`ssss.*`). Use backslash continuation for long import lines:
+Order: stdlib → third-party → internal (`ssss.*`). Use parentheses for long imports, one name per line:
 
 ```python
-from ssss.common.application.variables import application_default_template_path, application_default_template_file, \
-    application_default_output_extension, application_default_encoding
+from ssss.common.application.variables import (
+    application_default_template_file,
+    application_default_template_path,
+)
 ```
 
 ### Type Hints
@@ -80,14 +98,14 @@ def application_config_file_extension() -> list[str]:
 | Kind | Convention | Example |
 |---|---|---|
 | Modules/packages | `snake_case` | `directory.py` |
-| Classes | `PascalCase` | `Application`, `Arguments` |
+| Classes | `PascalCase` | `Application`, `SpecialFiles` |
 | Functions | `snake_case` | `find_config`, `get_full_path` |
 | Default-value helpers | `application_default_` prefix | `application_default_encoding()` |
 | Private instance attributes | double underscore | `self.__config` |
 
 ### Class Design
 
-Use inheritance for composition. `__init__` must call `super().__init__()`. Store internal state in double-underscore private attributes.
+Prefer functions, and a class only for state that belongs together. Store internal state in double-underscore private attributes.
 
 ### Error Handling
 
@@ -99,12 +117,11 @@ raise PermissionError("No write permission: " + directory)
 raise NotImplementedError("Must be implemented by subclass.")
 ```
 
-Lower-level modules raise; they do not print. Catch and print only at the top level in `main()`:
+Lower-level modules raise. Only the top level, in `ssss/__init__.py`, catches errors, prints them and exits:
 
 ```python
-except FileNotFoundError as e:
-    print(str(e))
-    exit(1)
+except (OSError, ValueError) as e:
+    _stop(str(e))
 ```
 
 ### `__init__.py` Conventions
@@ -115,7 +132,6 @@ Each package exposes a clean public API via explicit re-exports. No blank lines 
 from .directory import make_empty
 from .directory import have_write_permission
 from .file import find_config
-from .file import touch_if_not_exists
 ```
 
 ## Updating Blades CSS

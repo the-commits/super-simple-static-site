@@ -7,8 +7,11 @@ import shutil
 from functools import cached_property
 from pathlib import Path
 
-from ssss.common.application.variables import application_default_blog_directory, \
-    application_default_output_extension, shared_static_files
+from ssss.common.application.variables import (
+    application_default_blog_directory,
+    application_default_output_extension,
+    shared_static_files,
+)
 from ssss.common.fs.directory import create_directory_if_not_exists
 from ssss.render.engine import errors_that_name
 from ssss.render.links import is_linked, stylesheets_linked_from_page, stylesheets_linked_from_stylesheet
@@ -22,8 +25,6 @@ logger = logging.getLogger(__name__)
 
 
 class Site:
-    """The source files, the rules that render them, and the directory they are written to."""
-
     def __init__(self, config, engine):
         super().__init__()
         self.searchpath = config["searchpath"]
@@ -40,17 +41,14 @@ class Site:
 
     @cached_property
     def names(self):
-        """The source files. Looked up once, because every page can list them."""
         return self.__engine.names()
 
     @cached_property
     def sources(self):
-        """The source file behind each published name."""
         return {self.route.published(name): name for name in self.__visible()}
 
     @cached_property
     def built(self):
-        """The source file behind each built one."""
         return {_page(self, name): name for name in self.generated} | self.__built_from_files
 
     @cached_property
@@ -59,7 +57,6 @@ class Site:
 
     @cached_property
     def generated(self):
-        """The pages of topics that no source file replaces, and the topic of each one."""
         pages = pages_of(self.topics)
         return {name: topic for name, topic in pages.items() if _page(self, name) not in self.__built_from_files}
 
@@ -105,7 +102,6 @@ class Site:
         return os.path.join(self.searchpath, name)
 
     def meta(self, name):
-        """What a source file says about itself, e.g. its title. Read once, because every page below an index asks for it."""
         if name not in self.__meta:
             self.__meta[name] = self.__rule(name).meta(self, name)
         return self.__meta[name]
@@ -128,7 +124,6 @@ class Site:
         self.__write_text(name, template.render(context))
 
     def write_copy(self, name, text):
-        """Write the Markdown copy of a page, and remember that it has one."""
         self.copies.add(name.value())
         self.__write_text(name, text)
 

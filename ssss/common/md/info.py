@@ -27,11 +27,6 @@ def one_line(value) -> str | None:
 
 
 def read_meta(path, encoding=application_default_encoding()) -> dict:
-    """Return the frontmatter of a Markdown file, with single values unwrapped.
-
-    Only the header (up to the first blank line, where the ``meta`` extension
-    stops) is read and parsed, not the body.
-    """
     return meta_of(_read_header(path, encoding))
 
 
@@ -62,13 +57,6 @@ def _read_header(path, encoding) -> str:
 
 
 def parse_date(value) -> date | None:
-    """Parse a frontmatter date for sorting; return None if it isn't a date.
-
-    Accepts ISO dates with or without zero padding (``2026-7-1``, optionally
-    followed by a time), RFC 2822 dates (``Wed, 29 Jul 2026 10:00:00 +0200``)
-    and English month-name dates (``July 29, 2026``, ``29 Jul 2026``). A
-    multi-line value uses its first line.
-    """
     if isinstance(value, list):
         value = value[0] if value else None
     if not value:
@@ -82,7 +70,6 @@ def parse_date(value) -> date | None:
 
 
 def iso_date(value) -> str:
-    """Write a frontmatter date as ``2026-07-29``; empty if ``parse_date`` can't read it."""
     parsed = parse_date(value)
     return parsed.isoformat() if parsed else ""
 
@@ -125,11 +112,9 @@ def _parse_text_date(value) -> date | None:
 
 
 def title_from_name(name) -> str:
-    """A title for a page without one, from the name of its file or directory: ``user-guide`` becomes User Guide."""
     return name.replace("-", " ").title()
 
 
 def markdown_escape(value) -> str:
-    """Escape text so it renders literally inside Markdown, e.g. in link text."""
     text = str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     return re.sub(r"([\\`*_{}\[\]()#+\-.!])", r"\\\1", text)

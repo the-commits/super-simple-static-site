@@ -7,8 +7,12 @@ from pathlib import Path
 
 import markdown
 
-from ssss.common.application.variables import application_default_template_file, application_default_template_path, \
-    application_default_template_extension, shared_directory
+from ssss.common.application.variables import (
+    application_default_template_extension,
+    application_default_template_file,
+    application_default_template_path,
+    shared_directory,
+)
 from ssss.common.md.info import markdown_escape, read_meta, read_text
 from ssss.render.engine import JinjaEngine
 
@@ -29,14 +33,12 @@ def without_front_matter(text) -> str:
 
 
 def _without_meta(lines) -> list:
-    """Leave out as many lines as Markdown reads as frontmatter. It expands tabs first, but the body keeps its own."""
     md = markdown.Markdown(extensions=["meta"])
     rest = md.preprocessors["meta"].run([line.expandtabs(md.tab_length) for line in lines])
     return lines[len(lines) - len(rest):]
 
 
 def find_template(site, name) -> str:
-    """Return the name of the layout for a page: its own, its directory's, or the default. The site's come before ssss's."""
     layouts = _layouts(name)
     default_template = application_default_template_file()
     has_its_own_default = os.path.exists(os.path.join(site.searchpath, default_template))
@@ -52,7 +54,6 @@ def find_template(site, name) -> str:
 
 
 def _layouts(name) -> list[str]:
-    """Return the names a layout made for this page can have, the most specific first."""
     page = Path(name)
     stems = dict.fromkeys((page.stem, page.name.split(".")[0]))
     layouts = [page.parent / ("__" + stem) for stem in stems] + [page.parent] * (page.parent != Path())

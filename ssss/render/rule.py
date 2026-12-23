@@ -12,8 +12,6 @@ from ssss.render.value import MarkdownName, MarkdownUrl, Name, OutputName
 
 
 class _PageRule(Rule):
-    """Text becomes a page: its content placed in a layout."""
-
     def output(self, published):
         return OutputName(published)
 
@@ -30,15 +28,12 @@ class _PageRule(Rule):
             site.write_copy(MarkdownName(published), _described(context, site.variables) + "\n" + without_front_matter(text))
         site.write(self.output(published), site.get_template(find_template(site, name)), context)
 
-    def __is_taken(self, copy, site, name) -> bool:
-        """Another source file, which isn't a page, is published under the same name."""
+    def __is_taken(self, copy, site, name):
         source = site.sources.get(copy.value(), name)
         return source != name and not site.is_page(source)
 
 
 class MarkdownRule(Matching, _PageRule):
-    """A matching Markdown file."""
-
     def meta(self, site, name):
         return read_meta(site.path(name), site.encoding)
 
@@ -47,8 +42,6 @@ class MarkdownRule(Matching, _PageRule):
 
 
 class TopicRule(_PageRule):
-    """A list of posts, or of topics, that has no source file of its own."""
-
     def meta(self, site, name):
         return meta_of(self.text(site, name))
 
@@ -72,8 +65,6 @@ def _described(page, site) -> str:
 
 
 class _KeptRule(Rule):
-    """A file that isn't a page keeps its name, and says nothing about itself."""
-
     def output(self, published):
         return Name(published)
 
@@ -82,15 +73,11 @@ class _KeptRule(Rule):
 
 
 class CopyRule(Binary, _KeptRule):
-    """A binary file is copied unchanged, e.g. an image."""
-
     def render(self, site, name):
         site.copy(name, self.output(site.route.published(name)))
 
 
 class PlainRule(_KeptRule):
-    """Any text file is rendered as itself, e.g. a stylesheet."""
-
     def is_satisfied_by(self, name):
         return True
 

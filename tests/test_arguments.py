@@ -3,13 +3,19 @@
 
 import unittest
 
-from ssss.configuration.arguments import Arguments
+from ssss.configuration.arguments import read_arguments
 
 
-class HandleArgs(unittest.TestCase):
-    def test_handle_args_raises_not_implemented(self):
-        class Bare(Arguments):
-            pass
+class ReadArguments(unittest.TestCase):
+    def test_nothing_is_chosen_without_arguments(self):
+        chosen = vars(read_arguments([]))
+        self.assertEqual({name for name, value in chosen.items() if value}, set())
 
-        with self.assertRaises(NotImplementedError):
-            Bare()
+    def test_customize_works_with_and_without_a_name(self):
+        self.assertIsNone(read_arguments([]).customize)
+        self.assertEqual(read_arguments(["--customize"]).customize, "")
+        self.assertEqual(read_arguments(["--customize", "blog.j2"]).customize, "blog.j2")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,7 +2,6 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import os
-from pathlib import Path
 
 from ssss.common.application import application_name
 from ssss.common.fs.directory import get_user_config_directory, get_current_directory
@@ -40,14 +39,3 @@ def search_config_in_dirs() -> str | None:
         if found is not None:
             return found
     return None
-
-
-def touch_if_not_exists(path):
-    if not os.path.exists(path):
-        Path(path).touch()
-
-
-def write_if_not_exists(path, content):
-    if not os.path.exists(path):
-        with open(path, "w", encoding="utf-8") as file:
-            file.write(content)

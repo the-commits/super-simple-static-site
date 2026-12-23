@@ -12,7 +12,6 @@ ASKED_FOR_BY_BROWSERS_THEMSELVES = "/favicon.ico"
 
 
 def pages(directory) -> list[str]:
-    """The addresses of all pages in a built site."""
     files = filter(Path.is_file, Path(directory).glob("**/*.html"))
     names = ("/" + page.relative_to(directory).as_posix() for page in files)
     return sorted(quote(name.removesuffix("index.html") if name.endswith("/index.html") else name) for name in names)
@@ -37,7 +36,6 @@ class _Site(ThreadingHTTPServer):
 
 @contextmanager
 def serve(directory):
-    """A built site on this computer only: its ``url``, and the ``missing`` files that were asked for."""
     with _Site(directory) as site:
         Thread(target=site.serve_forever, daemon=True).start()
         try:

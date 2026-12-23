@@ -11,5 +11,4 @@ def fetch(url) -> bytes:
 
 
 def read_distribution(registry, package, version) -> dict:
-    """The download URL and checksum a registry gives for one version of a package."""
     return json.loads(fetch("/".join((registry.rstrip("/"), package, version))))["dist"]

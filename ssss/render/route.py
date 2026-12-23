@@ -10,8 +10,6 @@ from ssss.render.value import CleanPageUrl, Name, PageUrl
 
 
 class BlogRoute(Route):
-    """The blog is published under a url of its own choice; everything else where it lies."""
-
     def __init__(self, url=application_default_blog_url(), clean_urls=False):
         super().__init__()
         self.__directory = PurePosixPath(application_default_blog_directory())
@@ -23,9 +21,6 @@ class BlogRoute(Route):
 
     def published(self, name):
         return _moved(name, self.__directory, self.__target)
-
-    def source(self, name):
-        return _moved(name, self.__target, self.__directory)
 
     def page_url(self, published):
         return self.__page_url(published).value()

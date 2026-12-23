@@ -6,7 +6,6 @@ import hashlib
 
 
 def verify_sha512(content, integrity):
-    """Raises ValueError unless one of the npm integrity values is the sha512 of the content."""
     expected = [value.removeprefix("sha512-") for value in integrity.split() if value.startswith("sha512-")]
     if not expected:
         raise ValueError("the registry gives no sha512 checksum")

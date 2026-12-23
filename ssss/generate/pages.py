@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import re
+from html import unescape
+from pathlib import Path
+
+from ssss.common.md.info import one_line, title_from_name
+from ssss.render import MarkdownName, MarkdownUrl, Url
+from ssss.render.topics import topic_titles
+
+START_PAGE = "index.html"
+
+
+def built_pages(outpath, route, encoding, copies, site_description, meta_of_built) -> list[dict]:
+    pages = []
+    for html_file in sorted(filter(Path.is_file, outpath.glob("**/*.html"))):
+        file = html_file.relative_to(outpath)
+        content = html_file.read_text(encoding=encoding)
+        about = _about(meta_of_built(file.as_posix()), file, content, site_description)
+        pages.append(_addresses(file, route, copies) | about | {"content": content})
+    return pages
+
+
+def _addresses(file, route, copies) -> dict:
+    return {
+        "file": file.as_posix(),
+        "url": Url(file).value(),
+        "markdown_url": MarkdownUrl(file).value() if MarkdownName(file).value() in copies else None,
+        "page_url": route.page_url(file),
+    }
+
+
+def _about(own_meta, file, content, site_description) -> dict:
+    meta = {key: one_line(value) for key, value in own_meta.items()}
+    return {
+        "topics": topic_titles(own_meta.get("topics")),
+        "title": meta.get("title") or _heading(content) or title_from_name(file.stem),
+        "description": meta.get("description", site_description),
+        "date": meta.get("date"),
+        "changefreq": meta.get("changefreq") or "monthly",
+        "priority": meta.get("priority") or ("1.0" if file.as_posix() == START_PAGE else "0.5"),
+    }
+
+
+def _heading(content) -> str:
+    found = re.search(r"<h1>(.*?)</h1>", content)
+    return unescape(re.sub(r"<[^>]+>", "", found.group(1))) if found else ""

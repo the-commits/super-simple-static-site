@@ -40,7 +40,6 @@ class Contract(unittest.TestCase):
             lambda: Rule().output("index.md"),
             lambda: Rule().meta(None, "index.md"),
             lambda: Route().published("index.md"),
-            lambda: Route().source("index.md"),
             lambda: Route().page_url("index.md"),
             lambda: Engine().names(),
             lambda: Engine().get("index.md"),
@@ -111,8 +110,6 @@ class Specifications(unittest.TestCase):
 
 
 class SourceDirectory(unittest.TestCase):
-    """A real source directory, removed after each test."""
-
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -168,8 +165,6 @@ class Engines(SourceDirectory):
 
 
 class SiteDirectory(SourceDirectory):
-    """A source directory with a default layout, and the site built from it."""
-
     def setUp(self):
         super().setUp()
         self.build = self.root / "build"
@@ -310,12 +305,11 @@ class Routes(SiteDirectory):
         self.assertEqual(BlogRoute().url(), "/blog")
         self.assertEqual(BlogRoute().published("blog/post.md"), "blog/post.md")
 
-    def test_blog_is_published_under_its_url_and_found_again(self):
+    def test_blog_is_published_under_its_url(self):
         route = BlogRoute("/news/articles")
         for name, published in (("blog/post.md", "news/articles/post.md"), ("blog/2026/a.md", "news/articles/2026/a.md"),
                                 ("blog.md", "blog.md"), ("docs/blog/a.md", "docs/blog/a.md"), ("index.md", "index.md")):
             self.assertEqual(route.published(name), published)
-            self.assertEqual(route.source(published), name)
 
     def test_blog_url_is_normalised(self):
         for url in ("articles", "/articles", "/articles/", "//articles//"):

@@ -55,8 +55,6 @@ class _Loader(FileSystemLoader):
 
 
 class JinjaEngine(Engine):
-    """The only place that knows Jinja2. Without a ``searchpath`` it can parse text, but has no named files."""
-
     def __init__(self, searchpath=(), encoding=application_default_encoding(), followlinks=application_default_followlinks(),
                  filters=None, variables=None, autoescape=False):
         super().__init__()

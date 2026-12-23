@@ -16,7 +16,6 @@ import yaml
 
 from ssss.common.application.variables import content_of_a_new_site, read_shared_file
 from ssss.common.fs import make_empty
-from ssss.common.fs.file import touch_if_not_exists
 
 
 import sys
@@ -63,7 +62,7 @@ def test_ssss_no_args_after_init():
 
 
 def test_ssss_no_args_after_init_with_empty_config():
-    touch_if_not_exists("test.yml")
+    open("test.yml", "w").close()
     output, returncode = run_ssss("-c", "test.yml")
 
     assert returncode == 1
@@ -155,7 +154,6 @@ def test_ssss_scaffold():
 
 
 def linked_stylesheets_after_scaffold(*args):
-    """The built stylesheets that the scaffold's start page links to, in order."""
     output, returncode = run_ssss("--scaffold", *args)
     assert returncode == 0, output
     try:
@@ -293,6 +291,7 @@ def test_ssss_posts_lists_only_rendered_pages():
     assert not rendered
     assert "first-post.html" in listing
     assert "not-rendered" not in listing
+
 
 def test_ssss_build_reports_missing_posts_directory():
     run_ssss("--scaffold")
@@ -667,7 +666,6 @@ def test_ssss_scaffold_names_the_site_on_pages_with_their_own_title():
 
 @pytest.fixture
 def scaffold():
-    """A new site in the working directory, removed again also when the test fails."""
     run_ssss("--scaffold")
     yield
     unlink("ssss.yml")
@@ -675,7 +673,6 @@ def scaffold():
 
 
 def canonical_addresses():
-    """The address each built page names as its own, without the site's."""
     found = {}
     for root, _, names in os.walk("site/build"):
         for name in names:
@@ -732,7 +729,6 @@ def test_ssss_build_gives_the_same_address_to_listings_and_special_files(scaffol
 
 
 def built_file(address):
-    """The file a web server has at an address of the site, or None."""
     parts = urlsplit(unescape(address))
     path = "site/build" + unquote(parts.path)
     if os.path.isdir(path):
@@ -920,8 +916,8 @@ def test_ssss_build_follows_links_unless_configured_not_to():
     assert followed
     assert not followed_when_off
 
+
 def build_scaffold(config="", pages=None):
-    """Scaffold a site, add to its ``site`` settings and pages, build it and return the built html by name."""
     run_ssss("--scaffold")
     with open("ssss.yml", "r", encoding="utf-8") as f:
         settings = yaml.safe_load(f)
