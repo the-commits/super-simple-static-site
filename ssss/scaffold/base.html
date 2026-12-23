@@ -13,6 +13,10 @@
     <meta name="description" content="{% block description %}{{ summary | e }}{% endblock %}">
     <meta name="author" content="{{ author | default('') | e }}">
     <meta name="robots" content="index, follow">
+    {%- if markdown_url %}
+    <link rel="alternate" type="text/markdown" href="{{ root }}{{ markdown_url }}">
+    <link rel="ai-catalog" href="{{ root }}/.well-known/ai-catalog.json">
+    {%- endif %}
 
     <!-- Canonical -->
     <link rel="canonical" href="{{ root }}{{ page_url | default('') }}">

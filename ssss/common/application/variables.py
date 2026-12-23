@@ -154,6 +154,10 @@ def application_default_llms_txt_content() -> str:
     return read_scaffold_file("llms.txt.j2")
 
 
+def application_default_agent_skill_content() -> str:
+    return read_scaffold_file("agents/read-site.md.j2")
+
+
 def application_default_blog_template_content() -> str:
     return read_scaffold_file("blog.j2")
 

@@ -2,6 +2,7 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 from pathlib import Path
+from urllib.parse import quote
 
 from ssss.common.application.variables import application_default_output_extension
 from ssss.render.contract import Value
@@ -33,6 +34,20 @@ class Url(OutputName):
 
     def value(self):
         return "/" + super().value()
+
+
+class MarkdownName(Name):
+    """The path of the Markdown copy of a page, relative to the output directory."""
+
+    def value(self):
+        return self.with_extension(".md")
+
+
+class MarkdownUrl(MarkdownName):
+    """The address of the Markdown copy, encoded so that it also works as a link in Markdown."""
+
+    def value(self):
+        return "/" + quote(super().value())
 
 
 class PageUrl(Name):

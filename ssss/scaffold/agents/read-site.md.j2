@@ -1,0 +1,25 @@
+# Read {{ title }}
+
+{{ description }}
+
+The pages also exist as Markdown, which is shorter and easier to read than the HTML. The address of a page's Markdown is
+in the `<link rel="alternate" type="text/markdown">` of its HTML; a page without that link only exists as HTML. The
+Markdown starts with the title, description, date and address of the page.
+
+1. Find the pages:
+{%- if has.llms %}
+   - {{ url }}/llms.txt lists all pages, with links to their Markdown.
+{%- endif %}
+{%- if has.sitemap %}
+   - {{ url }}/sitemap.xml lists the address of every page.
+{%- endif %}
+{%- if has.feed %}
+   - {{ url }}/rss.xml has the title, date and description of the pages.
+{%- endif %}
+{%- if has.start %}
+   - {{ url }}/index.md is the start page.
+{%- endif %}
+2. Fetch the Markdown of the pages you need.
+3. Refer to a page by the `url` at its start, not by the address of its Markdown.
+
+{{ url }}/robots.txt says how the content may be used.

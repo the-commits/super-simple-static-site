@@ -159,7 +159,7 @@ class SiteDirectory(SourceDirectory):
 
     def site(self, rules=(), encoding="utf-8", route=BlogRoute(), followlinks=True):
         config = {"searchpath": str(self.source), "outpath": str(self.build), "encoding": encoding, "rules": rules,
-                  "env_globals": {"title": "Home"}, "route": route}
+                  "env_globals": {"title": "Home"}, "route": route, "agent_ready": False}
         return Site(config, JinjaEngine(str(self.source), followlinks=followlinks, variables=config["env_globals"]))
 
     def built(self, name):

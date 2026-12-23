@@ -45,6 +45,7 @@ from ssss.common.io import confirm_overwrite
 from ssss.common.md import iso_date, markdown_escape
 from ssss.configuration.arguments import Arguments
 from ssss.configuration.default import config_file_path
+from ssss.generate.agents import check_agent_settings
 from ssss.render import BlogRoute, MarkdownRule
 
 
@@ -57,6 +58,7 @@ class Application(Arguments):
         self.__no_llm = False
         self.__no_feed = False
         self.__no_sitemap = False
+        self.__agent_ready = False
 
         super().__init__()
 
@@ -114,6 +116,12 @@ class Application(Arguments):
             help="Omit sitemap.xml from scaffold and build",
             default=False,
         )
+        self.parse.add_argument(
+            "--agent-ready",
+            action="store_true",
+            help="(beta) Also write what AI agents look for: Markdown copies of the pages and a skill",
+            default=False,
+        )
         args = self.parse.parse_args()
 
         if args.config is not None:
@@ -131,6 +139,7 @@ class Application(Arguments):
         self.__no_llm = args.no_llm
         self.__no_feed = args.no_feed
         self.__no_sitemap = args.no_sitemap
+        self.__agent_ready = args.agent_ready
 
     def load_config(self):
         with open(self.__config, "r", encoding="utf-8") as file:
@@ -178,8 +187,11 @@ class Application(Arguments):
         self.config["no_feed"] = self.__no_feed
         self.config["no_llm"] = self.__no_llm
         self.config["no_seo"] = self.__no_seo
+        self.config["agent_ready"] = self.__agent_ready or self.data.get("agent_ready") is True
 
         self.refuse_taken_blog_url(site["blog_url"])
+        if self.config["agent_ready"]:
+            check_agent_settings(site)
 
     def refuse_taken_blog_url(self, url):
         directory = os.path.join(self.config["searchpath"], url.lstrip("/"))

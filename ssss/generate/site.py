@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import logging
 import re
 from pathlib import Path
 
@@ -13,12 +14,14 @@ from ssss.common.application.variables import (
 )
 from ssss.common.fs.directory import make_empty
 from ssss.common.md.info import read_meta
-from ssss.render import BlogRoute, JinjaEngine, PageUrl, Site, Url
+from ssss.generate.agents import CATALOG, content_signal, generate_agent_files
+from ssss.render import BlogRoute, JinjaEngine, MarkdownName, MarkdownUrl, PageUrl, Site, Url
+
+logger = logging.getLogger(__name__)
 
 
 def build(config):
-    bake(config)
-    generate_special_files(config)
+    generate_special_files(config, bake(config))
 
 
 def bake(config):
@@ -30,10 +33,13 @@ def bake(config):
         filters=config["filters"],
         variables=config["env_globals"],
     )
-    Site(config, engine).render()
+    site = Site(config, engine)
+    site.render()
+    return site.copies
 
 
-def generate_special_files(config):
+def generate_special_files(config, copies=frozenset()):
+    """Write the files about the whole site. ``copies`` are the names of the Markdown copies that the pages have."""
     cfg_dict = config.config if hasattr(config, "config") else config
 
     outpath = Path(cfg_dict.get("outpath", "site/build"))
@@ -51,6 +57,9 @@ def generate_special_files(config):
     no_sitemap = cfg_dict.get("no_sitemap", False)
     no_feed = cfg_dict.get("no_feed", False)
     no_llm = cfg_dict.get("no_llm", False)
+    agent_ready = cfg_dict.get("agent_ready", False)
+    if agent_ready:
+        site_url = site_url.rstrip("/")
 
     pages = []
     for html_file in sorted(outpath.glob("**/*.html")):
@@ -81,6 +90,7 @@ def generate_special_files(config):
 
         pages.append({
             "url": url_path,
+            "markdown_url": MarkdownUrl(rel_path).value() if MarkdownName(rel_path).value() in copies else None,
             "page_url": PageUrl(rel_path).value(),
             "title": title,
             "description": description,
@@ -133,9 +143,21 @@ def generate_special_files(config):
         (outpath / "llms.txt").write_bytes("\ufeff".encode("utf-8") + rendered.encode("utf-8"))
 
     # Render robots.txt
-    robots_tmpl = "User-agent: *\nAllow: /\n\nSitemap: {{ url }}/sitemap.xml\n"
-    rendered_robots = text_engine.parse(robots_tmpl).render(site=site_globals, url=site_globals.get("url", ""))
+    robots_tmpl = ("User-agent: *\n{% if signal %}Content-Signal: {{ signal }}\n{% endif %}Allow: /\n\n"
+                   "Sitemap: {{ url }}/sitemap.xml{% if catalog %}\nAgentmap: {{ url }}{{ catalog }}{% endif %}")
+    rendered_robots = text_engine.parse(robots_tmpl).render(
+        site=site_globals,
+        url=site_url if agent_ready else site_globals.get("url", ""),
+        signal=content_signal(site_globals.get("content_signal")) if agent_ready else "",
+        catalog=CATALOG if agent_ready else "",
+    )
     (outpath / "robots.txt").write_text(rendered_robots, encoding="utf-8")
+
+    if agent_ready:
+        logger.info("Agent-ready is a beta feature: what it writes can change in any release.")
+        site_texts = {"title": str(site_title), "description": str(site_desc), "url": site_url}
+        has = {"llms": not no_llm, "feed": not no_feed, "sitemap": not no_sitemap, "start": "index.md" in copies}
+        generate_agent_files(outpath, site_texts, has)
 
 
 def _first(value) -> str | None:

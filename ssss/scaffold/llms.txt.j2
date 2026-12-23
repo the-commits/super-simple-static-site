@@ -10,7 +10,7 @@
 
 ## Pages
 
-{% for page in pages %}- [{{ page.title | default(page.url) }}]({{ url }}{{ page.url }})
+{% for page in pages %}- [{{ page.title | default(page.url) }}]({{ url }}{{ page.markdown_url or page.url }})
 {% endfor %}
 
 ## Feeds

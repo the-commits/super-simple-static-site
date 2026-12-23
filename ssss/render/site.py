@@ -23,6 +23,8 @@ class Site:
         self.encoding = config["encoding"]
         self.variables = config["env_globals"]
         self.route = config["route"]
+        self.agent_ready = config["agent_ready"]
+        self.copies = set()
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__engine = engine
 
@@ -31,8 +33,13 @@ class Site:
         """The source files. Looked up once, because every page can list them."""
         return self.__engine.names()
 
+    @cached_property
+    def sources(self):
+        """The source file behind each published name."""
+        return {self.route.published(name): name for name in self.__visible()}
+
     def render(self):
-        for name in filter(Visible().is_satisfied_by, self.names):
+        for name in self.__visible():
             logger.info("Rendering %s...", name)
             self.__rule(name).render(self, name)
 
@@ -42,8 +49,17 @@ class Site:
     def write(self, name, template, context):
         template.stream(context).dump(self.__output(name), encoding=self.encoding)
 
+    def write_copy(self, name, text):
+        """Write the Markdown copy of a page, and remember that it has one."""
+        self.copies.add(name.value())
+        with open(self.__output(name), "w", encoding=self.encoding) as file:
+            file.write(text)
+
     def copy(self, source, name):
         shutil.copyfile(os.path.join(self.searchpath, source), self.__output(name))
+
+    def __visible(self):
+        return filter(Visible().is_satisfied_by, self.names)
 
     def __output(self, name):
         path = os.path.join(self.outpath, name.value())
