@@ -9,4 +9,4 @@ from .route import BlogRoute
 from .rule import CopyRule, MarkdownRule, PlainRule
 from .site import Site
 from .specification import Binary, Matching, Visible
-from .value import MarkdownName, MarkdownUrl, Name, OutputName, PageUrl, Url
+from .value import CleanPageUrl, MarkdownName, MarkdownUrl, Name, OutputName, PageUrl, Url

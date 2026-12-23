@@ -180,7 +180,9 @@ class Application(Arguments):
             self.data.get("filters", application_default_filters())
         )
         site = dict(self.data.get("site", application_default_site()))
-        self.config["route"] = BlogRoute(site.get("blog_url") or application_default_blog_url())
+        self.config["route"] = BlogRoute(
+            site.get("blog_url") or application_default_blog_url(), clean_urls=self.data.get("clean_urls") is True
+        )
         site["blog_url"] = self.config["route"].url()
         self.config["env_globals"] = {"site": site} | site
         self.config["no_sitemap"] = self.__no_sitemap

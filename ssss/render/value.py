@@ -51,7 +51,15 @@ class MarkdownUrl(MarkdownName):
 
 
 class PageUrl(Name):
-    """The canonical address of a page: no extension, and a directory instead of its index."""
+    """The canonical address of a page on any web server: its file, or the directory of an index."""
+
+    EXTENSION = application_default_output_extension()
 
     def value(self):
-        return ("/" + self.with_extension("")).removesuffix("/index") or "/"
+        return ("/" + self.with_extension(self.EXTENSION)).removesuffix("/index" + self.EXTENSION) or "/"
+
+
+class CleanPageUrl(PageUrl):
+    """The canonical address where the web server adds the extension itself."""
+
+    EXTENSION = ""

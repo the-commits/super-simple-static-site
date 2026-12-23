@@ -12,7 +12,7 @@ from ssss.render.route import BlogRoute
 from ssss.render.rule import CopyRule, MarkdownRule, PlainRule
 from ssss.render.site import Site
 from ssss.render.specification import Binary, Matching, Visible
-from ssss.render.value import Name, OutputName, PageUrl, Url
+from ssss.render.value import CleanPageUrl, Name, OutputName, PageUrl, Url
 
 
 class Held(Value):
@@ -37,6 +37,7 @@ class Contract(unittest.TestCase):
             lambda: Rule().render(None, None),
             lambda: Route().published("index.md"),
             lambda: Route().source("index.md"),
+            lambda: Route().page_url("index.md"),
             lambda: Engine().names(),
             lambda: Engine().get("index.md"),
             lambda: Engine().parse("text"),
@@ -72,11 +73,15 @@ class Values(unittest.TestCase):
         self.assertEqual(Url("blog/post.md").value(), "/blog/post.html")
         self.assertEqual(Url("index.md").value(), "/index.html")
 
-    def test_page_url_has_no_extension_and_no_index(self):
-        self.assertEqual(PageUrl("blog/post.md").value(), "/blog/post")
-        self.assertEqual(PageUrl("blog/index.md").value(), "/blog")
-        self.assertEqual(PageUrl("index.md").value(), "/")
-        self.assertEqual(PageUrl("reindex.md").value(), "/reindex")
+    def test_page_url_is_the_file_or_the_directory_of_an_index(self):
+        for name, url in (("blog/post.md", "/blog/post.html"), ("blog/index.md", "/blog"), ("index.md", "/"),
+                          ("reindex.md", "/reindex.html"), ("v1.2.md", "/v1.2.html")):
+            self.assertEqual(PageUrl(name).value(), url)
+
+    def test_clean_page_url_has_no_extension(self):
+        for name, url in (("blog/post.md", "/blog/post"), ("blog/index.md", "/blog"), ("index.md", "/"),
+                          ("reindex.md", "/reindex"), ("v1.2.md", "/v1.2")):
+            self.assertEqual(CleanPageUrl(name).value(), url)
 
 
 class Specifications(unittest.TestCase):
@@ -205,8 +210,8 @@ class Rules(SiteDirectory):
         self.write("b.md", "Title: Mine\n\n{{ title }}\n")
         for name in ("a.md", "b.md"):
             self.render(MarkdownRule(r".*\.md"), name)
-        self.assertEqual(self.built("a.html"), "Default /a: <p>Home</p>")
-        self.assertEqual(self.built("b.html"), "Default /b: <p>Mine</p>")
+        self.assertEqual(self.built("a.html"), "Default /a.html: <p>Home</p>")
+        self.assertEqual(self.built("b.html"), "Default /b.html: <p>Mine</p>")
 
     def test_markdown_rule_accepts_any_frontmatter_key(self):
         self.write("_templates/default.j2", "{{ site }} {{ data }} {{ template }} {{ content }}")
@@ -310,14 +315,18 @@ class Routes(SiteDirectory):
                 BlogRoute(url)
             self.assertIn("blog_url must be a path like /blog: " + url, str(raised.exception))
 
+    def test_page_urls_are_clean_only_when_asked(self):
+        self.assertEqual(BlogRoute().page_url("blog/post.md"), "/blog/post.html")
+        self.assertEqual(BlogRoute(clean_urls=True).page_url("blog/post.md"), "/blog/post")
+
     def test_rules_and_listings_use_the_route(self):
         self.write("blog/index.md", "{% for post in posts('blog') %}{{ post.url }} {{ post.page_url }}{% endfor %}\n")
         self.write("blog/post.md", "# Post\n")
         self.write("blog/style.css", "a {}")
         self.write("_templates/blog.j2", "Blog {{ page_url }}: {{ content }}")
         self.site(rules=[MarkdownRule(r".*\.md")], route=BlogRoute("/articles")).render()
-        self.assertEqual(self.built("articles/index.html"), "Blog /articles: <p>/articles/post.html /articles/post</p>")
-        self.assertEqual(self.built("articles/post.html"), "Blog /articles/post: <h1>Post</h1>")
+        self.assertEqual(self.built("articles/index.html"), "Blog /articles: <p>/articles/post.html /articles/post.html</p>")
+        self.assertEqual(self.built("articles/post.html"), "Blog /articles/post.html: <h1>Post</h1>")
         self.assertEqual(self.built("articles/style.css"), "a {}")
         self.assertFalse((self.build / "blog").exists())
 

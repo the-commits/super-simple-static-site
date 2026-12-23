@@ -10,7 +10,7 @@ from ssss.common.md.info import parse_date, read_meta
 from ssss.render.engine import JinjaEngine
 from ssss.render.route import BlogRoute
 from ssss.render.specification import Matching, Visible
-from ssss.render.value import PageUrl, Url
+from ssss.render.value import Url
 
 
 def posts(searchpath, directory, data=application_default_data(), route=BlogRoute(), names=None,
@@ -36,7 +36,7 @@ def posts(searchpath, directory, data=application_default_data(), route=BlogRout
     for name in names:
         md_file = searchpath / name
         if md_file.parent == post_directory and _is_listed(md_file) and Matching(data).is_satisfied_by(name):
-            result.append(_post(md_file, route.published(name), encoding))
+            result.append(_post(md_file, route, name, encoding))
     # Sorting is stable, so pre-sorting by url gives posts with the same date
     # the same order on every filesystem.
     result.sort(key=lambda p: p["url"])
@@ -59,9 +59,10 @@ def _is_listed(file) -> bool:
     return file.suffix == ".md" and file.name != "index.md" and Visible().is_satisfied_by(file.name)
 
 
-def _post(md_file, name, encoding) -> dict:
+def _post(md_file, route, name, encoding) -> dict:
+    published = route.published(name)
     meta = read_meta(md_file, encoding)
     meta.setdefault("title", md_file.stem.replace("-", " ").title())
-    meta["url"] = quote(Url(name).value())
-    meta["page_url"] = quote(PageUrl(name).value())
+    meta["url"] = quote(Url(published).value())
+    meta["page_url"] = quote(route.page_url(published))
     return meta
