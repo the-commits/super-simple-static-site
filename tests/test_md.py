@@ -88,7 +88,7 @@ class Posts(unittest.TestCase):
         result = posts(self.root, "blog")
         self.assertEqual([p["title"] for p in result], ["Newer", "Older", "No Date"])
         self.assertEqual(result[0]["url"], "/blog/newer.html")
-        self.assertEqual(result[0]["page_url"], "/blog/newer")
+        self.assertEqual(result[0]["page_url"], "/blog/newer.html")
         self.assertEqual(result[0]["description"], "New one")
         self.assertNotIn("date", result[2])
 

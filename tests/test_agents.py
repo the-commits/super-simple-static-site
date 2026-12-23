@@ -103,7 +103,7 @@ class On(AgentReady):
         self.assertNotIn(b"Secret", b"".join(built.values()))
         _, matter, body = self.text(built, "blog/odd.md").split("---\n", 2)
         self.assertEqual(yaml.safe_load(matter), {"title": "Odd: \"one\"", "description": "First second",
-                                                  "date": "2026-07-09", "url": "https://example.com/blog/odd"})
+                                                  "date": "2026-07-09", "url": "https://example.com/blog/odd.html"})
         self.assertEqual(body, "\n# It's: \"mine\"\n\n{{ kept }}\n\nKey: value\n")
         self.assertIn("- [Hello, World\\!](/blog/first-post.html)", self.text(built, "blog/index.md"))
 
@@ -115,7 +115,7 @@ class On(AgentReady):
         for name, expected in (("tab.md", "\n# Body\n\n\tcode\n"), ("yaml.md", "\n# Body\n")):
             _, matter, body = self.text(built, name).split("---\n", 2)
             self.assertNotIn("internal", matter)
-            self.assertIn("url: https://example.com/" + name.removesuffix(".md") + "\n", matter)
+            self.assertIn("url: https://example.com/" + name.replace(".md", ".html") + "\n", matter)
             self.assertEqual(body, expected)
 
     def test_a_file_of_the_site_is_never_replaced_by_a_copy(self):
@@ -138,7 +138,7 @@ class On(AgentReady):
         self.page("plain.md", "# Plain\n")
         _, matter, body = self.text(self.build("--agent-ready"), "plain.md").split("---\n", 2)
         self.assertEqual(yaml.safe_load(matter), {"title": "It's: \"mine\"", "description": "Site Description",
-                                                  "url": "https://example.com/plain"})
+                                                  "url": "https://example.com/plain.html"})
         self.assertEqual(body, "\n# Plain\n")
 
     def test_pages_and_llms_txt_link_to_the_copies(self):
@@ -161,7 +161,7 @@ class On(AgentReady):
         self.assertIn("två ord.md", built)
         for name in ("llms.txt", "två ord.html"):
             self.assertIn("https://example.com/tv%C3%A5%20ord.md", self.text(built, name), name)
-        self.assertIn("url: https://example.com/tv%C3%A5%20ord\n", self.text(built, "två ord.md"))
+        self.assertIn("url: https://example.com/tv%C3%A5%20ord.html\n", self.text(built, "två ord.md"))
 
     def test_the_skill_index_matches_the_skill(self):
         built = self.build("--agent-ready")

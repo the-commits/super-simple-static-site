@@ -15,7 +15,7 @@ from ssss.common.application.variables import (
 from ssss.common.fs.directory import make_empty
 from ssss.common.md.info import read_meta
 from ssss.generate.agents import CATALOG, content_signal, generate_agent_files
-from ssss.render import BlogRoute, JinjaEngine, MarkdownName, MarkdownUrl, PageUrl, Site, Url
+from ssss.render import BlogRoute, JinjaEngine, MarkdownName, MarkdownUrl, Site, Url
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +91,7 @@ def generate_special_files(config, copies=frozenset()):
         pages.append({
             "url": url_path,
             "markdown_url": MarkdownUrl(rel_path).value() if MarkdownName(rel_path).value() in copies else None,
-            "page_url": PageUrl(rel_path).value(),
+            "page_url": route.page_url(rel_path),
             "title": title,
             "description": description,
             "date": date,

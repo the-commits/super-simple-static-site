@@ -132,7 +132,8 @@ priority: 0.7
 ```
 
 These variables are available in templates as `{{ title }}`, `{{ date }}`, `{{ description }}`, etc.
-`page_url` (e.g. `/blog/my-post`) is automatically passed for canonical URLs.
+`page_url` (e.g. `/blog/my-post.html`) is automatically passed for canonical URLs. If your web server also answers without
+`.html`, `clean_urls: true` at the top level of `ssss.yml` leaves it out: `/blog/my-post`.
 
 ## Templates
 
@@ -166,7 +167,7 @@ Each page receives the following variables during rendering:
 | `description` | Frontmatter or `site.description` | Meta description |
 | `date` | Frontmatter `Date` | Publish date (for RSS) |
 | `image` | Frontmatter `Image` or `site.image` | Preview image, see [social media previews](docs/social-media.md) |
-| `page_url` | Auto-generated | Canonical path (e.g. `/blog/my-post`) |
+| `page_url` | Auto-generated | Canonical path (e.g. `/blog/my-post.html`) |
 | `site` | `ssss.yml` → `site` block | Site-wide variables, e.g. `site.title` |
 
 The keys of the `site` block are also variables of their own, e.g. `author`. Frontmatter with the same key replaces them,
@@ -187,7 +188,7 @@ The directory must exist inside the source directory; a typo like `posts("blgo")
 `posts("..")` stops the build with an error instead of rendering an empty list.
 
 Each post has its frontmatter keys (lowercased, e.g. `title`, `date`, `description`) plus
-`url` (e.g. `/blog/my-post.html`) and `page_url` (e.g. `/blog/my-post`).
+`url` (e.g. `/blog/my-post.html`) and `page_url`, the canonical path.
 
 ```markdown
 {% for post in posts("blog") -%}

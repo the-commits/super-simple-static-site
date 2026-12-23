@@ -7,7 +7,7 @@ from ssss.common.md import front_matter, iso_date
 from ssss.render.contract import Rule
 from ssss.render.page import body, find_template, variables
 from ssss.render.specification import Binary, Matching
-from ssss.render.value import MarkdownName, MarkdownUrl, Name, OutputName, PageUrl
+from ssss.render.value import MarkdownName, MarkdownUrl, Name, OutputName
 
 
 class MarkdownRule(Matching, Rule):
@@ -22,7 +22,7 @@ class MarkdownRule(Matching, Rule):
         published = site.route.published(name)
         source = (template, self.__pattern, site.variables, site.route, site.names, site.encoding)
         context = variables(*source)
-        context["page_url"] = PageUrl(published).value()
+        context["page_url"] = site.route.page_url(published)
         if site.agent_ready and not self.__is_taken(MarkdownName(published), site, name):
             context["markdown_url"] = MarkdownUrl(published).value()
             site.write_copy(MarkdownName(published), _described(context, site.variables) + "\n" + body(*source))

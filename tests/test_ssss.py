@@ -513,7 +513,7 @@ def test_ssss_build_renders_nested_directories():
     assert "Looking at: _templates/docs/guide/__start.j2, _templates/docs/guide.j2, using default template: " \
         "_templates/default.j2" in result.stderr
     assert '<link rel="canonical" href="http://localhost:8000/docs/guide">' in index
-    assert '<link rel="canonical" href="http://localhost:8000/docs/guide/start">' in start
+    assert '<link rel="canonical" href="http://localhost:8000/docs/guide/start.html">' in start
 
 
 def test_ssss_build_copies_binary_files():
@@ -708,6 +708,40 @@ def test_ssss_scaffold_names_the_site_on_pages_with_their_own_title():
     assert 'title="Site Name RSS Feed"' in html
 
 
+def canonical_addresses():
+    """The address each built page names as its own, without the site's."""
+    found = {}
+    for root, _, names in os.walk("site/build"):
+        for name in names:
+            if name.endswith(".html"):
+                with open(os.path.join(root, name), "r", encoding="utf-8") as f:
+                    html = f.read()
+                canonical = re.search(r'<link rel="canonical" href="http://localhost:8000([^"]*)">', html).group(1)
+                assert '<meta property="og:url" content="http://localhost:8000' + canonical + '">' in html
+                found[os.path.relpath(os.path.join(root, name), "site/build")] = canonical
+    return found
+
+
+def test_ssss_build_names_addresses_that_any_web_server_has():
+    run_ssss("--scaffold")
+    pages = canonical_addresses()
+    exists = {page: os.path.exists("site/build" + (address if address.endswith(".html") else address + "/index.html"))
+              for page, address in pages.items()}
+
+    with open("ssss.yml", "a", encoding="utf-8") as f:
+        f.write("clean_urls: true\n")
+    output, returncode = run_ssss()
+    clean = canonical_addresses()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert pages == {"index.html": "/", "blog/index.html": "/blog", "blog/first-post.html": "/blog/first-post.html"}
+    assert all(exists.values())
+    assert clean == pages | {"blog/first-post.html": "/blog/first-post"}
+
+
 def set_blog_url(url):
     with open("ssss.yml", "r", encoding="utf-8") as f:
         config = f.read()
@@ -890,8 +924,8 @@ def test_ssss_scaffold_writes_full_addresses():
     for name, image in (("relative", "https://example.com/static/a.png"), ("absolute", "https://example.com/static/b.png"),
                         ("remote", "https://cdn.example.com/c.png")):
         assert '<meta property="og:image" content="' + image + '">' in built[name]
-        assert '<meta property="og:url" content="https://example.com/' + name + '">' in built[name]
-        assert '<link rel="canonical" href="https://example.com/' + name + '">' in built[name]
+        assert '<meta property="og:url" content="https://example.com/' + name + '.html">' in built[name]
+        assert '<link rel="canonical" href="https://example.com/' + name + '.html">' in built[name]
     assert "example.com//" not in "".join(built.values())
 
 

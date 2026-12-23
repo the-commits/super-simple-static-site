@@ -34,6 +34,10 @@ class Route:
     def source(self, name):
         raise NotImplementedError("Must be implemented by subclass.")
 
+    def page_url(self, published):
+        """The address a published page names as its own."""
+        raise NotImplementedError("Must be implemented by subclass.")
+
 
 class Rule(Specification):
     """A specification that knows how to render what satisfies it."""
