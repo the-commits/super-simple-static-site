@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v3.6.0 (2026-12-23)
+
+### Feat
+
+- topics get a page each
+- **scaffold**: parts that can be replaced, and variables for every color
+- **scaffold**: templates come from ssss, and yours come first
+
+### Fix
+
+- give a page the same address everywhere
+- build what the source says, and never delete anything else
+- **scaffold**: keep punctuation with inline code, and wrap long code
+
+### Refactor
+
+- **render**: choose a layout without a loop that never ends
+- let names explain the code instead of comments
+
 ## v3.5.0 (2026-12-23)
 
 ### Feat
