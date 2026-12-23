@@ -78,12 +78,12 @@ class Values(unittest.TestCase):
         self.assertEqual(Url("index.md").value(), "/index.html")
 
     def test_page_url_is_the_file_or_the_directory_of_an_index(self):
-        for name, url in (("blog/post.md", "/blog/post.html"), ("blog/index.md", "/blog"), ("index.md", "/"),
+        for name, url in (("blog/post.md", "/blog/post.html"), ("blog/index.md", "/blog/"), ("index.md", "/"),
                           ("reindex.md", "/reindex.html"), ("v1.2.md", "/v1.2.html")):
             self.assertEqual(PageUrl(name).value(), url)
 
     def test_clean_page_url_has_no_extension(self):
-        for name, url in (("blog/post.md", "/blog/post"), ("blog/index.md", "/blog"), ("index.md", "/"),
+        for name, url in (("blog/post.md", "/blog/post"), ("blog/index.md", "/blog/"), ("index.md", "/"),
                           ("reindex.md", "/reindex"), ("v1.2.md", "/v1.2")):
             self.assertEqual(CleanPageUrl(name).value(), url)
 
@@ -198,7 +198,7 @@ class Rules(SiteDirectory):
         self.write("blog/index.md", "# Blog\n")
         with self.assertLogs("ssss", "INFO") as logged:
             self.render(MarkdownRule(r".*\.md"), "blog/index.md")
-        self.assertEqual(self.built("blog/index.html"), "Default /blog: <h1>Blog</h1>")
+        self.assertEqual(self.built("blog/index.html"), "Default /blog/: <h1>Blog</h1>")
         self.assertIn("No template found for blog/index.md", logged.records[0].getMessage())
 
     def test_markdown_rule_prefers_the_layout_of_the_page_or_directory(self):
@@ -338,7 +338,7 @@ class Routes(SiteDirectory):
         self.write("blog/style.css", "a {}")
         self.write("_templates/blog.j2", "Blog {{ page_url }}: {{ content }}")
         self.site(rules=[MarkdownRule(r".*\.md")], route=BlogRoute("/articles")).render()
-        self.assertEqual(self.built("articles/index.html"), "Blog /articles: <p>/articles/post.html /articles/post.html</p>")
+        self.assertEqual(self.built("articles/index.html"), "Blog /articles/: <p>/articles/post.html /articles/post.html</p>")
         self.assertEqual(self.built("articles/post.html"), "Blog /articles/post.html: <h1>Post</h1>")
         self.assertEqual(self.built("articles/style.css"), "a {}")
         self.assertFalse((self.build / "blog").exists())

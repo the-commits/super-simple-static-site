@@ -1,12 +1,12 @@
 {% extends "_templates/base.html" %}
 {% block content %}
-{% if page_url == blog_url %}
+{% if page_url == blog_url | urlencode + '/' %}
   {% include "_templates/title.html" %}
   <div class="post-list">
     {{ content_without_heading }}
   </div>
   {%- if all_topics is callable and all_topics() %}
-  <p><a href="{{ blog_url }}/topics">Topics</a></p>
+  <p><a href="{{ blog_url }}/topics/">Topics</a></p>
   {%- endif %}
 {% else %}
   <article class="post">

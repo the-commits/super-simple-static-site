@@ -107,8 +107,8 @@ class TopicPages(WithTopics):
         page = self.text(built, "news/topics/rust.html")
         self.assertIn('<link rel="canonical" href="https://example.com/news/topics/rust">', page)
         self.assertIn('class="topic" rel="tag" href="/news/topics/rust.html"', self.text(built, "news/one.html"))
-        self.assertRegex(page, r'(?s)href="/news">Blog</a>.*href="/news/topics">Topics</a>.*aria-current="page">Rust<')
-        self.assertIn('href="/news/topics"', self.text(built, "news/index.html"))
+        self.assertRegex(page, r'(?s)href="/news/">Blog</a>.*href="/news/topics/">Topics</a>.*aria-current="page">Rust<')
+        self.assertIn('href="/news/topics/"', self.text(built, "news/index.html"))
 
 
 class OwnPages(WithTopics):

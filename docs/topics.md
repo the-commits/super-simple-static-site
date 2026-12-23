@@ -17,7 +17,6 @@ ssss then builds a page for each topic, with its posts, newest first, and a page
 A post links to its topics under the date, and the blog links to the list. The pages are in the sitemap and `llms.txt`, and
 have [breadcrumbs](breadcrumbs.md) and [Markdown copies](agent-ready.md) when the site has those. Topics are categories in
 the feed. Nothing is built when no post has a topic. Topics belong to the posts directly in `site/source/blog/`.
-With `clean_urls`, don't call a post `topics.md`: it would get the address of the list.
 
 ## Names
 
