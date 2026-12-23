@@ -12,7 +12,7 @@ from ssss.render.route import BlogRoute
 from ssss.render.rule import CopyRule, MarkdownRule, PlainRule
 from ssss.render.site import Site
 from ssss.render.specification import Binary, Matching, Visible
-from ssss.render.value import CleanPageUrl, Name, OutputName, PageUrl, Url
+from ssss.render.value import CleanPageUrl, MarkdownUrl, Name, OutputName, PageUrl, Url
 
 
 class Held(Value):
@@ -83,13 +83,14 @@ class Values(unittest.TestCase):
                           ("reindex.md", "/reindex"), ("v1.2.md", "/v1.2")):
             self.assertEqual(CleanPageUrl(name).value(), url)
 
-
     def test_addresses_are_encoded(self):
         for name, address in (("blog/what?.md", "/blog/what%3F"), ("c#1.md", "/c%231"), ("100%.md", "/100%25"),
-                              ("å b.md", "/%C3%A5%20b"), ('R&D "x".md', "/R%26D%20%22x%22")):
+                              ("å b.md", "/%C3%A5%20b"), ('R&D "x".md', "/R%26D%20%22x%22"),
+                              ("caf\udce9.md", "/caf%E9")):  # a name that isn't UTF-8, as Python reads it
             self.assertEqual(Url(name).value(), address + ".html")
             self.assertEqual(PageUrl(name).value(), address + ".html")
             self.assertEqual(CleanPageUrl(name).value(), address)
+            self.assertEqual(MarkdownUrl(name).value(), address + ".md")
 
 
 class Specifications(unittest.TestCase):
