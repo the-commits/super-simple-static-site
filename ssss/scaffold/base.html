@@ -38,9 +38,10 @@
     {%- set image = image | default('') %}
     {%- set local_url = root ~ '/' ~ image.lstrip('/') %}
     {%- set image_url = 'https:' ~ image if image.startswith('//') else image if '://' in image else local_url %}
-    {#- The site's alt text and size describe the site's image, not one a page brings itself. #}
-    {%- set alt = image_alt if image == site.image or image_alt != site.image_alt else '' %}
+    {%- set is_site_image = image == site.image %}
+    {%- set own_alt = image_alt != site.image_alt %}
     {%- set own_size = image_width != site.image_width or image_height != site.image_height %}
+    {%- set alt = image_alt if is_site_image or own_alt else '' %}
     <meta property="og:type" content="{{ 'article' if date else 'website' }}">
     <meta property="og:title" content="{% block og_title %}{{ title | default('') | e }}{% endblock %}">
     <meta property="og:description" content="{% block og_description %}{{ summary | e }}{% endblock %}">
@@ -57,7 +58,7 @@
     {%- endif %}
     {%- if image %}
     <meta property="og:image" content="{{ image_url | e }}">
-    {%- if image_width and image_height and (image == site.image or own_size) %}
+    {%- if image_width and image_height and (is_site_image or own_size) %}
     <meta property="og:image:width" content="{{ image_width }}">
     <meta property="og:image:height" content="{{ image_height }}">
     {%- endif %}

@@ -19,6 +19,8 @@ from ssss.render import BlogRoute, JinjaEngine, MarkdownName, MarkdownUrl, Site,
 
 logger = logging.getLogger(__name__)
 
+UTF_8_THAT_BROWSERS_RECOGNIZE = "utf-8-sig"
+
 
 def build(config):
     generate_special_files(config, bake(config))
@@ -67,7 +69,6 @@ def generate_special_files(config, copies=frozenset()):
         url_path = Url(rel_path).value()
         content = html_file.read_text(encoding=encoding)
 
-        # Try to read matching markdown file metadata
         md_path = searchpath / route.source(rel_path.with_suffix(".md"))
         meta = {}
         if md_path.exists():
@@ -103,7 +104,6 @@ def generate_special_files(config, copies=frozenset()):
     xml_engine = JinjaEngine(autoescape=True)
     text_engine = JinjaEngine()
 
-    # Render sitemap.xml
     if not no_sitemap:
         sitemap_tmpl = _get_template_content(searchpath, "sitemap.xml.j2", application_default_sitemap_content(), encoding)
         rendered = xml_engine.parse(sitemap_tmpl).render(
@@ -113,7 +113,6 @@ def generate_special_files(config, copies=frozenset()):
         )
         (outpath / "sitemap.xml").write_text(rendered, encoding="utf-8")
 
-    # Render rss.xml and feed.xml
     if not no_feed:
         rss_tmpl = _get_template_content(searchpath, "rss.xml.j2", application_default_rss_content(), encoding)
         rendered = xml_engine.parse(rss_tmpl).render(
@@ -127,7 +126,6 @@ def generate_special_files(config, copies=frozenset()):
         (outpath / "rss.xml").write_text(rendered, encoding="utf-8")
         (outpath / "feed.xml").write_text(rendered, encoding="utf-8")
 
-    # Render llms.txt
     if not no_llm:
         llms_tmpl = _get_template_content(searchpath, "llms.txt.j2", application_default_llms_txt_content(), encoding)
         rendered = text_engine.parse(llms_tmpl).render(
@@ -139,10 +137,8 @@ def generate_special_files(config, copies=frozenset()):
             author=site_author,
             email=site_email
         )
-        # Prepend UTF-8 BOM so browsers always recognise the encoding
-        (outpath / "llms.txt").write_bytes("\ufeff".encode("utf-8") + rendered.encode("utf-8"))
+        (outpath / "llms.txt").write_text(rendered, encoding=UTF_8_THAT_BROWSERS_RECOGNIZE, newline="")
 
-    # Render robots.txt
     robots_tmpl = ("User-agent: *\n{% if signal %}Content-Signal: {{ signal }}\n{% endif %}Allow: /\n\n"
                    "Sitemap: {{ url }}/sitemap.xml{% if catalog %}\nAgentmap: {{ url }}{{ catalog }}{% endif %}")
     rendered_robots = text_engine.parse(robots_tmpl).render(

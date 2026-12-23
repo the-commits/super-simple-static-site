@@ -1,7 +1,3 @@
-# Opens a new site in Safari. browsers.yml starts it, and it can be started by hand.
-# It is on its own because GitHub cancels a job that gets no Mac within 15 minutes. A run that is started this way
-# isn't one of the checks of a pull request, so it neither fails nor delays one.
-
 name: Safari
 
 run-name: Safari on ${{ github.ref_name }}

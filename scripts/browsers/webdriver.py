@@ -78,8 +78,7 @@ def _chromium(browser, options, service, binary, driver, log):
         opened = browser(options=settings,
                          service=service(executable_path=driver, log_output=log, service_args=_verbose(log)))
         try:
-            # The first tab belongs to the browser: Opera draws its start page there, and Edge may never finish loading it.
-            opened.switch_to.new_window("tab")
+            _leave_the_start_page(opened)
             return _dark(opened)
         except (WebDriverException, HTTPError):
             opened.quit()
@@ -90,6 +89,10 @@ def _chromium(browser, options, service, binary, driver, log):
     except (WebDriverException, HTTPError) as error:
         print("trying once more, the browser did not start:", getattr(error, "msg", error))
         return start()
+
+
+def _leave_the_start_page(opened):
+    opened.switch_to.new_window("tab")
 
 
 def _android(driver, log):

@@ -6,8 +6,8 @@ ones are listed in [`.browserslistrc`](../.browserslistrc).
 | Browser | Versions |
 |---|---|
 | Chrome, Edge, Opera, Vivaldi | The current ones, also on Android |
-| Firefox, Zen | The current ones, and Firefox ESR 115 for older Windows and macOS |
-| Safari and other WebKit browsers | 15.6 and later, also on iOS |
+| Firefox, Zen | The current ones, and Firefox ESR 115 for Windows 7 to 8.1 and macOS 10.12 to 10.14, until March 2027 |
+| Safari and other WebKit browsers | 15.6 and later, also on iOS: the iPhone 6s and 7 got their last update in 2026 |
 | Ladybird | The current alpha |
 | Lynx | The current one, as text |
 
@@ -25,7 +25,8 @@ A few things can't be rewritten, and are plainer in Firefox ESR 115. The scaffol
 
 The workflow `browsers.yml` opens a new site in Chrome (also on Android), Edge, Opera, Firefox, Firefox ESR 115,
 Ladybird and Lynx, when the scaffold changes and every week. It also starts `safari.yml`, which does the same in Safari
-when GitHub has a Mac to spare. Safari isn't one of the checks of a pull request: look for its result under *Actions*. It uses [Selenium](https://www.selenium.dev), and compares
+when GitHub has a Mac to spare: a job that gets none within 15 minutes is cancelled. Safari isn't one of the checks of a
+pull request, so look for its result under *Actions*. It uses [Selenium](https://www.selenium.dev), and compares
 the colours of both themes, the layout and the headings. Vivaldi and Zen use the same engines as Chrome and Firefox, and
 are not tested on their own. Neither are Safari 15 and 16, which can't be installed there: a WebKit from the same time as
 Safari 15.4 was tried by hand when the stylesheet was first rewritten.

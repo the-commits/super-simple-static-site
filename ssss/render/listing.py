@@ -36,10 +36,10 @@ def posts(searchpath, directory, data=application_default_data(), route=BlogRout
         md_file = searchpath / name
         if md_file.parent == post_directory and _is_listed(md_file) and Matching(data).is_satisfied_by(name):
             result.append(_post(md_file, route, name, encoding))
-    # Sorting is stable, so pre-sorting by url gives posts with the same date
-    # the same order on every filesystem.
-    result.sort(key=lambda p: p["url"])
+    return _newest_first(sorted(result, key=lambda post: post["url"]))
 
+
+def _newest_first(result) -> list[dict]:
     dated = sorted((p for p in result if parse_date(p.get("date"))), key=lambda p: parse_date(p["date"]), reverse=True)
     undated = [p for p in result if not parse_date(p.get("date"))]
     return dated + undated

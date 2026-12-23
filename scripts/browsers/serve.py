@@ -8,6 +8,8 @@ from pathlib import Path
 from threading import Thread
 from urllib.parse import quote
 
+ASKED_FOR_BY_BROWSERS_THEMSELVES = "/favicon.ico"
+
 
 def pages(directory) -> list[str]:
     """The addresses of all pages in a built site."""
@@ -21,8 +23,7 @@ class _Handler(SimpleHTTPRequestHandler):
         pass
 
     def send_error(self, code, *args, **kwargs):
-        # Browsers ask for this file on their own, whatever the page says.
-        if self.path != "/favicon.ico":
+        if self.path != ASKED_FOR_BY_BROWSERS_THEMSELVES:
             self.server.missing.append(self.path)
         super().send_error(code, *args, **kwargs)
 

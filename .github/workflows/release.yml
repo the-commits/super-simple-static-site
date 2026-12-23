@@ -36,10 +36,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      # A merged release PR leaves pyproject.toml at a version that has no tag yet.
-      # Tag the commit that set that version and publish it. Tags pushed with
-      # GITHUB_TOKEN do not trigger other workflows, so publish.yml is dispatched.
-      - name: Tag and publish the current version
+      - name: Tag and publish the current version, unless it has a tag
         id: tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -56,8 +53,6 @@ jobs:
           gh workflow run publish.yml --ref "${tag}"
           echo "tagged=${tag}" >> "$GITHUB_OUTPUT"
 
-      # main only accepts pull requests, so the version bump goes through a
-      # release PR (Git flow release/vX.Y.Z) instead of being pushed to main.
       - name: Open or update the release pull request
         id: prepare
         if: steps.tag.outputs.tagged == ''
@@ -68,8 +63,9 @@ jobs:
           next="$(cz bump --get-next 2> /dev/null)"
           code=$?
           set -e
-          # 3: no commits since the last tag, 21: no commits that change the version
-          if [ "$code" -eq 3 ] || [ "$code" -eq 21 ]; then
+          no_commits_since_last_tag=3
+          no_commits_that_change_the_version=21
+          if [ "$code" -eq "$no_commits_since_last_tag" ] || [ "$code" -eq "$no_commits_that_change_the_version" ]; then
             echo "Nothing to release"
             exit 0
           fi
@@ -87,5 +83,4 @@ jobs:
               --title "bump: version ${current} → ${next}" \
               --body "Release v${next}, prepared by \`cz bump\`. Merging tags v${next} and publishes it to PyPI."
           fi
-          # Pull requests opened with GITHUB_TOKEN do not trigger CI, so run it explicitly.
           gh workflow run python-package.yml --ref "${branch}"

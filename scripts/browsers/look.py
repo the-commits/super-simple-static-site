@@ -1,17 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
-# Narrower windows, such as phones, are filled from side to side.
-WIDE = 576
+NARROWEST_WINDOW_WITH_MARGINS = 576
 
-# Reads both themes, and what the page looks like when the system decides. Colors fade in, so that is turned off first.
 SCRIPT = """
 const root = document.documentElement, main = document.querySelector("main"), look = {};
 const link = document.querySelector("main a:not([role=button])");
 const style = (element, name) => getComputedStyle(element)[name];
-const still = document.createElement("style");
-still.textContent = "* { transition: none !important }";
-document.head.append(still);
+const noFading = document.createElement("style");
+noFading.textContent = "* { transition: none !important }";
+document.head.append(noFading);
 for (const theme of ["light", "dark"]) {
   root.dataset.theme = theme;
   look[theme] = [style(root, "backgroundColor"), style(root, "color"), link && style(link, "color")];
@@ -41,7 +39,7 @@ def problems(look, colors, dark_system) -> list[str]:
         found.append("main has no space above it")
     if look["content"] > look["window"]:
         found.append("the page scrolls sideways")
-    if look["window"] >= WIDE and look["width"] in ("", "none"):
+    if look["window"] >= NARROWEST_WINDOW_WITH_MARGINS and look["width"] in ("", "none"):
         found.append("main has no largest width")
     if not look["heading"].strip():
         found.append("no heading is shown")
