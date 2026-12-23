@@ -11,7 +11,8 @@ from urllib.parse import quote
 
 def pages(directory) -> list[str]:
     """The addresses of all pages in a built site."""
-    names = ("/" + page.relative_to(directory).as_posix() for page in Path(directory).glob("**/*.html"))
+    files = filter(Path.is_file, Path(directory).glob("**/*.html"))
+    names = ("/" + page.relative_to(directory).as_posix() for page in files)
     return sorted(quote(name.removesuffix("index.html") if name.endswith("/index.html") else name) for name in names)
 
 
