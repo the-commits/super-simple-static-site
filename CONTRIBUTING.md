@@ -118,6 +118,22 @@ from .file import find_config
 from .file import touch_if_not_exists
 ```
 
+## Updating Blades CSS
+
+The scaffold ships a copy of [Blades CSS](https://github.com/open-sveti/blades) and its license. Dependabot can't see
+copied files, so update both by hand, from the same version:
+
+```bash
+version=3.1.4  # the version to update to
+scripts/vendor-npm-file --package @sveti/blades --version "$version" \
+    --file css/blades.min.css --to ssss/scaffold/blades.min.css
+scripts/vendor-npm-file --package @sveti/blades --version "$version" \
+    --file LICENSE.md --to ssss/scaffold/blades.LICENSE.md
+```
+
+The script checks the package against the npm registry's sha512. Add `--dry-run` to write nothing. Run the tests, then
+look at a new scaffold in a browser: `base.html` adds the space around `header`, `main` and `footer` that Blades leaves out.
+
 ## Pull Requests
 
 Branch from `main`, open a PR back to `main`. Use the pull request template provided. All checklist items must be addressed before requesting review.

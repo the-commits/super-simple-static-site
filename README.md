@@ -64,9 +64,10 @@ site/
       index.md                    # blog listing
       first-post.md               # sample blog post
     _templates/
-      base.html                   # HTML base layout (Pico CSS included)
+      base.html                   # HTML base layout
       default.j2                  # default Jinja2 template
       blog.j2                     # blog template (index + posts)
+    static/css/blades.min.css     # Blades CSS, also built to build/static/css/
   build/
     index.html                    # generated homepage
     blog/
@@ -152,8 +153,7 @@ Set `followlinks: false` in `ssss.yml` to leave out symlinked directories, also 
 Files are read and pages written in UTF-8. With another `encoding` in `ssss.yml`, e.g. `latin-1`, change the
 `<meta charset>` in `base.html` to match.
 
-The default scaffold includes [Pico CSS](https://github.com/picocss/pico) as a local copy — a minimal,
-classless CSS framework for semantic HTML that makes every page look clean with zero extra effort.
+The scaffold has a local copy of [Blades CSS](https://github.com/open-sveti/blades). It needs a browser from mid-2024 or later.
 
 ### Template variables
 
