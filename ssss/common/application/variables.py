@@ -110,7 +110,7 @@ def application_default_config_data() -> dict:
 def application_starter_config_data() -> dict:
     """The default settings, plus the ones a new site should fill in for its social media previews."""
     return {
-        "site": application_default_site() | {"image": "", "image_alt": "", "twitter": ""},
+        "site": application_default_site() | {"image": "", "image_alt": "", "twitter": "", "fediverse": ""},
     }
 
 

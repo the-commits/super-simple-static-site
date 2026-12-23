@@ -629,9 +629,10 @@ def test_ssss_scaffold_takes_social_media_defaults_from_the_site():
 
     with open("ssss.yml", "a", encoding="utf-8") as f:
         f.write("  image: /static/site.png\n  image_alt: A red \"door\"\n  image_width: 1200\n  image_height: 630\n"
-                "  twitter: someone\n  language: sv\n")
+                "  twitter: someone\n  fediverse: someone@example.social\n"
+                "  me: https://example.social/@someone\n  language: sv\n")
     with open("site/source/blog/own.md", "w", encoding="utf-8") as f:
-        f.write("Title: Own\nImage: /static/own.png\nLocale: sv_SE\n\n# Own\n")
+        f.write("Title: Own\nImage: /static/own.png\nLocale: sv_SE\nFediverse: @other@example.org\n\n# Own\n")
 
     output, returncode = run_ssss()
 
@@ -650,10 +651,46 @@ def test_ssss_scaffold_takes_social_media_defaults_from_the_site():
                 'name="twitter:image:alt" content="A red &#34;door&#34;"',
                 'name="twitter:card" content="summary_large_image"', 'name="twitter:site" content="@someone"'):
         assert "<meta " + tag + ">" in index
+    assert '<meta name="fediverse:creator" content="@someone@example.social">' in index
+    assert '<meta name="fediverse:creator" content="@other@example.org">' in own
+    assert '<link rel="me" href="https://example.social/@someone">' in index
     assert "og:locale" not in index
     assert '<meta property="og:locale" content="sv_SE">' in own
     assert "http://localhost:8000/static/own.png" in own
     assert "image:alt" not in own
+
+
+def test_ssss_scaffold_names_no_fediverse_account_until_there_is_one():
+    output, returncode = run_ssss("--scaffold")
+
+    with open("site/build/index.html", "r", encoding="utf-8") as f:
+        html = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert "fediverse" not in html
+    assert 'rel="me"' not in html
+
+
+def test_ssss_scaffold_links_to_every_profile_of_the_owner():
+    run_ssss("--scaffold", "--no-seo")
+
+    with open("ssss.yml", "a", encoding="utf-8") as f:
+        f.write("  me:\n    - https://example.social/@someone\n    - https://example.com/a?b&c\n")
+
+    output, returncode = run_ssss()
+
+    with open("site/build/index.html", "r", encoding="utf-8") as f:
+        html = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0
+    assert '<link rel="me" href="https://example.social/@someone">' in html
+    assert '<link rel="me" href="https://example.com/a?b&amp;c">' in html
 
 
 def test_ssss_scaffold_names_the_site_on_pages_with_their_own_title():

@@ -14,6 +14,8 @@ site:
   image_height: 630
   locale: en_US
   twitter: yourhandle
+  fediverse: you@example.social
+  me: https://example.social/@you
   icon: /static/icon.svg
   touch_icon: /static/icon.png
 ```
@@ -33,6 +35,8 @@ Image_alt: Three horses by a river
 | `image_width`, `image_height` | The size of the image in pixels. The site's size is not used for a page's own image |
 | `locale` | Language and region. `en_US` unless `language` is set to something else than `en` |
 | `twitter` | The site's account on X, with or without `@` |
+| `fediverse` | The author's account on Mastodon, `name@server`. Mastodon names the author under links to the page |
+| `me` | The address of the owner's profile, or a list of them. Lets Mastodon verify the link to the site in the profile |
 | `icon` | The icon in browser tabs, preferably SVG |
 | `icon_sizes` | The size of an icon that isn't SVG, e.g. `32x32` |
 | `touch_icon` | The icon on a phone's home screen, a PNG of 180 x 180 pixels |
@@ -41,5 +45,8 @@ A page with a `Date` is described as an article with that publishing date, all o
 `iso_date` writes the date the way the tags need it, e.g. `{{ date | iso_date }}`. Good lengths are 50-60 characters
 for a title and 110-160 for a description.
 
+Mastodon only names the author when the site is on the list under *Preferences, Public profile, Verification*. It verifies
+`me` when the site is added, or removed and added again, as a link in the profile.
+
 `url` must be the site's public address, since previews need full addresses. `--scaffold --no-seo` leaves out all of
-these tags except the icons.
+these tags except the icons and `me`.
