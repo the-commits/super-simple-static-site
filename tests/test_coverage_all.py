@@ -5,6 +5,7 @@ import contextlib
 import io
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,9 +23,7 @@ from ssss.generate import site
 
 class CoverageTests(unittest.TestCase):
     def setUp(self):
-        self.test_dir = Path("/tmp/ssss_coverage_test")
-        directory.make_empty(str(self.test_dir), remove=True)
-        os.makedirs(self.test_dir, exist_ok=True)
+        self.test_dir = Path(tempfile.mkdtemp())
         self.old_cwd = os.getcwd()
         os.chdir(self.test_dir)
 

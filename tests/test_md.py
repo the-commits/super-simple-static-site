@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
-import os
 import tempfile
 import unittest
 from datetime import date
@@ -20,15 +19,11 @@ def variables(path, helpers=None) -> dict:
 
 class Variables(unittest.TestCase):
     def _make_template(self, content):
-        path = "/tmp/test_ssss_variables.md"
-        with open(path, "w") as f:
-            f.write(content)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / "page.md"
+        path.write_text(content, encoding="utf-8")
         return path
-
-    def tearDown(self):
-        path = "/tmp/test_ssss_variables.md"
-        if os.path.exists(path):
-            os.unlink(path)
 
     def test_variables_without_meta(self):
         template = self._make_template("# Hello\n\nWorld\n")
