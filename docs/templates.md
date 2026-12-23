@@ -103,10 +103,14 @@ contains `{{`, `{%` or `{#`.
 
 ## Sites made before 3.6.0
 
-They have copies of all the templates, and keep using them: nothing changes until you want it to. To get the templates
-from ssss, delete the copies you haven't changed, all of them in `site/source/_templates/` and
+They have copies of all the templates, and keep using them. One thing changes for them too: the `page_url` of an `index.md`
+ends with a slash, so the blog is `/blog/`, where it was `/blog`. A template that compares it, for example to mark the
+current page in a menu, needs `page_url == "/docs/"`, or `page_url == blog_url | urlencode + "/"`.
+
+To get the templates from ssss, delete the copies you haven't changed, all of them in `site/source/_templates/` and
 `site/source/static/css/blades.min.css`. Then build, and look at the site.
 
 - Keep `blog.j2` if you keep a `default.j2` of your own. Otherwise that becomes the layout of the blog too.
 - A site made with `--scaffold --no-seo` also needs `seo: no` under `site:` in `ssss.yml`.
+- A `sitemap.xml.j2` of your own should use `page.page_url`, the address that the pages name as their own.
 - A `base.html` from before 3.6.0 doesn't know `--no-seo` and `seo: no`. Use the one from ssss if you want them.

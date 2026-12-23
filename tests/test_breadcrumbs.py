@@ -10,7 +10,7 @@ from urllib.parse import unquote
 from scaffolded import Scaffolded
 
 HOME = ("It's: \"mine\"", "/")
-BLOG = ("Blog", "/blog")
+BLOG = ("Blog", "/blog/")
 POST = "blog/first-post.html"
 
 
@@ -89,7 +89,7 @@ class On(Breadcrumbs):
         self.page("docs/empty/user-guide/first-steps.md", "# First\n")
         self.page("docs/empty/user-guide/index/deep.md", "# Deep\n")
         built = self.build()
-        docs, guide = ("Docs", "/docs"), ("Guide", "/docs/empty/user-guide")
+        docs, guide = ("Docs", "/docs/"), ("Guide", "/docs/empty/user-guide/")
         self.assertEqual(self.trail(built, "docs/index.html"), [HOME, ("Docs", None)])
         self.assertEqual(self.trail(built, "docs/empty/user-guide/index.html"), [HOME, docs, ("Guide", None)])
         self.assertEqual(self.trail(built, "docs/empty/user-guide/first-steps.html"),
@@ -100,7 +100,7 @@ class On(Breadcrumbs):
         self.page("old-pages/index.html", "Title: not front matter\n\n<h1>Old</h1>")
         self.page("old-pages/page.md", "# Page\n")
         self.assertEqual(self.trail(self.build(), "old-pages/page.html"),
-                         [HOME, ("Old Pages", "/old-pages"), ("Page", None)])
+                         [HOME, ("Old Pages", "/old-pages/"), ("Page", None)])
 
     def test_leave_out_an_index_that_is_not_built_as_a_page(self):
         self.settings(data=r"(blog/.*|docs/page)\.md")
@@ -112,15 +112,15 @@ class On(Breadcrumbs):
         self.settings(site={"blog_url": "/news/articles"})
         self.page("news/index.md", "Title: News\n\n# News\n")
         self.assertEqual(self.trail(self.build(), "news/articles/first-post.html"),
-                         [HOME, ("News", "/news"), ("Blog", "/news/articles"), ("Hello, World!", None)])
+                         [HOME, ("News", "/news/"), ("Blog", "/news/articles/"), ("Hello, World!", None)])
 
     def test_lead_to_pages_whatever_they_are_called(self):
         self.page("what? #1/index.md", 'Title: <b>"Q" & A</b>\n\n# Q\n')
         self.page("what? #1/å.md", "Title: One\n    Two\n\n# Å\n")
         built = self.build()
         trail = self.trail(built, "what? #1/å.html")
-        self.assertEqual(trail, [HOME, ('<b>"Q" & A</b>', "/what%3F%20%231"), ("One Two", None)])
-        self.assertIn(unquote(trail[1][1]).lstrip("/") + "/index.html", built)
+        self.assertEqual(trail, [HOME, ('<b>"Q" & A</b>', "/what%3F%20%231/"), ("One Two", None)])
+        self.assertIn(unquote(trail[1][1]).lstrip("/") + "index.html", built)
         self.assertEqual([item["name"] for item in self.described(built, "what? #1/å.html")[0]["itemListElement"]],
                          [title for title, url in trail])
 
@@ -153,7 +153,7 @@ class On(Breadcrumbs):
         (source / "index.md").write_bytes("Title: Åäö\n\n# Docs\n".encode("latin-1"))
         (source / "日本-page.md").write_bytes(b"# Page\n")
         page = self.build()["docs/日本-page.html"].decode("latin-1")
-        self.assertIn('<a href="/docs">Åäö</a>', page)
+        self.assertIn('<a href="/docs/">Åäö</a>', page)
         self.assertIn('<span aria-current="page">?? Page</span>', page)
 
     def test_tell_search_engines_the_same(self):
@@ -165,7 +165,7 @@ class On(Breadcrumbs):
             "@type": "BreadcrumbList",
             "itemListElement": [
                 {"@type": "ListItem", "position": 1, "name": HOME[0], "item": "https://example.com/sub/"},
-                {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://example.com/sub/blog"},
+                {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://example.com/sub/blog/"},
                 {"@type": "ListItem", "position": 3, "name": "Hello, World!",
                  "item": "https://example.com/sub/blog/first-post.html"},
             ],

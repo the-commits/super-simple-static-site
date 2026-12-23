@@ -56,7 +56,8 @@ class PageUrl(Name):
     EXTENSION = application_default_output_extension()
 
     def value(self):
-        return _address(self.with_extension(self.EXTENSION)).removesuffix("/index" + self.EXTENSION) or "/"
+        address, index = _address(self.with_extension(self.EXTENSION)), "index" + self.EXTENSION
+        return address.removesuffix(index) if address.endswith("/" + index) else address
 
 
 class CleanPageUrl(PageUrl):

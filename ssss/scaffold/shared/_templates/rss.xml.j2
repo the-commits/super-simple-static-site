@@ -9,7 +9,7 @@
     {% for post in posts %}
     <item>
       <title>{{ post.title | e }}</title>
-      <link>{{ url | e }}{{ post.url | e }}</link>
+      <link>{{ url | e }}{{ post.page_url | e }}</link>
       <guid>{{ url | e }}{{ post.url | e }}</guid>
       <description>{{ post.description | default(post.content) | e }}</description>
       {% if post.date %}<pubDate>{{ post.date | e }}</pubDate>{% endif %}

@@ -57,7 +57,7 @@ A site made before 3.6.0 has its own copies of the templates, so ssss doesn't ch
 {%- endif %}
 ```
 
-In `llms.txt.j2`, change `{{ page.url }}` in the address to `{{ page.markdown_url or page.url }}`. `markdown_url` is empty
+In `llms.txt.j2`, change `{{ page.url }}` in the address to `{{ page.markdown_url or page.page_url }}`. `markdown_url` is empty
 for pages that aren't made from Markdown.
 
 ## Test the site

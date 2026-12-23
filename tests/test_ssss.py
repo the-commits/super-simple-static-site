@@ -469,7 +469,7 @@ def test_ssss_build_renders_nested_directories():
     assert result.returncode == 0
     assert "Looking at: _templates/docs/guide/__start.j2, _templates/docs/guide.j2, using default template: " \
         "_templates/default.j2" in result.stderr
-    assert '<link rel="canonical" href="http://localhost:8000/docs/guide">' in index
+    assert '<link rel="canonical" href="http://localhost:8000/docs/guide/">' in index
     assert '<link rel="canonical" href="http://localhost:8000/docs/guide/start.html">' in start
 
 
@@ -690,7 +690,7 @@ def canonical_addresses():
 
 def test_ssss_build_names_addresses_that_any_web_server_has(scaffold):
     pages = canonical_addresses()
-    exists = {page: os.path.exists("site/build" + (address if address.endswith(".html") else address + "/index.html"))
+    exists = {page: os.path.exists("site/build" + (address if address.endswith(".html") else address + "index.html"))
               for page, address in pages.items()}
 
     with open("ssss.yml", "a", encoding="utf-8") as f:
@@ -699,7 +699,7 @@ def test_ssss_build_names_addresses_that_any_web_server_has(scaffold):
     clean = canonical_addresses()
 
     assert returncode == 0
-    assert pages == {"index.html": "/", "blog/index.html": "/blog", "blog/first-post.html": "/blog/first-post.html"}
+    assert pages == {"index.html": "/", "blog/index.html": "/blog/", "blog/first-post.html": "/blog/first-post.html"}
     assert all(exists.values())
     assert clean == pages | {"blog/first-post.html": "/blog/first-post"}
 
@@ -728,7 +728,7 @@ def test_ssss_build_gives_the_same_address_to_listings_and_special_files(scaffol
     for addresses, post in zip(found, ("/blog/first-post.html", "/blog/first-post")):
         assert addresses.pop("blog/index.html") == {post}
         for name, listed in addresses.items():
-            assert listed == {"/", "/blog", post}, name
+            assert listed == {"/", "/blog/", post}, name
 
 
 def built_file(address):
@@ -778,7 +778,7 @@ def test_ssss_build_accepts_directories_named_like_pages(scaffold):
         assert returncode == 0, output
         with open("site/build/sitemap.xml", "r", encoding="utf-8") as f:
             found = set(re.findall("<loc>http://localhost:8000(.*?)</loc>", f.read()))
-        assert found == {"/index.html", "/news.html/index.html", "/news.html/first-post.html", "/old.html/page.html"}
+        assert found == {"/", "/news.html/", "/news.html/first-post.html", "/old.html/page.html"}
 
 
 def set_blog_url(url):
@@ -805,11 +805,11 @@ def test_ssss_build_publishes_the_blog_under_its_url():
 
     assert returncode == 0
     assert not old_directory_built
-    assert '<a href="/articles">Blog</a>' in built["index.html"]
+    assert '<a href="/articles/">Blog</a>' in built["index.html"]
     assert '<a href="/articles/first-post.html">Hello, World!</a>' in built["articles/index.html"]
-    assert '<link rel="canonical" href="http://localhost:8000/articles">' in built["articles/index.html"]
-    assert '<a href="/articles">&larr; Back to blog</a>' in built["articles/first-post.html"]
-    assert "<loc>http://localhost:8000/articles/index.html</loc>" in built["sitemap.xml"]
+    assert '<link rel="canonical" href="http://localhost:8000/articles/">' in built["articles/index.html"]
+    assert '<a href="/articles/">&larr; Back to blog</a>' in built["articles/first-post.html"]
+    assert "<loc>http://localhost:8000/articles/</loc>" in built["sitemap.xml"]
     assert "<changefreq>weekly</changefreq>" in built["sitemap.xml"]
     assert "<title>Hello, World!</title>" in built["rss.xml"]
     assert all('"/blog' not in html for html in built.values())

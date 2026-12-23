@@ -64,6 +64,7 @@ site/
       index.md                    # blog listing
       first-post.md               # sample blog post
     _templates/                   # for templates of your own
+    static/css/theme.css          # your colors and fonts
   build/
     index.html                    # generated homepage
     blog/
@@ -74,7 +75,7 @@ site/
     feed.xml                      # RSS alias
     llms.txt                      # LLM-friendly summary
     robots.txt                    # robots directives
-    static/css/blades.min.css     # Blades CSS
+    static/css/                   # blades.min.css, ssss.css and theme.css
 ```
 
 ### Init only
@@ -114,7 +115,7 @@ site:
 ```
 
 `blog_url` is where the blog is published. With `blog_url: /articles`, `site/source/blog/my-post.md` becomes
-`/articles/my-post.html`; the files stay in `site/source/blog/`. Link to the blog with `{{ blog_url }}`, not `/blog`.
+`/articles/my-post.html`; the files stay in `site/source/blog/`. Link to the blog with `{{ blog_url }}/`, not `/blog/`.
 
 ### Per-page frontmatter
 
@@ -130,7 +131,8 @@ priority: 0.7
 
 These variables are available in templates as `{{ title }}`, `{{ date }}`, `{{ description }}`, etc.
 `page_url` (e.g. `/blog/my-post.html`) is automatically passed for canonical URLs. If your web server also answers without
-`.html`, `clean_urls: true` at the top level of `ssss.yml` leaves it out: `/blog/my-post`.
+`.html`, `clean_urls: true` at the top level of `ssss.yml` leaves it out: `/blog/my-post`. The address of an `index.md` is its
+directory: `/blog/`.
 
 ## Templates
 
@@ -204,8 +206,8 @@ The scaffold's `blog/index.md` uses this, so new posts show up in the listing au
 
 ### Blog template
 
-The scaffold includes `blog.j2` which handles both the blog listing (no `date` — shows post list)
-and individual posts (has `date` — full article view) using `{% if date %}...{% endif %}`.
+`blog.j2` is the layout of the blog's first page, which lists the posts, and of every other page in `blog/`, with or without a
+`Date`. `ssss --customize blog.j2` copies it to your site.
 
 ## Special files
 

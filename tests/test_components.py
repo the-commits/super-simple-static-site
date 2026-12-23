@@ -91,7 +91,7 @@ class Parts(Scaffolded):
         page = self.article("Title: Short\nDate: July 29, 2026\n\n# A *long* title\n\nText\n")
         self.assertEqual(re.findall("<h1>(.*?)</h1>", page), ["A <em>long</em> title"])
         self.assertRegex(page, r'(?s)</h1>\s*<p class="post-meta">\s*<time datetime="2026-07-29">July 29, 2026</time>')
-        self.assertIn('<p class="back"><a href="/blog">', page)
+        self.assertIn('<p class="back"><a href="/blog/">', page)
 
     def test_the_title_is_used_when_the_text_has_no_heading(self):
         self.assertIn("<h1>Q&amp;A</h1>", self.article("Title: Q&A\nDate: 2026-07-29\n\nText\n"))
