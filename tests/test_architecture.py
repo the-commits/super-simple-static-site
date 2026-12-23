@@ -12,7 +12,6 @@ ROOT = Path(__file__).parent.parent
 
 
 def imported_by() -> dict:
-    """Return every module in ssss, as a path, with the full names of what it imports."""
     result = {}
     for path in (ROOT / "ssss").rglob("*.py"):
         module = path.relative_to(ROOT)
@@ -21,7 +20,6 @@ def imported_by() -> dict:
 
 
 def imports(path, source) -> set[str]:
-    """Return the full names of what the module at ``path`` imports."""
     names = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
@@ -44,7 +42,6 @@ def declared_dependencies() -> set[str]:
 
 
 def imported_distributions() -> set[str]:
-    """Return the packages that provide what ssss imports from outside itself and the standard library."""
     modules = {name.split(".")[0] for names in imported_by().values() for name in names}
     distributions = packages_distributions()
     return {name.lower() for module in modules - sys.stdlib_module_names - {"ssss"} for name in distributions[module]}

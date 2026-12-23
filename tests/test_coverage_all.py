@@ -8,8 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 import ssss
 import ssss.__main__
@@ -19,6 +18,7 @@ from ssss.common.io import prompt
 from ssss.common.md import read_meta
 from ssss.configuration.application import Application
 from ssss.generate import site
+from ssss.generate.special_files import SpecialFiles, template_text
 
 
 class CoverageTests(unittest.TestCase):
@@ -41,7 +41,6 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(variables.application_default_output(), "site/build")
         self.assertEqual(variables.application_default_source(), "site/source")
         self.assertTrue(variables.application_default_followlinks())
-        self.assertEqual(variables.application_default_filters(), {})
         self.assertIn("site", variables.application_default_config_data())
         self.assertIn("_templates/base.html", variables.shared_files())
         self.assertEqual(variables.shared_static_files(),
@@ -59,14 +58,6 @@ class CoverageTests(unittest.TestCase):
         sub_dir = self.test_dir / "sub"
         directory.create_directory_if_not_exists(str(sub_dir))
         self.assertTrue(sub_dir.exists())
-
-        test_file = self.test_dir / "test.txt"
-        file.touch_if_not_exists(str(test_file))
-        self.assertTrue(test_file.exists())
-        file.touch_if_not_exists(str(test_file))
-
-        file.write_if_not_exists(str(self.test_dir / "new.txt"), "hello")
-        file.write_if_not_exists(str(self.test_dir / "new.txt"), "ignored")
 
         self.assertIn(".yml", file.application_config_file_extension())
         self.assertIsNone(file.search_config_in_dir(str(self.test_dir)))
@@ -91,7 +82,7 @@ class CoverageTests(unittest.TestCase):
         sys_argv_orig = sys.argv
         sys.argv = ["ssss", "--scaffold"]
         try:
-            with patch("ssss.configuration.application.confirm_overwrite", return_value=True), patch("ssss.common.io.prompt.confirm_overwrite", return_value=True):
+            with patch("builtins.input", return_value="y"):
                 app = Application()
                 app.load_config()
                 self.assertEqual(app["encoding"], "utf8")
@@ -126,8 +117,9 @@ class CoverageTests(unittest.TestCase):
         (outpath / "plain.html").write_text("<h1>Plain heading</h1>")
         (searchpath / "plain.md").write_text("# Plain heading\n")
 
-        app = SimpleNamespace(config={"outpath": str(outpath), "searchpath": str(searchpath), "env_globals": {}})
-        site.generate_special_files(app, meta_of_built=lambda name: read_meta(searchpath / Path(name).with_suffix(".md")))
+        config = {"outpath": str(outpath), "searchpath": str(searchpath), "env_globals": {}}
+        SpecialFiles(config, copies=frozenset(), generated=frozenset(),
+                     meta_of_built=lambda name: read_meta(searchpath / Path(name).with_suffix(".md"))).write()
 
         sitemap = (outpath / "sitemap.xml").read_text(encoding="utf-8")
         rss = (outpath / "rss.xml").read_text(encoding="utf-8")
@@ -155,12 +147,12 @@ class CoverageTests(unittest.TestCase):
             app_found = Application()
             self.assertEqual(app_found.data["site"]["title"], "Found")
 
-            with patch("ssss.configuration.application.have_write_permission", return_value=False):
+            with patch("ssss.configuration.starter.have_write_permission", return_value=False):
                 with self.assertRaises(PermissionError):
                     app_exist.init_config()
 
             sys.argv = ["ssss", "--scaffold", "-c", "test_custom.yml"]
-            with patch("ssss.configuration.application.confirm_overwrite", return_value=True):
+            with patch("builtins.input", return_value="y"):
                 app = Application()
                 with patch("yaml.safe_load", return_value=None):
                     with self.assertRaises(NotImplementedError):
@@ -172,13 +164,13 @@ class CoverageTests(unittest.TestCase):
         searchpath = self.test_dir / "site" / "source"
         searchpath.mkdir(parents=True, exist_ok=True)
         (searchpath / "custom.j2").write_text("Custom Content")
-        res = site._get_template_content(searchpath, "custom.j2", "utf-8")
+        res = template_text(searchpath, "custom.j2", "utf-8")
         self.assertEqual(res, "Custom Content")
 
         tmpl_dir = searchpath / "_templates"
         tmpl_dir.mkdir(exist_ok=True)
         (tmpl_dir / "tmpl.j2").write_text("Tmpl Content")
-        res2 = site._get_template_content(searchpath, "tmpl.j2", "utf-8")
+        res2 = template_text(searchpath, "tmpl.j2", "utf-8")
         self.assertEqual(res2, "Tmpl Content")
 
     def test_main_success_and_error_branches(self):
@@ -200,7 +192,7 @@ class CoverageTests(unittest.TestCase):
         sys_argv_orig = sys.argv
         sys.argv = ["ssss", "--scaffold"]
         try:
-            with patch("ssss.generate.site.build") as mock_build, patch("ssss.configuration.application.confirm_overwrite", return_value=True):
+            with patch("ssss.generate.site.build") as mock_build, patch("builtins.input", return_value="y"):
                 ssss.main()
                 self.assertTrue(mock_build.called)
         finally:
@@ -225,21 +217,19 @@ class CoverageTests(unittest.TestCase):
         self.assertIn("posts() directory is outside the source directory: ..", output.getvalue())
 
     def test_special_files_options(self):
-        app = SimpleNamespace(
-            config={
-                "outpath": str(self.test_dir / "site" / "build"),
-                "searchpath": str(self.test_dir / "site" / "source"),
-                "env_globals": {"title": "Test", "description": "Desc", "author": "dev", "email": "d@l", "url": "http://l"},
-                "no_sitemap": True,
-                "no_feed": True,
-                "no_llm": True,
-            }
-        )
+        config = {
+            "outpath": str(self.test_dir / "site" / "build"),
+            "searchpath": str(self.test_dir / "site" / "source"),
+            "env_globals": {"title": "Test", "description": "Desc", "author": "dev", "email": "d@l", "url": "http://l"},
+            "no_sitemap": True,
+            "no_feed": True,
+            "no_llm": True,
+        }
         os.makedirs(self.test_dir / "site" / "build", exist_ok=True)
         os.makedirs(self.test_dir / "site" / "source", exist_ok=True)
         (self.test_dir / "site" / "build" / "index.html").write_text("<h1>Index</h1>")
 
-        site.generate_special_files(app, meta_of_built=lambda name: {})
+        SpecialFiles(config, frozenset(), lambda name: {}, frozenset()).write()
         self.assertFalse((self.test_dir / "site" / "build" / "sitemap.xml").exists())
         self.assertFalse((self.test_dir / "site" / "build" / "rss.xml").exists())
         self.assertFalse((self.test_dir / "site" / "build" / "llms.txt").exists())
@@ -249,7 +239,7 @@ class CoverageTests(unittest.TestCase):
         sys_argv_orig = sys.argv
         sys.argv = ["ssss", "--init"]
         try:
-            with patch("ssss.configuration.application.confirm_overwrite", return_value=True):
+            with patch("builtins.input", return_value="y"):
                 app = Application()
                 app.init_config()
                 self.assertTrue((self.test_dir / "ssss.yml").exists())

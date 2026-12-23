@@ -5,18 +5,13 @@ from pathlib import PurePosixPath
 
 import yaml
 
-from ssss.common.md import title_from_name
+from ssss.common.md import one_line, title_from_name
 from ssss.render.value import OutputName
 
 INDEX = OutputName("index").value()
 
 
 def breadcrumbs(site, name, page) -> list[dict]:
-    """The way from the front page to a page, itself included, as ``title`` and ``url``.
-
-    Empty for the front page, and when neither the page nor the site asks for it; the page has the last word. A directory
-    without an index page is left out, because there is nothing to link to.
-    """
     built = PurePosixPath(OutputName(site.route.published(name)).value())
     front, *indexes = (directory / INDEX for directory in reversed(built.parents))
     if not _wanted(site, name, page) or built == front:
@@ -29,11 +24,10 @@ def breadcrumbs(site, name, page) -> list[dict]:
 
 def _crumb(site, built, meta) -> dict:
     title = meta.get("title") or _title_from(built, site.encoding)
-    return {"title": " ".join(title) if isinstance(title, list) else str(title), "url": site.route.page_url(built)}
+    return {"title": str(one_line(title)), "url": site.route.page_url(built)}
 
 
 def _title_from(built, encoding) -> str:
-    """The name as a title. Unlike an address, a title can only have characters that the page can show."""
     title = title_from_name(built.parent.name if built.name == INDEX else built.stem)
     return title.encode(encoding, "replace").decode(encoding) or "/"
 
@@ -44,7 +38,6 @@ def _wanted(site, name, page) -> bool:
 
 
 def _chosen(value, place):
-    """Yes, no, or None when nothing is said. Front matter is text, so it is read the way ssss.yml is."""
     try:
         chosen = yaml.safe_load(value) if isinstance(value, str) else value
     except yaml.YAMLError:

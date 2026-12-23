@@ -9,7 +9,6 @@ PAIR = r":(?:light-dark\({0},{0}\)|var\(--lightningcss-light,{0}\)var\(--lightni
 
 
 def theme_colors(css) -> dict:
-    """The background, text and link color a stylesheet gives each theme, written the way browsers report them."""
     if "--light-" + VARIABLES[0] + ":" in css:
         return {theme: tuple(_last(css, "--" + theme + "-" + name) for name in VARIABLES) for theme in ("light", "dark")}
     pairs = [_pair(css, name) for name in PROPERTIES]

@@ -6,7 +6,6 @@ import tarfile
 
 
 def read_packaged_file(archive, name) -> bytes:
-    """One file from an npm package, which keeps its files in package/."""
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as package:
         try:
             content = package.extractfile("package/" + name)

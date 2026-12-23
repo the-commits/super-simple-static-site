@@ -11,8 +11,6 @@ import yaml
 
 
 class Scaffolded(unittest.TestCase):
-    """Builds a scaffolded site in a directory of its own."""
-
     SCAFFOLD = ("--scaffold",)
 
     def setUp(self):

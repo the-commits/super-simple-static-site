@@ -2,11 +2,10 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import os
-import re
 import unittest
 
 from ssss.common.fs.directory import get_full_path, get_current_directory, make_empty
-from ssss.common.fs.file import find_config, write_if_not_exists, touch_if_not_exists
+from ssss.common.fs.file import find_config
 from ssss.common.application import application_name
 from ssss.common.application.variables import read_scaffold_file, read_shared_file
 
@@ -40,49 +39,6 @@ class FindConfig(unittest.TestCase):
             self.assertEqual(result, os.path.abspath(config_path))
         finally:
             os.unlink(config_path)
-
-
-class WriteIfNotExists(unittest.TestCase):
-    def test_creates_file_with_content(self):
-        path = "/tmp/test_write_if_not_exists.txt"
-        if os.path.exists(path):
-            os.unlink(path)
-        write_if_not_exists(path, "hello")
-        with open(path, "r") as f:
-            self.assertEqual(f.read(), "hello")
-        os.unlink(path)
-
-    def test_does_not_overwrite_existing_file(self):
-        path = "/tmp/test_write_if_not_exists_existing.txt"
-        with open(path, "w") as f:
-            f.write("original")
-        write_if_not_exists(path, "new content")
-        with open(path, "r") as f:
-            self.assertEqual(f.read(), "original")
-        os.unlink(path)
-
-
-class TouchIfNotExists(unittest.TestCase):
-    def test_touch_creates_file(self):
-        path = "/tmp/test_touch_if_not_exists.txt"
-        if os.path.exists(path):
-            os.unlink(path)
-        touch_if_not_exists(path)
-        self.assertTrue(os.path.exists(path))
-        os.unlink(path)
-
-    def test_touch_existing_file_is_noop(self):
-        path = "/tmp/test_touch_if_not_exists_existing.txt"
-        with open(path, "w") as f:
-            f.write("original")
-        touch_if_not_exists(path)
-        with open(path, "r") as f:
-            self.assertEqual(f.read(), "original")
-        os.unlink(path)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class ReadScaffoldFile(unittest.TestCase):
@@ -150,3 +106,7 @@ class ReadScaffoldFile(unittest.TestCase):
         content = read_shared_file("_templates/llms.txt.j2")
         self.assertIn("# ", content)
         self.assertIn("{{ url }}", content)
+
+
+if __name__ == "__main__":
+    unittest.main()

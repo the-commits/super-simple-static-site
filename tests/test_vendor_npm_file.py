@@ -17,8 +17,6 @@ STYLESHEET = "body { color: red }\n".encode("utf-8")
 
 
 class VendorNpmFile(unittest.TestCase):
-    """Runs the script against a registry of plain files, without network."""
-
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

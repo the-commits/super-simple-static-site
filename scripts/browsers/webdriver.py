@@ -25,7 +25,6 @@ DARK_CHROMIUM = {"features": [{"name": "prefers-color-scheme", "value": "dark"}]
 
 @contextmanager
 def session(name, binary=None, driver=None, log=None):
-    """A browser without a window: its WebDriver session, and whether its system is dark."""
     if log:
         log.parent.mkdir(parents=True, exist_ok=True)
     with readable(), log.open("w") if log else nullcontext() as file, _session(name, binary, driver, file) as opened:
@@ -34,7 +33,6 @@ def session(name, binary=None, driver=None, log=None):
 
 @contextmanager
 def readable():
-    """Tell what the browser or its driver did wrong in one line. HTTPError: the driver never answered."""
     try:
         yield
     except (WebDriverException, HTTPError) as error:
@@ -43,28 +41,26 @@ def readable():
 
 @contextmanager
 def _session(name, binary, driver, log):
+    with _ladybird(driver or "ladybird-driver", log) if name == "ladybird" else nullcontext() as address:
+        opened, dark = _start(name, binary, driver, log, address)
+        try:
+            yield opened, dark
+        finally:
+            opened.quit()
+
+
+def _start(name, binary, driver, log, address):
+    if name == "ladybird":
+        return webdriver.Remote(address, options=_NoOptions()), False
+    if name == "safari":
+        return webdriver.Safari(), False
+    if name == "firefox":
+        return _firefox(binary, driver, log), True
+    if name == "android":
+        return _android(driver, log), True
     if name == "opera" and binary and not driver:
         driver = _chromedriver(chromium_version(binary))
-    if name in CHROMIUM:
-        opened, dark = _chromium(*CHROMIUM[name], binary, driver, log), True
-    elif name == "firefox":
-        opened, dark = _firefox(binary, driver, log), True
-    elif name == "android":
-        opened, dark = _android(driver, log), True
-    elif name == "safari":
-        opened, dark = webdriver.Safari(), False
-    else:
-        with _ladybird(driver or "ladybird-driver", log) as address:
-            opened = webdriver.Remote(address, options=_NoOptions())
-            try:
-                yield opened, False
-            finally:
-                opened.quit()
-        return
-    try:
-        yield opened, dark
-    finally:
-        opened.quit()
+    return _chromium(*CHROMIUM[name], binary, driver, log), True
 
 
 def _chromium(browser, options, service, binary, driver, log):

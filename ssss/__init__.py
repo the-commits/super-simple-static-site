@@ -12,27 +12,31 @@ def main():
     logging.basicConfig(format="%(message)s")
     logging.getLogger(application_name()).setLevel(logging.INFO)
 
-    __ssss_config__ = None
+    config = _read_config()
+    if not config.only_creates_structure() and not config.only_customizes():
+        _build(config)
+
+
+def _read_config():
     try:
-        __ssss_config__ = application.Application()
+        return application.Application()
     except FileNotFoundError:
-        print("No configuration file found.")
-        exit(1)
+        _stop("No configuration file found.")
     except NotImplementedError:
-        print("Configuration file is empty.")
-        exit(1)
+        _stop("Configuration file is empty.")
     except PermissionError as e:
-        print(str(e) if e.filename else "No write permission for configuration directory.")
-        exit(1)
+        _stop(str(e) if e.filename else "No write permission for configuration directory.")
     except (OSError, ValueError) as e:
-        print(str(e))
-        exit(1)
+        _stop(str(e))
 
-    if __ssss_config__.only_creates_structure() or __ssss_config__.only_customizes():
-        return
 
+def _build(config):
     try:
-        site.build(__ssss_config__)
+        site.build(config)
     except (OSError, ValueError) as e:
-        print(str(e))
-        exit(1)
+        _stop(str(e))
+
+
+def _stop(reason):
+    print(reason)
+    exit(1)

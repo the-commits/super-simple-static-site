@@ -14,17 +14,6 @@ from ssss.render.value import Url
 
 def posts(searchpath, directory, data=application_default_data(), route=BlogRoute(), names=None,
           encoding=application_default_encoding()) -> list[dict]:
-    """List the Markdown pages in ``directory`` with their frontmatter.
-
-    ``index.md``, files the site skips (prefixed with ``_`` or ``.``) and
-    files that don't match the ``data`` pattern (so are never rendered) are
-    left out. ``directory`` is relative to ``searchpath`` and must exist
-    inside it. Pages are sorted newest first by ``date`` (see ``parse_date``);
-    pages without a date, or with one that can't be parsed, come last. Their
-    urls are where ``route`` publishes them. ``names`` are the source files of
-    the site, by default every file in ``searchpath``, and are read in
-    ``encoding``.
-    """
     searchpath = Path(os.path.normpath(searchpath))
     post_directory = _post_directory(searchpath, directory)
 

@@ -7,7 +7,6 @@ import lightningcss
 
 
 def lower(css, browsers) -> str:
-    """The same stylesheet, minified, with everything the browsers lack written in an older way."""
     lowered = lightningcss.process_stylesheet(css, browsers_list=browsers, minify=True)
     return "/*! Rewritten for " + ", ".join(browsers) + " */\n" + _in_ascii(lowered)
 

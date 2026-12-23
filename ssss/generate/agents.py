@@ -17,7 +17,6 @@ CATALOG = "/.well-known/ai-catalog.json"
 
 
 def content_signal(chosen) -> str:
-    """What the owner allows AI services to do, for robots.txt. Empty when nothing is chosen, never a guess."""
     if not chosen:
         return ""
     if not isinstance(chosen, dict) or set(chosen) - set(SIGNALS) or not all(isinstance(v, bool) for v in chosen.values()):
@@ -26,7 +25,6 @@ def content_signal(chosen) -> str:
 
 
 def check_agent_settings(site):
-    """Refuse, before anything is built, settings that would make the files point nowhere."""
     if not _host(site.get("url")):
         raise ValueError("agent_ready needs the full address of the site as url, e.g. https://example.com, not "
                          + str(site.get("url")))
@@ -42,39 +40,45 @@ def _host(url):
 
 
 def generate_agent_files(outpath, site, has):
-    """Write the skill that tells agents how to read the site, and the two files that point to it.
-
-    ``has`` says which of the files that the skill mentions the site has.
-    """
-    site = {key: " ".join(text.split()) for key, text in site.items()}
-    url, host = site["url"], _host(site["url"])
-    summary = "Find and read the pages of " + site["title"] + " (" + url + ") as Markdown."
-    body = JinjaEngine().parse(application_default_agent_skill_content()).render(site, has=has)
-    skill = (front_matter({"name": SKILL_NAME, "description": summary}) + "\n" + body + "\n").encode("utf-8")
-
+    site = {key: " ".join(text.split()) for key, text in site.items()} | {"host": _host(site["url"])}
+    summary = "Find and read the pages of " + site["title"] + " (" + site["url"] + ") as Markdown."
+    skill = _skill(site, has, summary)
     _write(outpath, SKILL, skill)
-    _write(outpath, SKILLS + "index.json", _json({
+    _write(outpath, SKILLS + "index.json", _json(_index_of_skills(site, summary, skill)))
+    _write(outpath, CATALOG, _json(_catalog(site, summary)))
+
+
+def _skill(site, has, summary) -> bytes:
+    body = JinjaEngine().parse(application_default_agent_skill_content()).render(site, has=has)
+    return (front_matter({"name": SKILL_NAME, "description": summary}) + "\n" + body + "\n").encode("utf-8")
+
+
+def _index_of_skills(site, summary, skill) -> dict:
+    return {
         "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
         "skills": [{
             "name": SKILL_NAME,
             "type": "skill-md",
             "description": summary,
-            "url": url + SKILL,
+            "url": site["url"] + SKILL,
             "digest": "sha256:" + hashlib.sha256(skill).hexdigest(),
         }],
-    }))
-    _write(outpath, CATALOG, _json({
+    }
+
+
+def _catalog(site, summary) -> dict:
+    return {
         "specVersion": "0.9",
-        "host": {"displayName": site["title"], "identifier": host},
+        "host": {"displayName": site["title"], "identifier": site["host"]},
         "entries": [{
-            "identifier": "urn:air:" + host + ":" + SKILL_NAME + ":skill",
+            "identifier": "urn:air:" + site["host"] + ":" + SKILL_NAME + ":skill",
             "displayName": SKILL_NAME,
             "type": "application/agent-skills+md",
-            "url": url + SKILL,
+            "url": site["url"] + SKILL,
             "description": summary,
-            "representativeQueries": ["what is on " + host, "read a page of " + site["title"]],
+            "representativeQueries": ["what is on " + site["host"], "read a page of " + site["title"]],
         }],
-    }))
+    }
 
 
 def _json(value) -> bytes:

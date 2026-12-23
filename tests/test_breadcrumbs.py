@@ -16,7 +16,6 @@ POST = "blog/first-post.html"
 
 class Breadcrumbs(Scaffolded):
     def trail(self, built, name):
-        """The titles and links that a page shows. The page itself has no link."""
         found = re.findall('<nav aria-label="breadcrumb">(.*?)</nav>', self.text(built, name), re.DOTALL)
         self.assertLessEqual(len(found), 1)
         items = re.findall("<li>(.*?)</li>", found[0], re.DOTALL) if found else []
@@ -29,7 +28,6 @@ class Breadcrumbs(Scaffolded):
         return unescape(re.fullmatch('<span aria-current="page">(.*?)</span>', item).group(1)), None
 
     def described(self, built, name):
-        """What search engines are told."""
         found = re.findall('<script type="application/ld\\+json">(.*?)</script>', self.text(built, name), re.DOTALL)
         return [json.loads(text) for text in found]
 

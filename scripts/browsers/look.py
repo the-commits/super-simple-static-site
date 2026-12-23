@@ -26,7 +26,6 @@ return look;
 
 
 def problems(look, colors, dark_system) -> list[str]:
-    """What is wrong with a page, given how a browser shows it and the colors its stylesheet asks for."""
     found = ["the {} theme has the colors {}, not {}".format(theme, look[theme], colors[theme])
              for theme in ("light", "dark")
              if any(shown and shown != color for shown, color in zip(look[theme], colors[theme]))]

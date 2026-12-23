@@ -92,10 +92,6 @@ def application_default_followlinks() -> bool:
     return True
 
 
-def application_default_filters() -> dict:
-    return {}
-
-
 def application_default_blog_directory() -> str:
     return "blog"
 
@@ -134,7 +130,6 @@ def application_default_config_data() -> dict:
 
 
 def application_starter_config_data(seo=True) -> dict:
-    """The default settings, plus the ones a new site may want to fill in or turn on."""
     return {
         "site": application_default_site()
         | {"image": "", "image_alt": "", "twitter": "", "fediverse": "", "breadcrumbs": False}

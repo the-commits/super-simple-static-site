@@ -10,4 +10,3 @@ from .directory import (
 )
 
 from .file import find_config
-from .file import write_if_not_exists
