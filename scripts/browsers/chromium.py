@@ -10,5 +10,5 @@ def chromium_version(program) -> str:
     with open(program, "rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as content:
         found = re.search(rb"Chrome/(\d+)\.\d", content)
         if not found:
-            raise ValueError(f"{program} is not built on Chromium")
+            raise ValueError(str(program) + " is not built on Chromium")
         return found.group(1).decode("ascii")

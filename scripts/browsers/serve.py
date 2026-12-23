@@ -29,7 +29,7 @@ class _Site(ThreadingHTTPServer):
     def __init__(self, directory):
         super().__init__(("127.0.0.1", 0), partial(_Handler, directory=str(directory)))
         self.missing = []
-        self.url = f"http://127.0.0.1:{self.server_address[1]}"
+        self.url = "http://127.0.0.1:" + str(self.server_address[1])
 
 
 @contextmanager

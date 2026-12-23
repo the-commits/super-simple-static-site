@@ -29,12 +29,12 @@ return look;
 
 def problems(look, colors, dark_system) -> list[str]:
     """What is wrong with a page, given how a browser shows it and the colors its stylesheet asks for."""
-    found = [f"the {theme} theme has the colors {look[theme]}, not {colors[theme]}"
+    found = ["the {} theme has the colors {}, not {}".format(theme, look[theme], colors[theme])
              for theme in ("light", "dark")
              if any(shown and shown != color for shown, color in zip(look[theme], colors[theme]))]
     expected = colors["dark" if dark_system else "light"][0]
     if look["system"] != expected:
-        found.append(f"the background is {look['system']} when the system decides, not {expected}")
+        found.append("the background is {} when the system decides, not {}".format(look["system"], expected))
     if look["padding"] in ("", "0px"):
         found.append("main has no space above it")
     if look["content"] > look["window"]:

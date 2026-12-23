@@ -42,10 +42,11 @@ jobs:
             options: --binary "$RUNNER_TEMP/firefox/firefox"
           - name: Opera
             browser: opera
+            # Opera stops when GNOME's settings are missing.
             setup: |
               curl -fsSL https://deb.opera.com/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/opera.gpg
               echo "deb [signed-by=/usr/share/keyrings/opera.gpg] https://deb.opera.com/opera-stable/ stable non-free" | sudo tee /etc/apt/sources.list.d/opera.list
-              sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq opera-stable
+              sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq opera-stable gsettings-desktop-schemas
             options: --binary "$(readlink -f "$(command -v opera)")"
           - name: Safari
             browser: safari
@@ -79,13 +80,13 @@ jobs:
       - name: Build a new site
         run: poetry run ssss --scaffold --config "$RUNNER_TEMP/ssss.yml"
       - name: Check it
-        run: poetry run scripts/check-browser --dir site/build --browser ${{ matrix.browser }} --screenshots screenshots ${{ matrix.options }}
-      - name: Keep the pictures
+        run: poetry run scripts/check-browser --dir site/build --browser ${{ matrix.browser }} --screenshots pictures --log pictures/browser.log ${{ matrix.options }}
+      - name: Keep the pictures and the log
         if: always() && matrix.browser != 'lynx'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
-          path: screenshots
+          path: pictures
           retention-days: 14
 
   android:
@@ -113,11 +114,11 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
-          script: poetry run scripts/check-browser --dir site/build --browser android --screenshots screenshots
-      - name: Keep the pictures
+          script: poetry run scripts/check-browser --dir site/build --browser android --screenshots pictures --log pictures/browser.log
+      - name: Keep the pictures and the log
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: Chrome on Android
-          path: screenshots
+          path: pictures
           retention-days: 14

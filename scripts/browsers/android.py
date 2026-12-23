@@ -9,7 +9,7 @@ CHROME = "com.android.chrome"
 
 def share_port(port):
     """Let the connected phone or emulator open a port on this computer as its own."""
-    _adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    _adb("reverse", "tcp:" + str(port), "tcp:" + str(port))
 
 
 def chrome_version() -> str:

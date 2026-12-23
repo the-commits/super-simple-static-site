@@ -29,6 +29,7 @@ def parse_arguments():
                         help="where the theme colors are (default: static/css/blades.min.css in --dir)")
     parser.add_argument("--size", default="1280x900", help="the window, WIDTHxHEIGHT (default: %(default)s; not on Android)")
     parser.add_argument("--screenshots", type=Path, help="directory for a picture of every page in both themes")
+    parser.add_argument("--log", type=Path, help="file for what the browser's WebDriver program says")
     parser.add_argument("--dry-run", action="store_true", help="only tell what would be opened")
     return parser.parse_args()
 
@@ -45,7 +46,7 @@ def check_graphics(site, args, names):
     from browsers.webdriver import session
 
     colors = theme_colors((args.stylesheet or args.dir / "static/css/blades.min.css").read_text(encoding="utf-8"))
-    with session(args.browser, args.binary, args.driver) as (browser, dark_system):
+    with session(args.browser, args.binary, args.driver, args.log) as (browser, dark_system):
         print(browser.capabilities.get("browserName"), browser.capabilities.get("browserVersion"))
         if args.browser == "android":
             share_port(site.server_address[1])
@@ -75,11 +76,11 @@ def main():
     check = check_text if args.browser == "lynx" else check_graphics
     try:
         with serve(args.dir) as site:
-            found = [f"{name}: {problem}" for name, wrong in check(site, args, names) for problem in wrong]
-            found += [f"{path}: the file is missing" for path in site.missing]
+            found = [name + ": " + problem for name, wrong in check(site, args, names) for problem in wrong]
+            found += [path + ": the file is missing" for path in site.missing]
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(args.browser + ": " + str(error))
-    print(*found, f"{len(names)} pages in {args.browser}, {len(found)} problems", sep="\n")
+    print(*found, "{} pages in {}, {} problems".format(len(names), args.browser, len(found)), sep="\n")
     sys.exit(1 if found else 0)
 
 

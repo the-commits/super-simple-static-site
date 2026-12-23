@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -20,16 +21,16 @@ from browsers.serve import pages, serve  # noqa: E402
 LIGHT = ("rgb(255, 255, 255)", "rgb(55, 60, 68)", "rgb(1, 114, 173)")
 DARK = ("rgb(19, 23, 31)", "rgb(194, 199, 208)", "rgb(1, 170, 255)")
 COLORS = {"light": LIGHT, "dark": DARK}
+CSS = "a{--pico-background-color:light-dark(#fff,#13171f);--pico-color:light-dark(#373c44,#c2c7d0);" \
+      "--pico-primary:light-dark(#0172ad,#01aaff)}"
 
 
 class ThemeColors(unittest.TestCase):
     def test_reads_new_and_rewritten_stylesheets(self):
-        new = "a{--pico-background-color:light-dark(#fff,#13171f);--pico-color:light-dark(#373c44,#c2c7d0);" \
-              "--pico-primary:light-dark(#0172ad,#01aaff)}"
-        old = new.replace("light-dark(#fff,#13171f)", "var(--lightningcss-light,#fff)var(--lightningcss-dark,#13171f)")
+        old = CSS.replace("light-dark(#fff,#13171f)", "var(--lightningcss-light,#fff)var(--lightningcss-dark,#13171f)")
         old = old.replace("light-dark(#373c44,#c2c7d0)", "var(--lightningcss-light,#373c44)var(--lightningcss-dark,#c2c7d0)")
         old = old.replace("light-dark(#0172ad,#01aaff)", "var(--lightningcss-light,#0172ad)var(--lightningcss-dark,#01aaff)")
-        self.assertEqual(theme_colors(new), COLORS)
+        self.assertEqual(theme_colors(CSS), COLORS)
         self.assertEqual(theme_colors(old), COLORS)
 
     def test_refuses_a_stylesheet_without_them(self):
@@ -127,6 +128,17 @@ class CheckBrowser(BuiltSite):
         result = self.run_script("--dir", str(self.root), "--browser", "lynx", "--binary", "/does/not/exist")
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("Traceback", result.stderr)
+
+    @unittest.skipUnless(find_spec("selenium"), "needs poetry install --with browsers")
+    def test_keeps_the_log_of_a_browser_that_does_not_start(self):
+        log, styles = self.root / "logs/browser.log", self.root / "styles.css"
+        styles.write_text(CSS, encoding="utf-8")
+        result = self.run_script("--dir", str(self.root), "--browser", "chrome", "--driver", sys.executable,
+                                 "--stylesheet", str(styles), "--log", str(log))
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn("chrome: ", result.stderr)
+        self.assertTrue(log.exists())
 
     def test_dry_run_only_tells_the_plan(self):
         result = self.run_script("--dir", str(self.root), "--browser", "safari", "--dry-run")
