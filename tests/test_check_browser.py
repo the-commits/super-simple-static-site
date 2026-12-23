@@ -70,6 +70,9 @@ class Problems(unittest.TestCase):
         self.assertEqual(self.found(width="none", window=400, content=400), [])
         self.assertIn("sideways", self.found(width="none", window=400, content=700)[0])
 
+    def test_a_page_without_main_is_a_problem_of_that_page(self):
+        self.assertEqual(self.found(padding=None, width=None), ["the page has no main element"])
+
     def test_expects_light_when_the_system_is_not_dark(self):
         self.assertEqual(self.found(dark_system=False, system=LIGHT[0]), [])
 
@@ -94,6 +97,9 @@ class BuiltSite(unittest.TestCase):
 class Serve(BuiltSite):
     def test_lists_the_pages(self):
         self.assertEqual(pages(self.root), ["/", "/blog/", "/blog/post.html"])
+        for name in ("reindex.html", "c#å.html"):
+            (self.root / name).write_text("<h1>Hello there</h1>", encoding="utf-8")
+        self.assertEqual(pages(self.root), ["/", "/blog/", "/blog/post.html", "/c%23%C3%A5.html", "/reindex.html"])
 
     def test_serves_files_and_remembers_what_was_missing(self):
         with serve(self.root) as site:
@@ -122,6 +128,12 @@ class CheckBrowser(BuiltSite):
         self.assertEqual(result.returncode, 1)
         self.assertIn("heading", result.stdout)
 
+    def test_reads_headings_the_way_they_are_shown(self):
+        (self.root / "c#.html").write_text('<h1 id="a"><a href="#">Tom</a> &amp;\n  J\u00e5n</h1>', encoding="utf-8")
+        result = self.lynx("Hello there\n   Tom &\n   J\u00e5n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("/c%23.html: the heading is not shown", self.lynx("Hello there, Tom").stdout)
+
     def test_reports_what_it_cannot_use(self):
         self.assertEqual(self.run_script("--dir", str(self.root), "--browser", "netscape").returncode, 2)
         self.assertEqual(self.run_script("--dir", str(self.root / "none"), "--browser", "lynx").returncode, 1)
@@ -139,6 +151,17 @@ class CheckBrowser(BuiltSite):
         self.assertNotIn("Traceback", result.stderr)
         self.assertIn("chrome: ", result.stderr)
         self.assertTrue(log.exists())
+
+    @unittest.skipUnless(find_spec("selenium"), "needs poetry install --with browsers")
+    def test_a_driver_that_never_answers_is_told_without_a_traceback(self):
+        from browsers.webdriver import readable
+        from selenium.common.exceptions import WebDriverException
+        from urllib3.exceptions import ReadTimeoutError
+        for error in (ReadTimeoutError(None, "/session", "Read timed out."),
+                      WebDriverException("no such window")):
+            with self.assertRaisesRegex(ValueError, "timed out|no such window"):
+                with readable():
+                    raise error
 
     def test_dry_run_only_tells_the_plan(self):
         result = self.run_script("--dir", str(self.root), "--browser", "safari", "--dry-run")

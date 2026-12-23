@@ -3,15 +3,15 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import argparse
-import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 from browsers.android import share_port
 from browsers.colors import theme_colors
 from browsers.look import SCRIPT, problems
-from browsers.lynx import read_text
+from browsers.lynx import heading, read_text, shows
 from browsers.serve import pages, serve
 
 BROWSERS = ("android", "chrome", "edge", "firefox", "ladybird", "lynx", "opera", "safari")
@@ -36,10 +36,10 @@ def parse_arguments():
 
 def check_text(site, args, names):
     for name in names:
-        html = (args.dir / (name.lstrip("/") + ("index.html" if name.endswith("/") else ""))).read_text(encoding="utf-8")
-        heading = re.search(r"<h1[^>]*>([^<]*)", html)
+        file = unquote(name).lstrip("/") + ("index.html" if name.endswith("/") else "")
+        expected = heading((args.dir / file).read_text(encoding="utf-8"))
         text = read_text(args.binary or "lynx", site.url + name)
-        yield name, [] if heading and heading.group(1).strip() in text else ["the heading is not shown"]
+        yield name, [] if shows(text, expected) else ["the heading is not shown"]
 
 
 def check_graphics(site, args, names):

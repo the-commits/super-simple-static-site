@@ -10,6 +10,7 @@ from selenium import webdriver
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.common.selenium_manager import SeleniumManager
+from urllib3.exceptions import HTTPError
 
 from browsers.android import CHROME, chrome_version
 from browsers.chromium import chromium_version
@@ -27,11 +28,17 @@ def session(name, binary=None, driver=None, log=None):
     """A browser without a window: its WebDriver session, and whether its system is dark."""
     if log:
         log.parent.mkdir(parents=True, exist_ok=True)
+    with readable(), log.open("w") if log else nullcontext() as file, _session(name, binary, driver, file) as opened:
+        yield opened
+
+
+@contextmanager
+def readable():
+    """Tell what the browser or its driver did wrong in one line. HTTPError: the driver never answered."""
     try:
-        with log.open("w") if log else nullcontext() as file, _session(name, binary, driver, file) as opened:
-            yield opened
-    except WebDriverException as error:
-        raise ValueError(error.msg) from error
+        yield
+    except (WebDriverException, HTTPError) as error:
+        raise ValueError(str(getattr(error, "msg", error))) from error
 
 
 @contextmanager
@@ -74,14 +81,14 @@ def _chromium(browser, options, service, binary, driver, log):
             # The first tab belongs to the browser: Opera draws its start page there, and Edge may never finish loading it.
             opened.switch_to.new_window("tab")
             return _dark(opened)
-        except WebDriverException:
+        except (WebDriverException, HTTPError):
             opened.quit()
             raise
 
     try:
         return start()
-    except WebDriverException as error:
-        print("trying once more, the browser did not start:", error.msg)
+    except (WebDriverException, HTTPError) as error:
+        print("trying once more, the browser did not start:", getattr(error, "msg", error))
         return start()
 
 

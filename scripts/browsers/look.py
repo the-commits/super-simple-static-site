@@ -18,8 +18,8 @@ for (const theme of ["light", "dark"]) {
 }
 delete root.dataset.theme;
 look.system = style(root, "backgroundColor");
-look.padding = style(main, "paddingTop");
-look.width = style(main, "maxWidth");
+look.padding = main && style(main, "paddingTop");
+look.width = main && style(main, "maxWidth");
 look.window = window.innerWidth;
 look.content = root.scrollWidth;
 look.heading = (document.querySelector("h1") || {innerText: ""}).innerText;
@@ -35,6 +35,8 @@ def problems(look, colors, dark_system) -> list[str]:
     expected = colors["dark" if dark_system else "light"][0]
     if look["system"] != expected:
         found.append("the background is {} when the system decides, not {}".format(look["system"], expected))
+    if look["padding"] is None:
+        found.append("the page has no main element")
     if look["padding"] in ("", "0px"):
         found.append("main has no space above it")
     if look["content"] > look["window"]:

@@ -6,12 +6,13 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from urllib.parse import quote
 
 
 def pages(directory) -> list[str]:
     """The addresses of all pages in a built site."""
     names = ("/" + page.relative_to(directory).as_posix() for page in Path(directory).glob("**/*.html"))
-    return sorted(name.removesuffix("index.html") for name in names)
+    return sorted(quote(name.removesuffix("index.html") if name.endswith("/index.html") else name) for name in names)
 
 
 class _Handler(SimpleHTTPRequestHandler):

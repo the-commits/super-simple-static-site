@@ -19,6 +19,7 @@ A few things can't be rewritten, and are plainer in Firefox ESR 115. The scaffol
 - highlighted borders of search fields and button groups with focus
 - floating labels, unless they have the class `has-float-label`
 - animated popovers and dialogs
+- the pointer over checkbox labels, and links with an icon in an `<i>`
 
 ## How it is tested
 
@@ -28,7 +29,8 @@ the colours of both themes, the layout and the headings. Vivaldi and Zen use the
 are not tested on their own. Neither are Safari 15 and 16, which can't be installed there: a WebKit from the same time as
 Safari 15.4 was tried by hand when the stylesheet was first rewritten.
 
-Check a site of your own the same way:
+Check a site of your own the same way. It needs the scaffold's Blades CSS, or another stylesheet with the same theme
+colours given with `--stylesheet`, and a `<main>` on every page:
 
 ```bash
 poetry install --with browsers
