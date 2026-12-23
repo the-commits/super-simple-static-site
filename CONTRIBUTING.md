@@ -127,12 +127,14 @@ copied files, so update both by hand, from the same version:
 version=3.1.6  # the version to update to
 scripts/vendor-npm-file --package @sveti/blades --version "$version" \
     --file css/blades.min.css --to ssss/scaffold/blades.min.css
+poetry run scripts/lower-css --in ssss/scaffold/blades.min.css --out ssss/scaffold/blades.min.css
 scripts/vendor-npm-file --package @sveti/blades --version "$version" \
     --file LICENSE.md --to ssss/scaffold/blades.LICENSE.md
 ```
 
-The script checks the package against the npm registry's sha512. Add `--dry-run` to write nothing. Run the tests, then
-look at a new scaffold in a browser.
+`vendor-npm-file` checks the package against the npm registry's sha512. `lower-css` rewrites the stylesheet for the
+browsers in `.browserslistrc`, see [Browsers](docs/browsers.md). Add `--dry-run` to write nothing. Run the tests, then look
+at a new scaffold in a browser.
 
 ## Pull Requests
 

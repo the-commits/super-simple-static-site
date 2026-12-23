@@ -153,7 +153,7 @@ Set `followlinks: false` in `ssss.yml` to leave out symlinked directories, also 
 Files are read and pages written in UTF-8. With another `encoding` in `ssss.yml`, e.g. `latin-1`, change the
 `<meta charset>` in `base.html` to match.
 
-The scaffold has a local copy of [Blades CSS](https://github.com/open-sveti/blades). It needs a browser from mid-2024 or later.
+The scaffold has a local copy of [Blades CSS](https://github.com/open-sveti/blades). It works in all [maintained browsers](docs/browsers.md).
 
 ### Template variables
 
