@@ -3,11 +3,11 @@
 {% if date %}
   <article>
     <header>
-      <p><time datetime="{{ date }}">{{ date }}</time></p>
+      <p>{% if date | iso_date %}<time datetime="{{ date | iso_date }}">{{ date }}</time>{% else %}{{ date }}{% endif %}</p>
     </header>
     {{ content }}
   </article>
-  <p><a href="{{ blog_url }}">← Back to blog</a></p>
+  <p><a href="{{ blog_url }}">&larr; Back to blog</a></p>
 {% else %}
   {{ content }}
 {% endif %}

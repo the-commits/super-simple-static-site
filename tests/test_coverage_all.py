@@ -15,6 +15,7 @@ import ssss.__main__
 from ssss.common.application import variables
 from ssss.common.fs import directory, file
 from ssss.common.io import prompt
+from ssss.common.md import read_meta
 from ssss.configuration.application import Application
 from ssss.generate import site
 
@@ -37,7 +38,7 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(variables.application_default_template_extension(), ".j2")
         self.assertEqual(variables.application_default_output_extension(), ".html")
         self.assertEqual(variables.application_default_encoding(), "utf8")
-        self.assertEqual(variables.application_default_data(), r".*\.md")
+        self.assertEqual(variables.application_default_data(), r".*\.md$")
         self.assertEqual(variables.application_default_output(), "site/build")
         self.assertEqual(variables.application_default_source(), "site/source")
         self.assertTrue(variables.application_default_followlinks())
@@ -121,26 +122,6 @@ class CoverageTests(unittest.TestCase):
         content = variables.application_default_base_html_no_seo_content()
         self.assertNotIn('property="og:title"', content)
 
-    def test_site_generate_special_files_md_exception_handling(self):
-        outpath = self.test_dir / "site" / "build"
-        searchpath = self.test_dir / "site" / "source"
-        outpath.mkdir(parents=True, exist_ok=True)
-        searchpath.mkdir(parents=True, exist_ok=True)
-
-        (outpath / "bad.html").write_text("<h1>Bad</h1>")
-        (searchpath / "bad.md").write_text("dummy md")
-
-        app = SimpleNamespace(
-            config={
-                "outpath": str(outpath),
-                "searchpath": str(searchpath),
-                "env_globals": {},
-            }
-        )
-        with patch("markdown.Markdown", side_effect=Exception("md error")):
-            site.generate_special_files(app)
-        self.assertTrue((outpath / "sitemap.xml").exists())
-
     def test_site_generate_special_files_reads_frontmatter(self):
         outpath = self.test_dir / "site" / "build"
         searchpath = self.test_dir / "site" / "source"
@@ -156,7 +137,7 @@ class CoverageTests(unittest.TestCase):
         (searchpath / "plain.md").write_text("# Plain heading\n")
 
         app = SimpleNamespace(config={"outpath": str(outpath), "searchpath": str(searchpath), "env_globals": {}})
-        site.generate_special_files(app)
+        site.generate_special_files(app, meta_of_built=lambda name: read_meta(searchpath / Path(name).with_suffix(".md")))
 
         sitemap = (outpath / "sitemap.xml").read_text(encoding="utf-8")
         rss = (outpath / "rss.xml").read_text(encoding="utf-8")
@@ -164,14 +145,15 @@ class CoverageTests(unittest.TestCase):
         self.assertIn("<priority>0.7</priority>", sitemap)
         self.assertIn("<changefreq>monthly</changefreq>", sitemap)
         self.assertIn("<title>Post</title>", rss)
-        self.assertIn("<description>First line</description>", rss)
-        self.assertIn("<pubDate>2026-11-01</pubDate>", rss)
+        self.assertIn("<description>First line second line</description>", rss)
+        self.assertIn("<pubDate>Sun, 01 Nov 2026 00:00:00 +0000</pubDate>", rss)
         self.assertIn("<title>Plain heading</title>", rss)
         self.assertIn("<description>Site Description</description>", rss)
 
     def test_application_data_setter_and_custom_init(self):
         sys_argv_orig = sys.argv
         try:
+            (self.test_dir / "site" / "source").mkdir(parents=True)
             existing_config = self.test_dir / "test_existing.yml"
             existing_config.write_text("site:\n  title: Existing\n")
             sys.argv = ["ssss", "-c", str(existing_config)]
@@ -267,7 +249,7 @@ class CoverageTests(unittest.TestCase):
         os.makedirs(self.test_dir / "site" / "source", exist_ok=True)
         (self.test_dir / "site" / "build" / "index.html").write_text("<h1>Index</h1>")
 
-        site.generate_special_files(app)
+        site.generate_special_files(app, meta_of_built=lambda name: {})
         self.assertFalse((self.test_dir / "site" / "build" / "sitemap.xml").exists())
         self.assertFalse((self.test_dir / "site" / "build" / "rss.xml").exists())
         self.assertFalse((self.test_dir / "site" / "build" / "llms.txt").exists())

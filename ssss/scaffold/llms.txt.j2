@@ -12,8 +12,13 @@
 
 {% for page in pages %}- [{{ page.title | default(page.url) }}]({{ url }}{{ page.markdown_url or page.url }})
 {% endfor %}
+{%- if not (no_feed and no_sitemap) %}
 
 ## Feeds
-
+{% if not no_feed %}
 - RSS: {{ url }}/rss.xml
+{%- endif %}
+{%- if not no_sitemap %}
 - Sitemap: {{ url }}/sitemap.xml
+{%- endif %}
+{%- endif %}

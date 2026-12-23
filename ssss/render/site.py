@@ -7,6 +7,7 @@ import shutil
 from functools import cached_property
 
 from ssss.common.fs.directory import create_directory_if_not_exists
+from ssss.render.engine import errors_that_name
 from ssss.render.rule import CopyRule, PlainRule
 from ssss.render.specification import Visible
 
@@ -50,10 +51,15 @@ class Site:
             self.__meta[name] = self.__rule(name).meta(os.path.join(self.searchpath, name), self.encoding)
         return self.__meta[name]
 
+    def meta_of_built(self, built):
+        return self.meta(self.built[built])
+
     def render(self):
         for name in self.__visible():
             logger.info("Rendering %s...", name)
-            self.__rule(name).render(self, name)
+            with errors_that_name(name):
+                self.__rule(name).render(self, name)
+            self.__warn_if_replaced(name)
 
     def get_template(self, name):
         return self.__engine.get(name)
@@ -69,6 +75,12 @@ class Site:
 
     def copy(self, source, name):
         shutil.copyfile(os.path.join(self.searchpath, source), self.__output(name))
+
+    def __warn_if_replaced(self, name):
+        built = self.__rule(name).output(self.route.published(name)).value()
+        used = self.built[built]
+        if used != name:
+            logger.warning("%s and %s both become %s: %s is used", name, used, built, used)
 
     def __visible(self):
         return filter(Visible().is_satisfied_by, self.names)

@@ -290,8 +290,8 @@ def test_ssss_scaffold_blog_uses_current_date_and_lists_posts():
     assert returncode == 0
     scaffold_date = first_post.split("Date: ", 1)[1].split("\n", 1)[0]
     assert scaffold_date in (day_before_run, day_after_run)
-    assert '<a href="/blog/first-post.html">Hello, World!</a> — ' + scaffold_date in listing
-    assert '<a href="/blog/second.html">Second</a> — 2000-01-01' in listing
+    assert '<a href="/blog/first-post.html">Hello, World!</a> &mdash; ' + scaffold_date in listing
+    assert '<a href="/blog/second.html">Second</a> &mdash; 2000-01-01' in listing
     assert listing.index("first-post.html") < listing.index("second.html")
 
 
@@ -350,7 +350,7 @@ def test_ssss_scaffold_listing_escapes_post_titles():
     make_empty("site", True)
 
     assert returncode == 0
-    assert '<a href="/blog/arrays.html">Arrays [part 1] *draft*</a> — 2000-01-01' in listing
+    assert '<a href="/blog/arrays.html">Arrays [part 1] *draft*</a> &mdash; 2000-01-01' in listing
 
 
 def test_ssss_scaffold_writes_sitemap_and_rss_and_llms():
@@ -853,7 +853,7 @@ def test_ssss_build_publishes_the_blog_under_its_url():
     assert '<a href="/articles">Blog</a>' in built["index.html"]
     assert '<a href="/articles/first-post.html">Hello, World!</a>' in built["articles/index.html"]
     assert '<link rel="canonical" href="http://localhost:8000/articles">' in built["articles/index.html"]
-    assert '<a href="/articles">← Back to blog</a>' in built["articles/first-post.html"]
+    assert '<a href="/articles">&larr; Back to blog</a>' in built["articles/first-post.html"]
     assert "<loc>http://localhost:8000/articles/index.html</loc>" in built["sitemap.xml"]
     assert "<changefreq>weekly</changefreq>" in built["sitemap.xml"]
     assert "<title>Hello, World!</title>" in built["rss.xml"]
@@ -1041,7 +1041,7 @@ def test_ssss_scaffold_page_title_ends_with_the_site():
     built = build_scaffold()
 
     assert "<title>Site Name</title>" in built["index"]
-    assert "<title>Hello, World! — Site Name</title>" in built["blog/first-post"]
+    assert "<title>Hello, World! &mdash; Site Name</title>" in built["blog/first-post"]
 
 
 def test_ssss_scaffold_links_the_icons_the_site_has():

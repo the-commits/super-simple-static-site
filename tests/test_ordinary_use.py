@@ -1,0 +1,409 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import re
+import shutil
+import xml.etree.ElementTree as ElementTree
+from email.utils import parsedate_to_datetime
+
+from ssss.common.application.variables import scaffold_directory
+from tests.scaffolded import Scaffolded
+
+
+class Refusing(Scaffolded):
+    def refused(self, *reasons, args=()):
+        result = self.ssss(*args)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        for reason in reasons:
+            self.assertIn(reason, result.stdout)
+
+    def replace_settings(self, content):
+        (self.root / "ssss.yml").write_text(content, encoding="utf-8")
+
+
+class OnlyBuiltFilesAreDeleted(Refusing):
+    def files(self):
+        return {path.relative_to(self.root): path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
+
+    def test_output_with_the_source_or_the_settings_in_it_is_refused(self):
+        for output in (".", "site", "site/source", str(self.root), "site/build/../.."):
+            with self.subTest(output=output):
+                self.settings(output=output)
+                before = self.files()
+                self.refused("output", "is emptied before every build")
+                self.assertEqual(self.files(), before)
+
+    def test_output_reached_through_a_link_is_refused(self):
+        (self.root / "public").symlink_to("site")
+        self.settings(output="public")
+        before = self.files()
+        self.refused("is emptied before every build")
+        self.assertEqual(self.files(), before)
+
+    def test_output_among_the_source_files_is_refused(self):
+        for output in ("site/source/blog", "site/source/static", "site/source/_templates"):
+            with self.subTest(output=output):
+                self.settings(output=output)
+                before = self.files()
+                self.refused("holds files that ssss did not build")
+                self.assertEqual(self.files(), before)
+
+    def test_output_of_its_own_inside_the_source_works(self):
+        self.settings(output="site/source/_out")
+        for _ in range(2):
+            self.assertEqual(self.ssss().returncode, 0)
+            self.assertTrue((self.root / "site/source/_out/index.html").is_file())
+
+    def test_the_whole_directory_can_be_the_source(self):
+        self.settings(source=".", output="public")
+        for name, content in (("_templates/default.j2", "{{ content }}"), ("index.md", "# A\n")):
+            self.page("../../" + name, content)
+        shutil.rmtree(self.root / "site")
+        for _ in range(2):
+            result = self.ssss()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((self.root / "public/index.html").read_text(encoding="utf-8"), "<h1>A</h1>")
+
+    def test_files_behind_a_link_in_the_build_are_kept(self):
+        kept = self.root / "photos/one.txt"
+        kept.parent.mkdir()
+        kept.write_text("precious", encoding="utf-8")
+        (self.root / "site/build/media").symlink_to(kept.parent)
+        (self.root / "site/build/broken").symlink_to("nowhere")
+        self.build()
+        self.assertEqual(kept.read_text(encoding="utf-8"), "precious")
+        self.assertFalse((self.root / "site/build/media").is_symlink())
+        self.assertFalse((self.root / "site/build/broken").is_symlink())
+
+    def test_a_missing_source_leaves_the_build_alone(self):
+        self.build()
+        self.settings(source="site/sorce")
+        before = self.files()
+        self.refused("source directory not found", "site/sorce")
+        self.assertEqual(self.files(), before)
+        self.assertFalse((self.root / "site/sorce").exists())
+
+    def test_init_creates_directories_and_settings_only(self):
+        (self.root / "public").mkdir()
+        (self.root / "public/mine.txt").write_text("mine", encoding="utf-8")
+        self.settings(output="public", source="content")
+        before = self.files()
+        self.assertEqual(self.ssss("--init").returncode, 0)
+        self.assertEqual(self.files(), before)
+        self.assertTrue((self.root / "content/_templates").is_dir())
+
+
+class UnusableSettings(Refusing):
+    def test_invalid_yaml_names_the_line(self):
+        for content in ("site:\n  title: My site: the best\n", "site:\n  twitter: @me\n"):
+            with self.subTest(content=content):
+                self.replace_settings(content)
+                self.refused("line 2")
+        self.replace_settings("site:\n  since: 2026-13-45\n")
+        self.refused("ssss.yml", "month")
+
+    def test_settings_that_are_no_names_and_values(self):
+        for content, name in (("- a\n", "ssss.yml"), ("site: yes\n", "site"), ("filters: [a]\n", "filters")):
+            with self.subTest(content=content):
+                self.replace_settings(content)
+                self.refused(name + " must hold names and values")
+
+    def test_settings_of_the_wrong_kind(self):
+        for name, value in (("source", 5), ("output", ["a"]), ("data", {"a": 1})):
+            with self.subTest(name=name):
+                self.setUp()
+                self.settings(**{name: value})
+                self.refused(name + " must be text")
+
+    def test_data_that_is_no_pattern(self):
+        self.settings(data="*.md")
+        self.refused("data is no regular expression: *.md")
+
+    def test_settings_in_another_encoding(self):
+        (self.root / "ssss.yml").write_bytes("site:\n  title: Å\n".encode("latin-1"))
+        self.refused("ssss.yml", "utf-8")
+
+    def test_paths_that_are_no_files_or_directories(self):
+        self.refused("Is a directory", args=("-c", "site"))
+        self.page("../notes.txt", "x")
+        self.settings(output="site/notes.txt")
+        self.refused("site/notes.txt")
+
+    def test_unknown_encoding(self):
+        self.settings(encoding="latin-99")
+        self.refused("encoding is unknown: latin-99")
+
+    def test_an_encoding_can_be_a_number(self):
+        self.settings(encoding=1252)
+        (self.root / "site/source/page.md").write_bytes(b"# \xe5\x80\n")
+        self.assertIn(b"<h1>\xe5\x80</h1>", self.build()["page.html"])
+
+    def test_blog_url_with_the_name_of_a_built_file(self):
+        self.page("about.md", "# About\n")
+        for url in ("/index.html", "/about.html", "/about.html/news", "/sitemap.xml", "/rss.xml", "/feed.xml", "/llms.txt",
+                    "/robots.txt"):
+            with self.subTest(url=url):
+                self.settings(site={"blog_url": url})
+                self.refused("blog_url " + url + " is taken")
+
+
+class BlankSettings(Scaffolded):
+    def test_blank_values_are_empty(self):
+        for name in ("title", "description", "author", "url", "email", "image", "twitter", "language", "breadcrumbs", "extra"):
+            with self.subTest(name=name):
+                self.setUp()
+                self.settings(site={name: None})
+                built = self.build()
+                texts = [self.text(built, file) for file in ("index.html", "blog/first-post.html", "rss.xml", "llms.txt",
+                                                             "sitemap.xml", "robots.txt")]
+                self.assertNotIn("None", "".join(texts))
+
+    def test_a_blank_title_leaves_no_dash(self):
+        self.settings(site={"title": None})
+        self.assertIn("<title>Hello, World!</title>", self.text(self.build(), "blog/first-post.html"))
+
+    def test_blank_settings_of_your_own_are_none_as_before(self):
+        self.settings(site={"social": None})
+        self.page("a.html", "{% if site.social.mastodon %}x{% endif %}{% if social is none %}none{% endif %}")
+        self.assertEqual(self.text(self.build(), "a.html"), "none")
+
+    def test_blank_sections_are_as_good_as_none(self):
+        (self.root / "ssss.yml").write_text("site:\nfilters:\n", encoding="utf-8")
+        self.assertIn("Site Name", self.text(self.build(), "index.html"))
+
+    def test_numbers_are_text(self):
+        self.settings(site={"title": 2026, "description": 1999, "author": 7})
+        page = self.text(self.build(), "index.html")
+        self.assertIn('<meta name="description" content="1999">', page)
+        self.assertIn('<meta name="author" content="7">', page)
+
+
+class UnusableSources(Refusing):
+    def test_errors_in_a_layout_name_the_layout(self):
+        path = self.root / "site/source/_templates/base.html"
+        path.write_text("one\ntwo {{ foo.bar }}\n", encoding="utf-8")
+        self.refused("_templates/base.html, line 2: 'foo' is undefined")
+        path.write_bytes(b"one \xe5\n")
+        self.refused("Unable to decode _templates/base.html")
+
+    def test_errors_in_a_page_name_the_line(self):
+        self.page("page.md", "Title: A\n\n# A\n\n{{ 'a' + 1 }}\n")
+        self.refused("page.md, line 5: can only concatenate str")
+
+    def test_undecodable_special_template(self):
+        (self.root / "site/source/_templates/rss.xml.j2").write_bytes(b"one \xe5\n")
+        self.refused("Unable to decode", "rss.xml.j2")
+
+    def test_text_that_the_encoding_does_not_have(self):
+        self.settings(encoding="latin-1", site={"title": "A \u2014 B"})
+        self.refused("blog/first-post.md", "can't encode")
+
+    def test_a_missing_layout_part_of_your_own(self):
+        self.page("_templates/default.j2", "{% include '_templates/footer.html' %}")
+        result = self.ssss()
+        self.assertIn("_templates/footer.html is missing", result.stdout)
+        self.assertNotIn("--scaffold", result.stdout)
+
+    def test_missing_layout_says_where_to_get_one(self):
+        (self.root / "site/source/_templates/default.j2").unlink()
+        self.refused("_templates/default.j2 is missing", "--scaffold")
+
+    def test_missing_parent_of_a_layout(self):
+        (self.root / "site/source/_templates/base.html").unlink()
+        self.refused("_templates/base.html is missing", "--scaffold")
+
+    def test_template_errors_name_the_file(self):
+        for name, content, reason in (
+            ("page.md", "# A\n\n```\nkey: ${{ secrets.TOKEN }}\n```\n", "'secrets' is undefined"),
+            ("app.js", "one\nclass A{#b=1}\n", "line 2"),
+            ("_templates/default.j2", "one\n{% wrong %}\n", "line 2"),
+            ("_templates/sitemap.xml.j2", "one\n{% wrong %}\n", "line 2"),
+            ("_templates/llms.txt.j2", "{{ nothing.here }}\n", "'nothing' is undefined"),
+        ):
+            with self.subTest(name=name):
+                self.setUp()
+                self.page(name, content)
+                self.refused(name.removeprefix("_templates/"), reason)
+
+    def test_missing_file_that_a_page_includes(self):
+        self.page("page.md", "# A\n\n{% include '_templates/base.html' %}\n")
+        self.refused("page.md, line 3", "only layouts can include _templates/base.html")
+
+
+class Feed(Scaffolded):
+    def items(self, built, name="rss.xml"):
+        channel = ElementTree.fromstring(built[name]).find("channel")
+        return channel, {item.findtext("link").rsplit("/", 1)[1]: item for item in channel.iter("item")}
+
+    def test_dates_are_written_the_way_rss_wants(self):
+        dates = {"iso": ("2026-07-29", "2026-07-29T00:00:00+00:00"),
+                 "short": ("2026-7-9", "2026-07-09T00:00:00+00:00"),
+                 "time": ("2026-07-29 10:30", "2026-07-29T10:30:00+00:00"),
+                 "short time": ("2026-7-9 10:30", "2026-07-09T10:30:00+00:00"),
+                 "lines": ("July 29, 2026\n    Updated", "2026-07-29T00:00:00+00:00"),
+                 "words": ("July 29, 2026", "2026-07-29T00:00:00+00:00"),
+                 "mail": ("Wed, 29 Jul 2026 10:00:00 +0200", "2026-07-29T10:00:00+02:00")}
+        for name, (written, _) in dates.items():
+            self.page("blog/" + name + ".md", "Title: A\nDate: " + written + "\n\n# A\n")
+        self.page("blog/soon.md", "Title: A\nDate: soon\n\n# A\n")
+        self.page("blog/undated.md", "Title: A\n\n# A\n")
+        built = self.build()
+        for feed in ("rss.xml", "feed.xml"):
+            items = self.items(built, feed)[1]
+            for name, (_, moment) in dates.items():
+                found = items[name.replace(" ", "%20") + ".html"].findtext("pubDate")
+                self.assertRegex(found, r"^\w{3}, \d{2} \w{3} \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}$")
+                self.assertEqual(parsedate_to_datetime(found).isoformat(), moment)
+            self.assertIsNone(items["soon.html"].find("pubDate"))
+            self.assertIsNone(items["undated.html"].find("pubDate"))
+
+    def test_a_template_of_your_own_gets_the_dates_as_written(self):
+        item = "{{ post.date }}<pubDate>{{ post.date }}</pubDate>"
+        self.page("_templates/rss.xml.j2", "{% for post in posts if post.date %}" + item + "{% endfor %}")
+        self.page("blog/first-post.md", "Date: 2026-07-29\n\n# A\n")
+        self.assertEqual(self.text(self.build(), "rss.xml"), "2026-07-29<pubDate>Wed, 29 Jul 2026 00:00:00 +0000</pubDate>")
+
+    def test_several_authors_stay_apart(self):
+        self.page("a.md", "Author: Ann Lee\n    Bo Ek\n\n{% for name in author %}[{{ name }}]{% endfor %}\n")
+        self.assertIn("[Ann Lee][Bo Ek]", self.text(self.build(), "a.html"))
+
+    def test_language_is_the_sites(self):
+        self.assertEqual(self.items(self.build())[0].findtext("language"), "en")
+        self.settings(site={"language": "sv"})
+        self.assertEqual(self.items(self.build())[0].findtext("language"), "sv")
+
+    def test_a_heading_becomes_a_title_without_markup(self):
+        self.page("tips.md", "# Tips & Tricks with `ssss`, *fast*\n")
+        built = self.build()
+        self.assertEqual(self.items(built)[1]["tips.html"].findtext("title"), "Tips & Tricks with ssss, fast")
+        self.assertIn("- [Tips & Tricks with ssss, fast](", self.text(built, "llms.txt"))
+
+    def test_texts_on_several_lines_are_joined(self):
+        texts = "Title: A long\n    title\nAuthor: One\n    Two\nDescription: First\n    second\nDate: 2026-01-01\n    again\n"
+        self.page("long.md", texts + "Image: a.png\nImage_alt: Three\n    horses\n\n# A\n")
+        built = self.build()
+        item = self.items(built)[1]["long.html"]
+        self.assertEqual((item.findtext("title"), item.findtext("description")), ("A long title", "First second"))
+        page = self.text(built, "long.html")
+        self.assertIn('<meta property="og:title" content="A long title">', page)
+        self.assertIn('<meta name="author" content="One, Two">', page)
+        self.assertIn('<meta property="og:image:alt" content="Three horses">', page)
+        self.assertNotIn("again", page)
+
+
+class SpecialFiles(Scaffolded):
+    def test_one_slash_between_the_site_and_the_page(self):
+        self.settings(site={"url": "https://example.com/"})
+        built = self.build()
+        for name in ("sitemap.xml", "rss.xml", "feed.xml", "llms.txt", "robots.txt"):
+            with self.subTest(name=name):
+                self.assertIn("https://example.com/", self.text(built, name))
+                self.assertNotRegex(self.text(built, name), "example.com//")
+
+    def test_nothing_links_to_a_file_that_is_left_out(self):
+        omitted = {"--no-sitemap": ("sitemap.xml",), "--no-feed": ("rss.xml", "feed.xml"), "--no-llm": ("llms.txt",)}
+        for flag, files in omitted.items():
+            with self.subTest(flag=flag):
+                everything = "".join(text.decode("utf-8") for text in self.build(flag).values())
+                for file in files:
+                    self.assertNotIn("example.com/" + file, everything)
+
+    def test_everything_that_is_built_is_linked_to(self):
+        built = self.build()
+        page = self.text(built, "index.html")
+        for file in ("rss.xml", "sitemap.xml", "llms.txt"):
+            self.assertIn('href="https://example.com/' + file + '"', page)
+        self.assertTrue(self.text(built, "robots.txt").endswith("Allow: /\n\nSitemap: https://example.com/sitemap.xml"))
+        self.assertTrue(self.text(built, "llms.txt").endswith(
+            "## Feeds\n\n- RSS: https://example.com/rss.xml\n- Sitemap: https://example.com/sitemap.xml"))
+
+    def test_llms_txt_starts_the_way_browsers_recognize(self):
+        self.assertTrue(self.build()["llms.txt"].startswith(b"\xef\xbb\xbf# "))
+
+    def test_a_file_of_your_own_is_kept(self):
+        own = ("robots.txt", "sitemap.xml", "rss.xml", "feed.xml", "llms.txt")
+        for name in own:
+            self.page(name, "Mine: {{ site.url }}")
+        built = self.build()
+        for name in own:
+            self.assertEqual(self.text(built, name), "Mine: https://example.com")
+
+    def test_a_file_of_your_own_is_linked_to_also_when_ssss_writes_none(self):
+        for name in ("sitemap.xml", "rss.xml", "llms.txt"):
+            self.page(name, "Mine")
+        built = self.build("--no-sitemap", "--no-feed", "--no-llm")
+        self.assertIn("Sitemap: https://example.com/sitemap.xml", self.text(built, "robots.txt"))
+        for name in ("sitemap.xml", "rss.xml", "llms.txt"):
+            self.assertIn('href="https://example.com/' + name + '"', self.text(built, "index.html"))
+
+    def test_blank_sitemap_values_become_the_usual_ones(self):
+        self.page("q.md", "Title: Q\nchangefreq:\npriority:\n\n# Q\n")
+        sitemap = self.text(self.build(), "sitemap.xml")
+        self.assertRegex(sitemap, r"q\.html</loc>\s*<changefreq>monthly</changefreq>\s*<priority>0\.5</priority>")
+
+    def test_pages_from_files_with_another_extension_are_described(self):
+        self.settings(data=r".*\.(md|markdown)$")
+        self.page("x.markdown", "Title: Real\nDescription: Told\nDate: 2026-01-01\npriority: 0.9\n\n# Heading\n")
+        built = self.build()
+        described = r"(?s)<title>Real</title>.*<description>Told</description>\s*<pubDate>Thu, 01 Jan"
+        self.assertRegex(self.text(built, "rss.xml"), described)
+        self.assertIn("<priority>0.9</priority>", self.text(built, "sitemap.xml"))
+
+
+class Pages(Scaffolded):
+    def test_a_byte_order_mark_does_not_hide_the_frontmatter(self):
+        self.page("blog/bom.md", "\ufeffTitle: Marked\nDate: 2026-01-01\n\n# {{ title }}\n")
+        built = self.build("--agent-ready")
+        page = self.text(built, "blog/bom.html")
+        self.assertIn('<meta property="og:title" content="Marked">', page)
+        self.assertNotIn("Title:", page)
+        self.assertIn(">Marked</a>", self.text(built, "blog/index.html"))
+        self.assertNotIn("\ufeff", page + self.text(built, "blog/bom.md"))
+
+    def test_only_markdown_becomes_pages(self):
+        self.page("file.zip.md5", "abc  file.zip\n")
+        self.page("x.mdx", "hello\n")
+        built = self.build()
+        self.assertEqual(self.text(built, "file.zip.md5"), "abc  file.zip")
+        self.assertIn("x.mdx", built)
+        self.assertNotIn("x.html", built)
+
+    def test_a_layout_with_the_whole_stem_comes_first(self):
+        for name in ("v1.md", "v1.2.md"):
+            self.page(name, "# A\n")
+        self.page("_templates/__v1.j2", "first")
+        self.assertEqual(self.text(self.build(), "v1.2.html"), "first")
+        self.page("_templates/__v1.2.j2", "second")
+        built = self.build()
+        self.assertEqual((self.text(built, "v1.html"), self.text(built, "v1.2.html")), ("first", "second"))
+
+    def test_two_sources_of_the_same_page_are_told(self):
+        self.page("about.md", "# Markdown\n")
+        self.page("about.html", "<h1>HTML</h1>\n")
+        result = self.ssss()
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("about.html and about.md both become about.html: about.md is used", result.stderr)
+        self.assertIn("Markdown</h1>", (self.root / "site/build/about.html").read_text(encoding="utf-8"))
+
+    def test_a_pdf_without_nul_bytes_is_copied(self):
+        content = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n"
+        (self.root / "site/source/cv.pdf").write_bytes(content)
+        self.assertEqual(self.build()["cv.pdf"], content)
+
+    def test_dates_in_words_are_valid_in_the_page(self):
+        self.page("blog/d.md", "Title: D\nDate: July 29, 2026\n\n# D\n")
+        self.page("blog/e.md", "Title: E\nDate: soon\n\n# E\n")
+        built = self.build()
+        self.assertIn('<time datetime="2026-07-29">July 29, 2026</time>', self.text(built, "blog/d.html"))
+        self.assertIn("<p>soon</p>", self.text(built, "blog/e.html"))
+
+    def test_the_starter_templates_work_in_every_encoding(self):
+        for path in scaffold_directory().rglob("*"):
+            if path.is_file():
+                self.assertTrue(path.read_bytes().isascii(), path.name)
+        self.settings(encoding="latin-1")
+        page = self.build()["blog/first-post.html"].decode("latin-1")
+        self.assertIsNone(re.search("[^\x00-\x7f]", page))
+        self.assertIn("&larr; Back to blog", page)
+        self.assertRegex(page, "<title>Hello, World! &mdash; It&#39;s: &#34;mine&#34;</title>")

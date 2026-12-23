@@ -50,6 +50,15 @@ class LowerCss(unittest.TestCase):
         self.run_script()
         self.assertIn("light-dark(", self.target.read_text(encoding="utf-8"))
 
+    def test_works_in_pages_with_any_encoding(self):
+        content = "/*! \u2728 */ li:before { content: \"\\200b\" } p:before { content: \"\u00e5a\" }"
+        self.source.write_text(content, encoding="utf-8")
+        self.run_script()
+        css = self.target.read_text(encoding="utf-8")
+        self.assertTrue(css.isascii(), css)
+        self.assertIn('content:"\\200b "', css)
+        self.assertIn('content:"\\e5 a"', css)
+
     def test_dry_run_writes_nothing(self):
         result = self.run_script("--dry-run")
         self.assertEqual(result.returncode, 0, result.stderr)
