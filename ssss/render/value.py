@@ -30,10 +30,10 @@ class OutputName(Name):
 
 
 class Url(OutputName):
-    """The address of the page file."""
+    """The address of the page file, encoded so that it works as a link whatever the file is called."""
 
     def value(self):
-        return "/" + super().value()
+        return "/" + quote(super().value())
 
 
 class MarkdownName(Name):
@@ -44,7 +44,7 @@ class MarkdownName(Name):
 
 
 class MarkdownUrl(MarkdownName):
-    """The address of the Markdown copy, encoded so that it also works as a link in Markdown."""
+    """The address of the Markdown copy, encoded like the page's."""
 
     def value(self):
         return "/" + quote(super().value())
@@ -56,7 +56,7 @@ class PageUrl(Name):
     EXTENSION = application_default_output_extension()
 
     def value(self):
-        return ("/" + self.with_extension(self.EXTENSION)).removesuffix("/index" + self.EXTENSION) or "/"
+        return ("/" + quote(self.with_extension(self.EXTENSION))).removesuffix("/index" + self.EXTENSION) or "/"
 
 
 class CleanPageUrl(PageUrl):

@@ -3,7 +3,6 @@
 
 import os
 from pathlib import Path
-from urllib.parse import quote
 
 from ssss.common.application.variables import application_default_data, application_default_encoding
 from ssss.common.md.info import parse_date, read_meta
@@ -63,6 +62,6 @@ def _post(md_file, route, name, encoding) -> dict:
     published = route.published(name)
     meta = read_meta(md_file, encoding)
     meta.setdefault("title", md_file.stem.replace("-", " ").title())
-    meta["url"] = quote(Url(published).value())
-    meta["page_url"] = quote(route.page_url(published))
+    meta["url"] = Url(published).value()
+    meta["page_url"] = route.page_url(published)
     return meta

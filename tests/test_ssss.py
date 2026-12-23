@@ -6,7 +6,9 @@ import re
 import stat
 import subprocess
 from datetime import date
+from html import unescape
 from os import unlink
+from urllib.parse import unquote, urlsplit
 
 import yaml
 
@@ -771,6 +773,58 @@ def test_ssss_build_gives_the_same_address_to_listings_and_special_files():
         assert addresses.pop("blog/index.html") == {post}
         for name, listed in addresses.items():
             assert listed == {"/", "/blog", post}, name
+
+
+def built_file(address):
+    """The file a web server has at an address of the site, or None."""
+    parts = urlsplit(unescape(address))
+    path = "site/build" + unquote(parts.path)
+    if os.path.isdir(path):
+        path = os.path.join(path, "index.html")
+    return None if parts.query or parts.fragment or not os.path.isfile(path) else os.path.relpath(path, "site/build")
+
+
+def test_ssss_build_gives_pages_with_any_name_an_address_that_works():
+    run_ssss("--scaffold")
+    odd = ["what?", "c#1", "100%", "å b", 'R&D "x"', "it's <new>"]
+    for name in odd:
+        with open("site/source/blog/" + name + ".md", "w", encoding="utf-8") as f:
+            f.write("Title: Odd\n\n# Odd\n")
+    output, returncode = run_ssss()
+
+    pages = {"blog/" + name + ".html" for name in [*odd, "index", "first-post"]} | {"index.html"}
+    own = {page: built_file(address) for page, address in canonical_addresses().items()}
+    listed = {}
+    for name, pattern in (("sitemap.xml", "<loc>http://localhost:8000(.*?)</loc>"),
+                          ("rss.xml", "<link>http://localhost:8000(/.*?)</link>"),
+                          ("llms.txt", r"\]\(http://localhost:8000(.*?)\)\n")):
+        with open("site/build/" + name, "r", encoding="utf-8") as f:
+            listed[name] = {built_file(address) for address in re.findall(pattern, f.read())}
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0, output
+    assert own == {page: page for page in pages}
+    for name, found in listed.items():
+        assert found == pages, name
+
+
+def test_ssss_build_accepts_directories_named_like_pages():
+    run_ssss("--scaffold")
+    set_blog_url("/news.html")
+    os.makedirs("site/source/old.html")
+    with open("site/source/old.html/page.md", "w", encoding="utf-8") as f:
+        f.write("# Page\n")
+    for flags in ((), ("--agent-ready",)):
+        output, returncode = run_ssss(*flags)
+        assert returncode == 0, output
+        with open("site/build/sitemap.xml", "r", encoding="utf-8") as f:
+            found = set(re.findall("<loc>http://localhost:8000(.*?)</loc>", f.read()))
+        assert found == {"/index.html", "/news.html/index.html", "/news.html/first-post.html", "/old.html/page.html"}
+
+    unlink("ssss.yml")
+    make_empty("site", True)
 
 
 def set_blog_url(url):

@@ -62,7 +62,7 @@ def generate_special_files(config, copies=frozenset()):
         site_url = site_url.rstrip("/")
 
     pages = []
-    for html_file in sorted(outpath.glob("**/*.html")):
+    for html_file in sorted(filter(Path.is_file, outpath.glob("**/*.html"))):
         rel_path = html_file.relative_to(outpath)
         url_path = Url(rel_path).value()
         content = html_file.read_text(encoding=encoding)
