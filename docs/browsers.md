@@ -5,7 +5,7 @@ ones are listed in [`.browserslistrc`](../.browserslistrc).
 
 | Browser | Versions |
 |---|---|
-| Chrome, Edge, Opera, Vivaldi | The current ones |
+| Chrome, Edge, Opera, Vivaldi | The current ones, also on Android |
 | Firefox, Zen | The current ones, and Firefox ESR 115 for older Windows and macOS |
 | Safari and other WebKit browsers | 15.6 and later, also on iOS |
 | Ladybird | The current alpha |
@@ -20,5 +20,17 @@ A few things can't be rewritten, and are plainer in Firefox ESR 115. The scaffol
 - floating labels, unless they have the class `has-float-label`
 - animated popovers and dialogs
 
-Chromium, Firefox, WebKit, Ladybird and Lynx are tested. Edge, Opera, Vivaldi and Zen use the same engines and are not
-tested on their own.
+## How it is tested
+
+The workflow `browsers.yml` opens a new site in Chrome (also on Android), Edge, Opera, Firefox, Firefox ESR 115, Safari,
+Ladybird and Lynx, when the scaffold changes and every week. It uses [Selenium](https://www.selenium.dev), and compares
+the colours of both themes, the layout and the headings. Vivaldi and Zen use the same engines as Chrome and Firefox, and
+are not tested on their own. Neither are Safari 15 and 16, which can't be installed there: a WebKit from the same time as
+Safari 15.4 was tried by hand when the stylesheet was first rewritten.
+
+Check a site of your own the same way:
+
+```bash
+poetry install --with browsers
+poetry run scripts/check-browser --dir site/build --browser firefox
+```
