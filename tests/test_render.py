@@ -14,6 +14,8 @@ from ssss.render.site import Site
 from ssss.render.specification import Binary, Matching, Visible
 from ssss.render.value import CleanPageUrl, MarkdownUrl, Name, OutputName, PageUrl, Url
 
+NAME_THAT_IS_NOT_UTF_8 = "caf\udce9.md"
+
 
 class Held(Value):
     def __init__(self, held):
@@ -88,7 +90,7 @@ class Values(unittest.TestCase):
     def test_addresses_are_encoded(self):
         for name, address in (("blog/what?.md", "/blog/what%3F"), ("c#1.md", "/c%231"), ("100%.md", "/100%25"),
                               ("å b.md", "/%C3%A5%20b"), ('R&D "x".md', "/R%26D%20%22x%22"),
-                              ("caf\udce9.md", "/caf%E9")):  # a name that isn't UTF-8, as Python reads it
+                              (NAME_THAT_IS_NOT_UTF_8, "/caf%E9")):
             self.assertEqual(Url(name).value(), address + ".html")
             self.assertEqual(PageUrl(name).value(), address + ".html")
             self.assertEqual(CleanPageUrl(name).value(), address)

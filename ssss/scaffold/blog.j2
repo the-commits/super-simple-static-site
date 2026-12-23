@@ -1,7 +1,6 @@
 {% extends "_templates/base.html" %}
 {% block content %}
 {% if date %}
-  {# Individual blog post #}
   <article>
     <header>
       <p><time datetime="{{ date }}">{{ date }}</time></p>
@@ -10,7 +9,6 @@
   </article>
   <p><a href="{{ blog_url }}">← Back to blog</a></p>
 {% else %}
-  {# Blog index #}
   {{ content }}
 {% endif %}
 {% endblock %}

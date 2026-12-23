@@ -164,9 +164,9 @@ class Application(Arguments):
             raise NotImplementedError
 
     def set_config(self):
-        # Read before the empty values are dropped: False is a choice here.
-        followlinks = self.data.get("followlinks")
-        self.config["followlinks"] = application_default_followlinks() if followlinks is None else bool(followlinks)
+        chosen_followlinks = self.data.get("followlinks")
+        self.config["followlinks"] = (
+            application_default_followlinks() if chosen_followlinks is None else bool(chosen_followlinks))
         self.data = {k: v for k, v in self.data.items() if v}
         self.config["searchpath"] = get_full_path(
             self.data.get("source", application_default_source())

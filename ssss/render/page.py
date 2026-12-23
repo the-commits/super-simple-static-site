@@ -50,10 +50,8 @@ def _without_meta(lines) -> list:
 def _render(template, meta, data, site_variables, route, names, encoding) -> str:
     raw_content = Path(template.filename).read_text(encoding=encoding)
     engine = JinjaEngine(filters={"markdown_escape": markdown_escape}, variables=site_variables)
-    # Passed after the frontmatter so a "posts" key can't hide the helper.
-    return engine.parse(raw_content).render(
-        meta, posts=lambda directory: posts(_searchpath(template), directory, data, route, names, encoding)
-    )
+    helpers = {"posts": lambda directory: posts(_searchpath(template), directory, data, route, names, encoding)}
+    return engine.parse(raw_content).render(meta | helpers)
 
 
 def _searchpath(template) -> Path:

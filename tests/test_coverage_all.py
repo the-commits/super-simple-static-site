@@ -172,25 +172,21 @@ class CoverageTests(unittest.TestCase):
     def test_application_data_setter_and_custom_init(self):
         sys_argv_orig = sys.argv
         try:
-            # Test line 108: existing config path
             existing_config = self.test_dir / "test_existing.yml"
             existing_config.write_text("site:\n  title: Existing\n")
             sys.argv = ["ssss", "-c", str(existing_config)]
             app_exist = Application()
             self.assertEqual(app_exist.data["site"]["title"], "Existing")
 
-            # Test line 56: find_config() when config is None
             (self.test_dir / "ssss.yml").write_text("site:\n  title: Found\n")
             sys.argv = ["ssss"]
             app_found = Application()
             self.assertEqual(app_found.data["site"]["title"], "Found")
 
-            # Test line 187: PermissionError branch in init_config
             with patch("ssss.configuration.application.have_write_permission", return_value=False):
                 with self.assertRaises(PermissionError):
                     app_exist.init_config()
 
-            # Test line 140 NotImplementedError branch in load_config
             sys.argv = ["ssss", "--scaffold", "-c", "test_custom.yml"]
             with patch("ssss.configuration.application.confirm_overwrite", return_value=True):
                 app = Application()
