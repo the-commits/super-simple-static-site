@@ -154,6 +154,7 @@ Files are read and pages written in UTF-8, or in the `encoding` in `ssss.yml`, e
 
 ssss has a local copy of [Blades CSS](https://github.com/open-sveti/blades). It works in all [maintained browsers](docs/browsers.md).
 [Breadcrumbs](docs/breadcrumbs.md) can be turned on for the whole site, and off for single pages.
+Posts with `Topics: Rust, The web` in their front matter get [pages that list each topic](docs/topics.md).
 
 ### Template variables
 

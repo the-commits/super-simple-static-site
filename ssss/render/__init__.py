@@ -4,7 +4,7 @@
 from .contract import Engine, Route, Rule, Specification, Value
 from .engine import JinjaEngine
 from .listing import posts
-from .page import find_template, variables
+from .page import find_template
 from .route import BlogRoute
 from .rule import CopyRule, MarkdownRule, PlainRule
 from .site import Site

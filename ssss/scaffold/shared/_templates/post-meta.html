@@ -1,5 +1,12 @@
-{%- if date %}
+{%- if date or page_topics %}
 <p class="post-meta">
-  {% if date | iso_date %}<time datetime="{{ date | iso_date }}">{{ date | e }}</time>{% else %}<span>{{ date | e }}</span>{% endif %}
+  {%- if date | iso_date %}
+  <time datetime="{{ date | iso_date }}">{{ date | e }}</time>
+  {%- elif date %}
+  <span>{{ date | e }}</span>
+  {%- endif %}
+  {%- for topic in page_topics %}
+  <a class="topic" rel="tag" href="{{ topic.url }}">{{ topic.title | e }}</a>
+  {%- endfor %}
 </p>
 {%- endif %}

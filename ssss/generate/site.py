@@ -16,6 +16,7 @@ from ssss.common.md.info import one_line, read_text, rss_date, title_from_name
 from ssss.generate.agents import CATALOG, content_signal, generate_agent_files
 from ssss.render import BlogRoute, JinjaEngine, MarkdownName, MarkdownUrl, Site, Url
 from ssss.render.engine import errors_that_name
+from ssss.render.topics import topic_titles
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ ROBOTS = ("User-agent: *\n{% if signal %}Content-Signal: {{ signal }}\n{% endif 
 
 def build(config):
     site = bake(config)
-    generate_special_files(config, site.copies, meta_of_built=site.meta_of_built)
+    generate_special_files(config, site.copies, meta_of_built=site.meta_of_built, generated=site.generated_pages)
 
 
 def bake(config):
@@ -44,7 +45,7 @@ def bake(config):
     return site
 
 
-def generate_special_files(config, copies=frozenset(), *, meta_of_built):
+def generate_special_files(config, copies=frozenset(), *, meta_of_built, generated=frozenset()):
     cfg_dict = config.config if hasattr(config, "config") else config
 
     outpath = Path(cfg_dict.get("outpath", "site/build"))
@@ -80,8 +81,9 @@ def generate_special_files(config, copies=frozenset(), *, meta_of_built):
 
     if not left_out["no_feed"]:
         template = _get_template_content(searchpath, "rss.xml.j2", encoding)
+        written = [page for page in pages if page["file"] not in generated]
         for name in ("rss.xml", "feed.xml"):
-            write(name, xml_engine, "rss.xml.j2", template, pages=pages, posts=pages, title=site_texts["title"],
+            write(name, xml_engine, "rss.xml.j2", template, pages=written, posts=written, title=site_texts["title"],
                   description=site_texts["description"], language=site_globals.get("language") or "en", finish=_with_rss_dates)
 
     if not left_out["no_llm"]:
@@ -116,8 +118,11 @@ def _pages(outpath, route, encoding, copies, site_description, meta_of_built) ->
         rel_path = html_file.relative_to(outpath)
         url_path = Url(rel_path).value()
         content = html_file.read_text(encoding=encoding)
-        meta = {key: one_line(value) for key, value in meta_of_built(rel_path.as_posix()).items()}
+        own_meta = meta_of_built(rel_path.as_posix())
+        meta = {key: one_line(value) for key, value in own_meta.items()}
         pages.append({
+            "file": rel_path.as_posix(),
+            "topics": topic_titles(own_meta.get("topics")),
             "url": url_path,
             "markdown_url": MarkdownUrl(rel_path).value() if MarkdownName(rel_path).value() in copies else None,
             "page_url": route.page_url(rel_path),

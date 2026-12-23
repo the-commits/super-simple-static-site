@@ -6,13 +6,16 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
-from types import SimpleNamespace
 
 import markdown
 
 from ssss.common.md.info import iso_date, markdown_escape, parse_date, read_meta
 from ssss.render.listing import posts
-from ssss.render.page import variables
+from ssss.render.page import markdown_text, to_html
+
+
+def variables(path, helpers=None) -> dict:
+    return read_meta(path) | {"content": to_html(markdown_text(path, "utf-8", {}, helpers or {}))}
 
 
 class Variables(unittest.TestCase):
@@ -20,7 +23,7 @@ class Variables(unittest.TestCase):
         path = "/tmp/test_ssss_variables.md"
         with open(path, "w") as f:
             f.write(content)
-        return SimpleNamespace(filename=path)
+        return path
 
     def tearDown(self):
         path = "/tmp/test_ssss_variables.md"
@@ -84,6 +87,9 @@ class Posts(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def listed(self, path):
+        return variables(path, {"posts": lambda directory: posts(self.root, directory)})
+
     def test_posts_reads_meta_sorted_newest_first(self):
         result = posts(self.root, "blog")
         self.assertEqual([p["title"] for p in result], ["Newer", "Older", "No Date"])
@@ -95,12 +101,6 @@ class Posts(unittest.TestCase):
     def test_posts_skips_files_not_matching_data_pattern(self):
         result = posts(self.root, "blog", r"blog/(?!older).*\.md")
         self.assertEqual([p["title"] for p in result], ["Newer", "No Date"])
-
-    def test_variables_passes_data_pattern_to_posts(self):
-        template = SimpleNamespace(filename=str(self.root / "blog" / "index.md"), name="blog/index.md")
-        content = variables(template, data=r"blog/(index|older)\.md")["content"]
-        self.assertIn("<li>Older 2026-01-01</li>", content)
-        self.assertNotIn("Newer", content)
 
     def test_posts_missing_directory_raises(self):
         with self.assertRaises(FileNotFoundError):
@@ -126,28 +126,16 @@ class Posts(unittest.TestCase):
         self.assertEqual(posts(self.root, "blog", names=[]), [])
 
     def test_variables_exposes_posts_function(self):
-        template = SimpleNamespace(filename=str(self.root / "blog" / "index.md"), name="blog/index.md")
-        content = variables(template)["content"]
+        content = self.listed(self.root / "blog" / "index.md")["content"]
         self.assertIn("<li>Newer 2026-11-01</li>\n<li>Older 2026-01-01</li>", content)
         self.assertNotIn("Draft", content)
 
     def test_posts_frontmatter_key_does_not_hide_posts_function(self):
         index = self.root / "blog" / "index.md"
         index.write_text("Posts: 10\n" + index.read_text())
-        template = SimpleNamespace(filename=str(index), name="blog/index.md")
-        result = variables(template)
+        result = self.listed(index)
         self.assertEqual(result["posts"], "10")
         self.assertIn("<li>Newer 2026-11-01</li>", result["content"])
-
-    def test_variables_posts_without_template_name_raises(self):
-        template = SimpleNamespace(filename=str(self.root / "blog" / "index.md"))
-        with self.assertRaises(ValueError):
-            variables(template)
-
-    def test_variables_posts_resolves_source_root_for_top_level_page(self):
-        (self.root / "index.md").write_text("{% for post in posts('blog') -%}\n- {{ post.url }}\n{% endfor %}\n")
-        template = SimpleNamespace(filename=str(self.root / "index.md"), name="index.md")
-        self.assertIn("<li>/blog/newer.html</li>", variables(template)["content"])
 
 
 class ParseDate(unittest.TestCase):
@@ -238,8 +226,7 @@ class MarkdownEscape(unittest.TestCase):
                 "- [{{ post.title | markdown_escape }}]({{ post.url }})\n"
                 "{% endfor %}\n"
             )
-            template = SimpleNamespace(filename=str(blog / "index.md"), name="blog/index.md")
-            content = variables(template)["content"]
+            content = variables(blog / "index.md", {"posts": lambda directory: posts(root, directory)})["content"]
         self.assertIn('<li><a href="/blog/arrays.html">Arrays [part 1]</a></li>', content)
         self.assertIn('<li><a href="/blog/my%20args.html">Using *args &amp; &lt;kwargs&gt;</a></li>', content)
 

@@ -38,7 +38,7 @@ class Contract(unittest.TestCase):
             lambda: Rule().is_satisfied_by("index.md"),
             lambda: Rule().render(None, None),
             lambda: Rule().output("index.md"),
-            lambda: Rule().meta("index.md", "utf-8"),
+            lambda: Rule().meta(None, "index.md"),
             lambda: Route().published("index.md"),
             lambda: Route().source("index.md"),
             lambda: Route().page_url("index.md"),
@@ -186,7 +186,7 @@ class SiteDirectory(SourceDirectory):
 
 class Rules(SiteDirectory):
     def render(self, rule, name):
-        rule.render(self.site(), name)
+        rule.render(self.site(rules=[rule]), name)
 
     def test_markdown_rule_accepts_names_matching_its_pattern(self):
         rule = MarkdownRule(r".*\.md")
@@ -276,7 +276,7 @@ class Sites(SiteDirectory):
 class Layouts(SiteDirectory):
     def layout(self, name):
         site = self.site()
-        return find_template(site, site.get_template(name))
+        return find_template(site, name)
 
     def test_page_without_a_layout_gets_the_default(self):
         self.assertEqual(self.layout("index.md"), "_templates/default.j2")

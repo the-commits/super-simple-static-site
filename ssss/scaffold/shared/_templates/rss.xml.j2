@@ -13,6 +13,9 @@
       <guid>{{ url | e }}{{ post.url | e }}</guid>
       <description>{{ post.description | default(post.content) | e }}</description>
       {% if post.date %}<pubDate>{{ post.date | e }}</pubDate>{% endif %}
+      {%- for topic in post.topics %}
+      <category>{{ topic | e }}</category>
+      {%- endfor %}
     </item>
     {% endfor %}
   </channel>

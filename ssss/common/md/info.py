@@ -32,8 +32,12 @@ def read_meta(path, encoding=application_default_encoding()) -> dict:
     Only the header (up to the first blank line, where the ``meta`` extension
     stops) is read and parsed, not the body.
     """
+    return meta_of(_read_header(path, encoding))
+
+
+def meta_of(text) -> dict:
     meta_md = markdown.Markdown(extensions=["meta"])
-    meta_md.convert(_read_header(path, encoding))
+    meta_md.convert(text)
 
     meta = dict(meta_md.Meta)
     for key, value in meta.items():
