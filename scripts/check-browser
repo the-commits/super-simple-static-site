@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from browsers.android import share_port
+from browsers.colors import theme_colors
+from browsers.look import SCRIPT, problems
+from browsers.lynx import read_text
+from browsers.serve import pages, serve
+
+BROWSERS = ("android", "chrome", "edge", "firefox", "ladybird", "lynx", "opera", "safari")
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(
+        description="Open every page of a built site in a browser, and check its colors, layout, heading and files.")
+    parser.add_argument("--dir", required=True, type=Path, help="the built site, e.g. site/build")
+    parser.add_argument("--browser", required=True, choices=BROWSERS,
+                        help="android is Chrome on a device connected with adb")
+    parser.add_argument("--binary", help="the browser's program (default: the installed one)")
+    parser.add_argument("--driver", help="the browser's WebDriver program (default: found by Selenium)")
+    parser.add_argument("--stylesheet", type=Path, help="where the theme colors are (default: static/css/blades.min.css in --dir)")
+    parser.add_argument("--size", default="1280x900", help="the window, WIDTHxHEIGHT (default: %(default)s; not on Android)")
+    parser.add_argument("--screenshots", type=Path, help="directory for a picture of every page in both themes")
+    parser.add_argument("--dry-run", action="store_true", help="only tell what would be opened")
+    return parser.parse_args()
+
+
+def check_text(site, args, names):
+    for name in names:
+        html = (args.dir / (name.lstrip("/") + ("index.html" if name.endswith("/") else ""))).read_text(encoding="utf-8")
+        heading = re.search(r"<h1[^>]*>([^<]*)", html)
+        text = read_text(args.binary or "lynx", site.url + name)
+        yield name, [] if heading and heading.group(1).strip() in text else ["the heading is not shown"]
+
+
+def check_graphics(site, args, names):
+    from browsers.webdriver import session
+
+    colors = theme_colors((args.stylesheet or args.dir / "static/css/blades.min.css").read_text(encoding="utf-8"))
+    with session(args.browser, args.binary, args.driver) as (browser, dark_system):
+        print(browser.capabilities.get("browserName"), browser.capabilities.get("browserVersion"))
+        if args.browser == "android":
+            share_port(site.server_address[1])
+        else:
+            browser.set_window_size(*map(int, args.size.split("x")))
+        for name in names:
+            browser.get(site.url + name)
+            yield name, problems(browser.execute_script(SCRIPT), colors, dark_system)
+            if args.screenshots:
+                save_screenshots(browser, args.screenshots, name)
+
+
+def save_screenshots(browser, directory, name):
+    directory.mkdir(parents=True, exist_ok=True)
+    for theme in ("light", "dark"):
+        browser.execute_script("document.documentElement.dataset.theme = arguments[0]", theme)
+        browser.save_screenshot(str(directory / ((name.strip("/").replace("/", "_") or "index") + "-" + theme + ".png")))
+
+
+def main():
+    args = parse_arguments()
+    names = pages(args.dir)
+    if not names:
+        sys.exit(str(args.dir) + " has no pages")
+    if args.dry_run:
+        return print("would open", len(names), "pages in", args.browser)
+    check = check_text if args.browser == "lynx" else check_graphics
+    try:
+        with serve(args.dir) as site:
+            found = [f"{name}: {problem}" for name, wrong in check(site, args, names) for problem in wrong]
+            found += [f"{path}: the file is missing" for path in site.missing]
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(args.browser + ": " + str(error))
+    print(*found, f"{len(names)} pages in {args.browser}, {len(found)} problems", sep="\n")
+    sys.exit(1 if found else 0)
+
+
+if __name__ == "__main__":
+    main()

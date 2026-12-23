@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+SCRIPTS = Path(__file__).parent.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+from browsers.colors import theme_colors  # noqa: E402
+from browsers.look import problems  # noqa: E402
+from browsers.serve import pages, serve  # noqa: E402
+
+LIGHT = ("rgb(255, 255, 255)", "rgb(55, 60, 68)", "rgb(1, 114, 173)")
+DARK = ("rgb(19, 23, 31)", "rgb(194, 199, 208)", "rgb(1, 170, 255)")
+COLORS = {"light": LIGHT, "dark": DARK}
+
+
+class ThemeColors(unittest.TestCase):
+    def test_reads_new_and_rewritten_stylesheets(self):
+        new = "a{--pico-background-color:light-dark(#fff,#13171f);--pico-color:light-dark(#373c44,#c2c7d0);" \
+              "--pico-primary:light-dark(#0172ad,#01aaff)}"
+        old = new.replace("light-dark(#fff,#13171f)", "var(--lightningcss-light,#fff)var(--lightningcss-dark,#13171f)")
+        old = old.replace("light-dark(#373c44,#c2c7d0)", "var(--lightningcss-light,#373c44)var(--lightningcss-dark,#c2c7d0)")
+        old = old.replace("light-dark(#0172ad,#01aaff)", "var(--lightningcss-light,#0172ad)var(--lightningcss-dark,#01aaff)")
+        self.assertEqual(theme_colors(new), COLORS)
+        self.assertEqual(theme_colors(old), COLORS)
+
+    def test_refuses_a_stylesheet_without_them(self):
+        with self.assertRaises(ValueError):
+            theme_colors("a{color:red}")
+
+
+class Problems(unittest.TestCase):
+    look = {"light": LIGHT, "dark": DARK, "system": DARK[0], "padding": "20px", "width": "1200px", "heading": "Hi",
+            "window": 1280, "content": 1280}
+
+    def found(self, dark_system=True, **changes):
+        return problems(self.look | changes, COLORS, dark_system)
+
+    def test_none_when_everything_is_as_expected(self):
+        self.assertEqual(self.found(), [])
+
+    def test_tells_what_is_wrong(self):
+        self.assertIn("dark theme", self.found(dark=LIGHT)[0])
+        self.assertIn("system", self.found(system=LIGHT[0])[0])
+        self.assertIn("space", self.found(padding="0px")[0])
+        self.assertIn("width", self.found(width="none")[0])
+        self.assertIn("heading", self.found(heading="")[0])
+
+    def test_a_phone_needs_no_largest_width_but_everything_must_fit(self):
+        self.assertEqual(self.found(width="none", window=400, content=400), [])
+        self.assertIn("sideways", self.found(width="none", window=400, content=700)[0])
+
+    def test_expects_light_when_the_system_is_not_dark(self):
+        self.assertEqual(self.found(dark_system=False, system=LIGHT[0]), [])
+
+    def test_checks_the_link_color_of_pages_with_links(self):
+        self.assertEqual(self.found(light=[*LIGHT[:2], None]), [])
+        self.assertIn("light theme", self.found(light=[*LIGHT[:2], DARK[2]])[0])
+
+    def test_accepts_colors_in_lists_as_browsers_give_them(self):
+        self.assertEqual(self.found(light=list(LIGHT)), [])
+
+
+class BuiltSite(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        (self.root / "blog").mkdir()
+        for name in ("index.html", "blog/index.html", "blog/post.html"):
+            (self.root / name).write_text("<h1>Hello there</h1>", encoding="utf-8")
+
+
+class Serve(BuiltSite):
+    def test_lists_the_pages(self):
+        self.assertEqual(pages(self.root), ["/", "/blog/", "/blog/post.html"])
+
+    def test_serves_files_and_remembers_what_was_missing(self):
+        with serve(self.root) as site:
+            self.assertIn(b"Hello", urlopen(site.url + "/blog/").read())
+            for path in ("/gone.css", "/favicon.ico"):
+                with self.assertRaises(HTTPError):
+                    urlopen(site.url + path)
+            self.assertEqual(site.missing, ["/gone.css"])
+
+
+class CheckBrowser(BuiltSite):
+    def run_script(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPTS / "check-browser"), *args], capture_output=True, text=True)
+
+    def lynx(self, text):
+        binary = self.root / "lynx"
+        binary.write_text("#!/bin/sh\necho '" + text + "'\n", encoding="utf-8")
+        binary.chmod(0o755)
+        return self.run_script("--dir", str(self.root), "--browser", "lynx", "--binary", str(binary))
+
+    def test_a_text_browser_must_show_the_heading(self):
+        result = self.lynx("Hello there")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("3 pages", result.stdout)
+        result = self.lynx("Something else")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("heading", result.stdout)
+
+    def test_reports_what_it_cannot_use(self):
+        self.assertEqual(self.run_script("--dir", str(self.root), "--browser", "netscape").returncode, 2)
+        self.assertEqual(self.run_script("--dir", str(self.root / "none"), "--browser", "lynx").returncode, 1)
+        result = self.run_script("--dir", str(self.root), "--browser", "lynx", "--binary", "/does/not/exist")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_dry_run_only_tells_the_plan(self):
+        result = self.run_script("--dir", str(self.root), "--browser", "safari", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("would open 3 pages in safari", result.stdout)
