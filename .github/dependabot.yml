@@ -8,7 +8,9 @@ updates:
       prefix: "build"
       include: "scope"
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "daily"
     commit-message:

@@ -1,5 +1,5 @@
 # Opens a new site from --scaffold in every browser that docs/browsers.md promises.
-# Weekly too, because the browsers change even when this repository doesn't.
+# Weekly too, because the browsers change even when this repository doesn't. Safari has a workflow of its own.
 
 name: Browsers
 
@@ -9,7 +9,9 @@ on:
       - main
     paths:
       - ".browserslistrc"
+      - ".github/actions/new-site/**"
       - ".github/workflows/browsers.yml"
+      - ".github/workflows/safari.yml"
       - "poetry.lock"
       - "scripts/browsers/**"
       - "scripts/check-browser"
@@ -24,7 +26,7 @@ permissions:
 jobs:
   check:
     name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -48,10 +50,6 @@ jobs:
               echo "deb [signed-by=/usr/share/keyrings/opera.gpg] https://deb.opera.com/opera-stable/ stable non-free" | sudo tee /etc/apt/sources.list.d/opera.list
               sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq opera-stable gsettings-desktop-schemas
             options: --binary "$(readlink -f "$(command -v opera)")"
-          - name: Safari
-            browser: safari
-            os: macos-latest
-            setup: sudo safaridriver --enable
           - name: Lynx
             browser: lynx
             setup: sudo apt-get update -q && sudo apt-get install -yq lynx
@@ -64,21 +62,12 @@ jobs:
             options: --driver /opt/ladybird/bin/ladybird-driver
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version-file: .python-version
-      - name: Install ssss
-        run: |
-          python -m pip install poetry
-          poetry install --with browsers
+      - uses: ./.github/actions/new-site
       - name: Let the browsers use their sandbox
-        if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Install the browser
         if: matrix.setup
         run: ${{ matrix.setup }}
-      - name: Build a new site
-        run: poetry run ssss --scaffold --config "$RUNNER_TEMP/ssss.yml"
       - name: Check it
         run: poetry run scripts/check-browser --dir site/build --browser ${{ matrix.browser }} --screenshots pictures --log pictures/browser.log ${{ matrix.options }}
       - name: Keep the pictures and the log
@@ -89,20 +78,26 @@ jobs:
           path: pictures
           retention-days: 14
 
+  safari:
+    name: Start Safari
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start it on the same branch
+        # Not possible for a pull request from a fork, and nothing depends on it.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: gh workflow run safari.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+
   android:
     name: Chrome on Android
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version-file: .python-version
-      - name: Install ssss
-        run: |
-          python -m pip install poetry
-          poetry install --with browsers
-      - name: Build a new site
-        run: poetry run ssss --scaffold --config "$RUNNER_TEMP/ssss.yml"
+      - uses: ./.github/actions/new-site
       - name: Let the emulator use the processor directly
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

@@ -23,8 +23,9 @@ A few things can't be rewritten, and are plainer in Firefox ESR 115. The scaffol
 
 ## How it is tested
 
-The workflow `browsers.yml` opens a new site in Chrome (also on Android), Edge, Opera, Firefox, Firefox ESR 115, Safari,
-Ladybird and Lynx, when the scaffold changes and every week. It uses [Selenium](https://www.selenium.dev), and compares
+The workflow `browsers.yml` opens a new site in Chrome (also on Android), Edge, Opera, Firefox, Firefox ESR 115,
+Ladybird and Lynx, when the scaffold changes and every week. It also starts `safari.yml`, which does the same in Safari
+when GitHub has a Mac to spare. Safari isn't one of the checks of a pull request: look for its result under *Actions*. It uses [Selenium](https://www.selenium.dev), and compares
 the colours of both themes, the layout and the headings. Vivaldi and Zen use the same engines as Chrome and Firefox, and
 are not tested on their own. Neither are Safari 15 and 16, which can't be installed there: a WebKit from the same time as
 Safari 15.4 was tried by hand when the stylesheet was first rewritten.
