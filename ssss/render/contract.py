@@ -46,7 +46,7 @@ class Rule(Specification):
         """The name of the built file."""
         raise NotImplementedError("Must be implemented by subclass.")
 
-    def meta(self, path, encoding):
+    def meta(self, site, name):
         """What a source file says about itself."""
         raise NotImplementedError("Must be implemented by subclass.")
 

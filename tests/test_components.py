@@ -197,6 +197,11 @@ class Layouts(Scaffolded):
         self.page("page.md", "Posts: mine\n\nText\n")
         self.assertEqual(self.text(self.build(), "page.html"), "mine")
 
+    def test_a_setting_of_the_same_name_comes_first(self):
+        self.settings(site={"posts": "mine"})
+        self.page("_templates/default.j2", "{{ posts }}")
+        self.assertEqual(self.text(self.build(), "index.html"), "mine")
+
     def test_places_in_the_base_can_be_filled(self):
         self.page("_templates/__index.j2", '{% extends "_templates/base.html" %}'
                                            '{% block main_class %}container wide{% endblock %}'

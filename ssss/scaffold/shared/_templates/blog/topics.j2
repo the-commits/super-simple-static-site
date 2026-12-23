@@ -1,0 +1,7 @@
+{% extends "_templates/base.html" %}
+{% block content %}
+{% include "_templates/title.html" %}
+<div class="post-list">
+  {{ content_without_heading }}
+</div>
+{% endblock %}

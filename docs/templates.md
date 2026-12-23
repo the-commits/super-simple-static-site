@@ -16,11 +16,12 @@ ssss --customize blog.j2        # copy one to site/source/_templates/blog.j2, an
 | `default.j2` | The layout of a page |
 | `blog.j2` | The layout of a post, and of the list of posts |
 | `title.html` | The heading of every page |
-| `post-meta.html` | The date of a post |
+| `post-meta.html` | The date and [topics](topics.md) of a post |
 | `back.html` | The link from a post to the blog |
 | `footer.html` | The author, and a link to the feed |
 | `head.html` | Empty. For tags of your own at the end of every `<head>` |
 | `breadcrumbs.html` | [Breadcrumbs](breadcrumbs.md) |
+| `topic.md`, `topics.md`, `blog/topics.j2` | The pages of [topics](topics.md): their text, and their layout |
 | `sitemap.xml.j2`, `rss.xml.j2`, `llms.txt.j2` | The files that are generated in every build |
 | `static/css/blades.min.css` | [Blades CSS](https://github.com/open-sveti/blades) |
 | `static/css/ssss.css` | The variables, what they set in Blades, and the parts above |
@@ -59,6 +60,7 @@ A layout has everything that is in the page's front matter and in `site`, and:
 | `page_heading` | The first heading of the page, as HTML, or its `Title`. Empty when the heading comes after other text, or is HTML with attributes |
 | `content_without_heading` | The rest of the page |
 | `posts("blog")` | The posts in a directory, newest first |
+| `page_topics`, `all_topics()` | The [topics](topics.md) of the page, and of the blog |
 
 `base.html` has the blocks `content`, `breadcrumbs`, `footer`, `main_class` and `head_end`.
 

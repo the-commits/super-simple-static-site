@@ -4,6 +4,7 @@
 from .front_matter import front_matter
 from .info import iso_date
 from .info import markdown_escape
+from .info import meta_of
 from .info import one_line
 from .info import parse_date
 from .info import read_meta
