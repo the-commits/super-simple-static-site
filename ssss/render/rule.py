@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
-from ssss.common.md import front_matter, iso_date
+from ssss.common.md import front_matter, iso_date, read_meta
+from ssss.render.breadcrumbs import breadcrumbs
 from ssss.render.contract import Rule
 from ssss.render.page import body, find_template, variables
 from ssss.render.specification import Binary, Matching
@@ -15,16 +16,23 @@ class MarkdownRule(Matching, Rule):
         super().__init__(pattern)
         self.__pattern = pattern
 
+    def output(self, published):
+        return OutputName(published)
+
+    def meta(self, path, encoding):
+        return read_meta(path, encoding)
+
     def render(self, site, name):
         template = site.get_template(name)
         published = site.route.published(name)
         source = (template, self.__pattern, site.variables, site.route, site.names, site.encoding)
         context = variables(*source)
         context["page_url"] = site.route.page_url(published)
+        context["breadcrumbs"] = breadcrumbs(site, name, context)
         if site.agent_ready and not self.__is_taken(MarkdownName(published), site, name):
             context["markdown_url"] = MarkdownUrl(published).value()
             site.write_copy(MarkdownName(published), _described(context, site.variables) + "\n" + body(*source))
-        site.write(OutputName(published), site.get_template(find_template(site, template)), context)
+        site.write(self.output(published), site.get_template(find_template(site, template)), context)
 
     def __is_taken(self, copy, site, name) -> bool:
         """Another source file, which isn't a page, is published under the same name."""
@@ -41,18 +49,28 @@ def _described(page, site) -> str:
     })
 
 
-class CopyRule(Binary, Rule):
+class _KeptRule(Rule):
+    """A file that isn't a page keeps its name, and says nothing about itself."""
+
+    def output(self, published):
+        return Name(published)
+
+    def meta(self, path, encoding):
+        return {}
+
+
+class CopyRule(Binary, _KeptRule):
     """A binary file is copied unchanged, e.g. an image."""
 
     def render(self, site, name):
-        site.copy(name, Name(site.route.published(name)))
+        site.copy(name, self.output(site.route.published(name)))
 
 
-class PlainRule(Rule):
+class PlainRule(_KeptRule):
     """Any text file is rendered as itself, e.g. a stylesheet."""
 
     def is_satisfied_by(self, name):
         return True
 
     def render(self, site, name):
-        site.write(Name(site.route.published(name)), site.get_template(name), {})
+        site.write(self.output(site.route.published(name)), site.get_template(name), {"breadcrumbs": []})

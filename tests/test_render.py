@@ -35,6 +35,8 @@ class Contract(unittest.TestCase):
             lambda: Specification().is_satisfied_by("index.md"),
             lambda: Rule().is_satisfied_by("index.md"),
             lambda: Rule().render(None, None),
+            lambda: Rule().output("index.md"),
+            lambda: Rule().meta("index.md", "utf-8"),
             lambda: Route().published("index.md"),
             lambda: Route().source("index.md"),
             lambda: Route().page_url("index.md"),

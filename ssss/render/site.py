@@ -25,6 +25,7 @@ class Site:
         self.route = config["route"]
         self.agent_ready = config["agent_ready"]
         self.copies = set()
+        self.__meta = {}
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__engine = engine
 
@@ -37,6 +38,17 @@ class Site:
     def sources(self):
         """The source file behind each published name."""
         return {self.route.published(name): name for name in self.__visible()}
+
+    @cached_property
+    def built(self):
+        """The source file behind each built one."""
+        return {self.__rule(name).output(self.route.published(name)).value(): name for name in self.__visible()}
+
+    def meta(self, name):
+        """What a source file says about itself, e.g. its title. Read once, because every page below an index asks for it."""
+        if name not in self.__meta:
+            self.__meta[name] = self.__rule(name).meta(os.path.join(self.searchpath, name), self.encoding)
+        return self.__meta[name]
 
     def render(self):
         for name in self.__visible():

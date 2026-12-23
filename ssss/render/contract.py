@@ -42,6 +42,14 @@ class Route:
 class Rule(Specification):
     """A specification that knows how to render what satisfies it."""
 
+    def output(self, published):
+        """The name of the built file."""
+        raise NotImplementedError("Must be implemented by subclass.")
+
+    def meta(self, path, encoding):
+        """What a source file says about itself."""
+        raise NotImplementedError("Must be implemented by subclass.")
+
     def render(self, site, name):
         raise NotImplementedError("Must be implemented by subclass.")
 

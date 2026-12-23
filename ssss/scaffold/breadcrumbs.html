@@ -1,0 +1,11 @@
+<nav aria-label="breadcrumb">
+  <ul style="flex-wrap: wrap; overflow-wrap: anywhere">
+    {%- for crumb in breadcrumbs %}
+    {%- if loop.last %}
+    <li><span aria-current="page">{{ crumb.title | e }}</span></li>
+    {%- else %}
+    <li><a href="{{ crumb.url }}">{{ crumb.title | e }}</a></li>
+    {%- endif %}
+    {%- endfor %}
+  </ul>
+</nav>
