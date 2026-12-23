@@ -28,7 +28,7 @@ def main():
         print(str(e))
         exit(1)
 
-    if __ssss_config__.only_creates_structure():
+    if __ssss_config__.only_creates_structure() or __ssss_config__.only_customizes():
         return
 
     try:

@@ -5,11 +5,15 @@ import logging
 import os
 import shutil
 from functools import cached_property
+from pathlib import Path
 
+from ssss.common.application.variables import application_default_output_extension, shared_directory, shared_static_files
 from ssss.common.fs.directory import create_directory_if_not_exists
 from ssss.render.engine import errors_that_name
+from ssss.render.links import is_linked, stylesheets_linked_from_page, stylesheets_linked_from_stylesheet
 from ssss.render.rule import CopyRule, PlainRule
 from ssss.render.specification import Visible
+from ssss.render.value import Name
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +64,7 @@ class Site:
             with errors_that_name(name):
                 self.__rule(name).render(self, name)
             self.__warn_if_replaced(name)
+        self.__write_shared_files_that_pages_link_to()
 
     def get_template(self, name):
         return self.__engine.get(name)
@@ -75,6 +80,19 @@ class Site:
 
     def copy(self, source, name):
         shutil.copyfile(os.path.join(self.searchpath, source), self.__output(name))
+
+    def __write_shared_files_that_pages_link_to(self):
+        links = self.__stylesheets_linked_from("*" + application_default_output_extension(), stylesheets_linked_from_page) \
+            | self.__stylesheets_linked_from("*.css", stylesheets_linked_from_stylesheet)
+        for name in shared_static_files():
+            if name not in self.sources and is_linked(name, links):
+                shutil.copyfile(shared_directory() / name, self.__output(Name(name)))
+
+    def __stylesheets_linked_from(self, files, find):
+        root = Path(self.outpath)
+        return {link for file in root.rglob(files) if file.is_file()
+                for link in find(file.read_text(encoding=self.encoding, errors="replace"),
+                                 file.relative_to(root).parent.as_posix())}
 
     def __warn_if_replaced(self, name):
         built = self.__rule(name).output(self.route.published(name)).value()

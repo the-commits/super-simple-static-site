@@ -8,7 +8,7 @@ import unittest
 from ssss.common.fs.directory import get_full_path, get_current_directory, make_empty
 from ssss.common.fs.file import find_config, write_if_not_exists, touch_if_not_exists
 from ssss.common.application import application_name
-from ssss.common.application.variables import read_scaffold_file
+from ssss.common.application.variables import read_scaffold_file, read_shared_file
 
 
 class Fullpath(unittest.TestCase):
@@ -87,76 +87,76 @@ if __name__ == "__main__":
 
 class ReadScaffoldFile(unittest.TestCase):
     def test_read_scaffold_base_html_returns_string(self):
-        content = read_scaffold_file("base.html")
+        content = read_shared_file("_templates/base.html")
         self.assertIsInstance(content, str)
         self.assertIn("<!doctype html>", content)
 
     def test_read_scaffold_base_html_has_og_meta(self):
-        content = read_scaffold_file("base.html")
+        content = read_shared_file("_templates/base.html")
         self.assertIn('property="og:title"', content)
         self.assertIn('property="og:description"', content)
         self.assertIn('property="og:url"', content)
 
     def test_read_scaffold_base_html_has_twitter_meta(self):
-        content = read_scaffold_file("base.html")
+        content = read_shared_file("_templates/base.html")
         self.assertIn('name="twitter:card"', content)
         self.assertIn('name="twitter:title"', content)
 
     def test_read_scaffold_base_html_has_canonical(self):
-        content = read_scaffold_file("base.html")
+        content = read_shared_file("_templates/base.html")
         self.assertIn('rel="canonical"', content)
 
     def test_read_scaffold_base_html_has_color_scheme(self):
-        content = read_scaffold_file("base.html")
+        content = read_shared_file("_templates/base.html")
         self.assertIn('name="color-scheme"', content)
 
     def test_read_scaffold_base_html_loads_no_stylesheet_from_another_host(self):
-        content = read_scaffold_file("base.html")
+        content = read_shared_file("_templates/base.html")
         self.assertNotRegex(content, r'rel="stylesheet" href="(https?:)?//')
 
     def test_read_scaffold_blades_css_keeps_the_space_around_landmarks(self):
         rule = ":is(header,main,footer){padding-block:var(--pico-block-spacing-vertical)}"
-        self.assertTrue(rule in read_scaffold_file("blades.min.css"), "missing: " + rule)
+        self.assertTrue(rule in read_shared_file("static/css/blades.min.css"), "missing: " + rule)
 
     def test_read_scaffold_base_html_only_corrects_how_inline_code_breaks_lines(self):
-        content = read_scaffold_file("base.html")
+        content = read_shared_file("_templates/base.html")
         self.assertEqual(["code, kbd, samp, var { display: inline }"], re.findall(r"<style>(.*?)</style>", content))
         self.assertLess(content.index('rel="stylesheet"'), content.index("<style>"))
 
     def test_read_scaffold_blades_css_still_needs_the_correction_of_inline_code(self):
-        blades = read_scaffold_file("blades.min.css")
+        blades = read_shared_file("static/css/blades.min.css")
         needs_correction = "code,var,kbd,samp{padding:.375rem;display:inline-block}" in blades
         self.assertTrue(needs_correction, "Blades has changed the rule: is the style in base.html still needed?")
 
     def test_read_scaffold_default_j2_returns_string(self):
-        content = read_scaffold_file("default.j2")
+        content = read_shared_file("_templates/default.j2")
         self.assertIsInstance(content, str)
         self.assertIn("{% block content %}", content)
 
     def test_read_scaffold_index_md_has_welcome(self):
-        content = read_scaffold_file("index.md")
+        content = read_scaffold_file("content/index.md")
         self.assertIsInstance(content, str)
         self.assertIn("Welcome to your ssss-site", content)
 
     def test_read_scaffold_base_html_has_rss_link(self):
-        content = read_scaffold_file("base.html")
+        content = read_shared_file("_templates/base.html")
         self.assertIn('type="application/rss+xml"', content)
 
     def test_read_scaffold_base_html_has_sitemap_link(self):
-        content = read_scaffold_file("base.html")
+        content = read_shared_file("_templates/base.html")
         self.assertIn('rel="sitemap"', content)
 
     def test_read_scaffold_sitemap_xml_is_valid(self):
-        content = read_scaffold_file("sitemap.xml.j2")
+        content = read_shared_file("_templates/sitemap.xml.j2")
         self.assertIn("<urlset", content)
         self.assertIn("sitemaps.org", content)
 
     def test_read_scaffold_rss_xml_is_valid(self):
-        content = read_scaffold_file("rss.xml.j2")
+        content = read_shared_file("_templates/rss.xml.j2")
         self.assertIn("<rss", content)
         self.assertIn("<channel>", content)
 
     def test_read_scaffold_llms_txt_is_valid(self):
-        content = read_scaffold_file("llms.txt.j2")
+        content = read_shared_file("_templates/llms.txt.j2")
         self.assertIn("# ", content)
         self.assertIn("{{ url }}", content)

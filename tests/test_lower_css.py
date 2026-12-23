@@ -80,6 +80,6 @@ class LowerCss(unittest.TestCase):
 
 class MaintainedBrowsers(unittest.TestCase):
     def test_the_scaffolds_stylesheet_works_in_all_of_them(self):
-        css = (ROOT / "ssss" / "scaffold" / "blades.min.css").read_text(encoding="utf-8")
+        css = (ROOT / "ssss" / "scaffold/shared/static/css/blades.min.css").read_text(encoding="utf-8")
         for new in ("light-dark(", "&", "width>=", "width<", ":dir("):
             self.assertFalse(new in css, new)

@@ -6,9 +6,12 @@ from contextlib import contextmanager
 
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound, TemplateSyntaxError
 
-from ssss.common.application.variables import application_default_base_html, application_default_breadcrumbs_template, \
-    application_default_encoding, application_default_followlinks, application_default_template_file
+from ssss.common.application.variables import application_default_encoding, application_default_followlinks, shared_directory
 from ssss.render.contract import Engine
+
+
+SHARED = FileSystemLoader(shared_directory())
+SHARED_PREFIX = "ssss/"
 
 
 @contextmanager
@@ -16,7 +19,7 @@ def errors_that_name(source):
     try:
         yield
     except TemplateNotFound as e:
-        raise FileNotFoundError(source + ": " + str(e.name) + " is missing" + _where_to_get(e.name)) from e
+        raise FileNotFoundError(source + ": " + str(e.name) + " is missing") from e
     except TemplateSyntaxError as e:
         raise ValueError(_place(e.filename or source, e.lineno) + str(e.message)) from e
     except Exception as e:
@@ -39,12 +42,6 @@ def _innermost_template_frame(error) -> dict | None:
     return frames[-1] if frames else None
 
 
-def _where_to_get(name) -> str:
-    starters = (application_default_template_file(), application_default_base_html(),
-                application_default_breadcrumbs_template())
-    return ". ssss --scaffold writes the starter templates." if name in starters else ""
-
-
 class _Loader(FileSystemLoader):
     def get_source(self, environment, template):
         if not self.searchpath:
@@ -53,6 +50,8 @@ class _Loader(FileSystemLoader):
             return super().get_source(environment, template)
         except UnicodeDecodeError as e:
             raise UnicodeError("Unable to decode " + template + ": " + str(e)) from e
+        except TemplateNotFound:
+            return SHARED.get_source(environment, template.removeprefix(SHARED_PREFIX))
 
 
 class JinjaEngine(Engine):

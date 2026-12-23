@@ -48,5 +48,5 @@ for a title and 110-160 for a description.
 Mastodon only names the author when the site is on the list under *Preferences, Public profile, Verification*. It verifies
 `me` when the site is added, or removed and added again, as a link in the profile.
 
-`url` must be the site's public address, since previews need full addresses. `--scaffold --no-seo` leaves out all of
+`url` must be the site's public address, since previews need full addresses. `--no-seo` leaves out all of
 these tags except the icons and `me`.

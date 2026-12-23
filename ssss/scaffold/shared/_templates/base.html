@@ -1,11 +1,10 @@
 <!doctype html>
 <html lang="{{ language | default('en', true) }}">
   <head>
-    <meta charset="utf-8">
+    <meta charset="{{ charset | default('utf-8') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
 
-    <!-- Primary meta -->
     {%- set root = (url | default('')).rstrip('/') %}
     {%- set in_parts = description is iterable and description is not string %}
     {%- set summary = description | join(' ') if in_parts else description | default('') %}
@@ -22,7 +21,7 @@
     <link rel="ai-catalog" href="{{ root }}/.well-known/ai-catalog.json">
     {%- endif %}
 
-    <!-- Canonical -->
+    {%- if site.seo is not sameas false %}
     <link rel="canonical" href="{{ root }}{{ page_url | default('') }}">
     {%- if breadcrumbs %}
     <script type="application/ld+json">
@@ -35,7 +34,6 @@
     </script>
     {%- endif %}
 
-    <!-- Open Graph -->
     {%- set image = image | default('') %}
     {%- set local_url = root ~ '/' ~ image.lstrip('/') %}
     {%- set image_url = 'https:' ~ image if image.startswith('//') else image if '://' in image else local_url %}
@@ -68,7 +66,6 @@
     {%- endif %}
     {%- endif %}
 
-    <!-- Twitter Card -->
     <meta name="twitter:card" content="{{ 'summary_large_image' if image else 'summary' }}">
     <meta name="twitter:title" content="{% block twitter_title %}{{ title | default('') | e }}{% endblock %}">
     <meta name="twitter:description" content="{% block twitter_description %}{{ summary | e }}{% endblock %}">
@@ -81,8 +78,8 @@
     <meta name="twitter:image:alt" content="{{ alt | e }}">
     {%- endif %}
     {%- endif %}
+    {%- endif %}
 
-    <!-- Feed & sitemap autodiscovery -->
     {%- if not no_feed %}
     <link rel="alternate" type="application/rss+xml" title="{{ site.title | default('') | e }} RSS Feed" href="{{ root }}/rss.xml">
     {%- endif %}
@@ -90,13 +87,13 @@
     <link rel="sitemap" type="application/xml" href="{{ root }}/sitemap.xml">
     {%- endif %}
 
-    <!-- Crawler content hints -->
+    {%- if site.seo is not sameas false %}
     <meta name="llm-content" content="allowed">
     {%- if not no_llm %}
     <link rel="llms-txt" href="{{ root }}/llms.txt">
     {%- endif %}
+    {%- endif %}
 
-    <!-- Icon -->
     {%- if site.icon %}
     <link rel="icon"{% if site.icon_sizes %} sizes="{{ site.icon_sizes | e }}"{% endif %} href="{{ site.icon | e }}">
     {%- endif %}
@@ -104,11 +101,9 @@
     <link rel="apple-touch-icon" href="{{ site.touch_icon | e }}">
     {%- endif %}
 
-    <!-- Theme -->
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
 
-    <!-- Blades CSS -->
     <link rel="stylesheet" href="/static/css/blades.min.css">
     <style>code, kbd, samp, var { display: inline }</style>
   </head>

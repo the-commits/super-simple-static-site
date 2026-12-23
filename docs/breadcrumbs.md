@@ -27,7 +27,7 @@ Breadcrumbs: no
 A page is called what its `Title` says. Without one, the name of the file or directory is used: `first-steps.md` becomes
 *First Steps*.
 
-Search engines get the same list, as a `BreadcrumbList` in the `<head>`. `--scaffold --no-seo` leaves that out.
+Search engines get the same list, as a `BreadcrumbList` in the `<head>`. `--no-seo` leaves that out.
 
 ## Change how they look, or where they are
 
@@ -51,13 +51,12 @@ engines still get the list; `Breadcrumbs: no` on a page removes both.
 
 ## Sites made with an older version
 
-A site has its own copies of the templates, so ssss doesn't change them. Copy
-[`breadcrumbs.html`](../ssss/scaffold/breadcrumbs.html) to `_templates/`, and add its place to `base.html`, first in
-`<main>`:
+A site made before 3.6.0 has its own copies of the templates, so ssss doesn't change them. Either
+[use the ones from ssss](templates.md#sites-made-before-360), or add the place to your `base.html`, first in `<main>`:
 
 ```html
 {% block breadcrumbs %}{% if breadcrumbs %}{% include "_templates/breadcrumbs.html" %}{% endif %}{% endblock %}
 ```
 
 For search engines, also copy the part that starts with `{%- if breadcrumbs %}` in the `<head>` of the scaffold's
-[`base.html`](../ssss/scaffold/base.html). If your `base.html` doesn't set `root`, write `site.url.rstrip('/')` in its place.
+[`base.html`](../ssss/scaffold/shared/_templates/base.html). If your `base.html` doesn't set `root`, write `site.url.rstrip('/')` in its place.

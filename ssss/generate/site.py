@@ -8,10 +8,8 @@ from pathlib import Path
 
 from ssss.common.application.variables import (
     application_default_encoding,
-    application_default_sitemap_content,
-    application_default_rss_content,
-    application_default_llms_txt_content,
     application_default_template_path,
+    read_shared_file,
 )
 from ssss.common.fs.directory import make_empty
 from ssss.common.md.info import one_line, read_text, rss_date, title_from_name
@@ -77,17 +75,17 @@ def generate_special_files(config, copies=frozenset(), *, meta_of_built):
     text_engine = JinjaEngine()
 
     if not left_out["no_sitemap"]:
-        template = _get_template_content(searchpath, "sitemap.xml.j2", application_default_sitemap_content(), encoding)
+        template = _get_template_content(searchpath, "sitemap.xml.j2", encoding)
         write("sitemap.xml", xml_engine, "sitemap.xml.j2", template, pages=pages)
 
     if not left_out["no_feed"]:
-        template = _get_template_content(searchpath, "rss.xml.j2", application_default_rss_content(), encoding)
+        template = _get_template_content(searchpath, "rss.xml.j2", encoding)
         for name in ("rss.xml", "feed.xml"):
             write(name, xml_engine, "rss.xml.j2", template, pages=pages, posts=pages, title=site_texts["title"],
                   description=site_texts["description"], language=site_globals.get("language") or "en", finish=_with_rss_dates)
 
     if not left_out["no_llm"]:
-        template = _get_template_content(searchpath, "llms.txt.j2", application_default_llms_txt_content(), encoding)
+        template = _get_template_content(searchpath, "llms.txt.j2", encoding)
         write("llms.txt", text_engine, "llms.txt.j2", template, UTF_8_THAT_BROWSERS_RECOGNIZE, pages=pages,
               title=site_texts["title"], description=site_texts["description"], author=site_globals.get("author", "developer"),
               email=site_globals.get("email", "developer@localhost"))
@@ -138,11 +136,11 @@ def _heading(content) -> str:
     return unescape(re.sub(r"<[^>]+>", "", found.group(1))) if found else ""
 
 
-def _get_template_content(searchpath, filename, default_content, encoding=application_default_encoding()):
+def _get_template_content(searchpath, filename, encoding):
     custom = searchpath / filename
     if custom.exists():
         return read_text(custom, encoding)
     tmpl_custom = searchpath / application_default_template_path() / filename
     if tmpl_custom.exists():
         return read_text(tmpl_custom, encoding)
-    return default_content
+    return read_shared_file(application_default_template_path() + filename)

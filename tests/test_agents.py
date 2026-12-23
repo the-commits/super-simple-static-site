@@ -90,9 +90,7 @@ class On(Scaffolded):
         self.assertIn("https://example.com/notes.html", self.text(built, "llms.txt"))
 
     def test_pages_without_seo_tags_link_to_the_copies_too(self):
-        (self.root / "site/source/_templates/base.html").unlink()
-        self.ssss("--scaffold", "--no-seo")
-        page = self.text(self.build("--agent-ready"), "index.html")
+        page = self.text(self.build("--agent-ready", "--no-seo"), "index.html")
         self.assertNotIn("og:title", page)
         self.assertIn('type="text/markdown" href="https://example.com/index.md"', page)
 

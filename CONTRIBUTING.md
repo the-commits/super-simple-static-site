@@ -62,7 +62,7 @@ Order: stdlib → third-party → internal (`ssss.*`). Use backslash continuatio
 
 ```python
 from ssss.common.application.variables import application_default_template_path, application_default_template_file, \
-    application_default_base_html, application_default_encoding
+    application_default_output_extension, application_default_encoding
 ```
 
 ### Type Hints
@@ -126,8 +126,8 @@ copied files, so update both by hand, from the same version:
 ```bash
 version=3.1.6  # the version to update to
 scripts/vendor-npm-file --package @sveti/blades --version "$version" \
-    --file css/blades.min.css --to ssss/scaffold/blades.min.css
-poetry run scripts/lower-css --in ssss/scaffold/blades.min.css --out ssss/scaffold/blades.min.css
+    --file css/blades.min.css --to ssss/scaffold/shared/static/css/blades.min.css
+poetry run scripts/lower-css --in ssss/scaffold/shared/static/css/blades.min.css --out ssss/scaffold/shared/static/css/blades.min.css
 scripts/vendor-npm-file --package @sveti/blades --version "$version" \
     --file LICENSE.md --to ssss/scaffold/blades.LICENSE.md
 ```
