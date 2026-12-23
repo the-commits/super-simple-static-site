@@ -892,7 +892,9 @@ def test_ssss_scaffold_page_title_ends_with_the_site():
 def test_ssss_scaffold_links_the_icons_the_site_has():
     without = build_scaffold()["index"]
     index = build_scaffold("{icon: /static/icon.svg, touch_icon: /static/icon.png}")["index"]
+    sized = build_scaffold("{icon: /static/icon.png, icon_sizes: 32x32}")["index"]
 
     assert "icon" not in without
     assert '<link rel="icon" href="/static/icon.svg">' in index
+    assert '<link rel="icon" sizes="32x32" href="/static/icon.png">' in sized
     assert '<link rel="apple-touch-icon" href="/static/icon.png">' in index

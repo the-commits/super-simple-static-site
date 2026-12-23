@@ -34,6 +34,7 @@ Image_alt: Three horses by a river
 | `locale` | Language and region. `en_US` unless `language` is set to something else than `en` |
 | `twitter` | The site's account on X, with or without `@` |
 | `icon` | The icon in browser tabs, preferably SVG |
+| `icon_sizes` | The size of an icon that isn't SVG, e.g. `32x32` |
 | `touch_icon` | The icon on a phone's home screen, a PNG of 180 x 180 pixels |
 
 A page with a `Date` is described as an article with that publishing date, all others as part of a website. The filter
