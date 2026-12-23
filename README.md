@@ -217,7 +217,7 @@ ssss automatically generates the following files during every build:
 | `llms.txt` | LLM-friendly site summary (UTF-8 BOM included) |
 | `robots.txt` | Robots directives pointing to the sitemap |
 
-Use `--no-sitemap`, `--no-feed`, or `--no-llm` to omit these.
+Use `--no-sitemap`, `--no-feed`, or `--no-llm` to omit these. `--agent-ready` (beta) adds [files for AI agents](docs/agent-ready.md).
 
 ## CLI reference
 

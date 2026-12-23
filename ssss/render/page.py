@@ -24,19 +24,36 @@ def variables(template, data=application_default_data(), site_variables=None, ro
     The body may use the frontmatter and, where that says nothing, the variables of the site.
     ``posts()`` in the body lists from ``names``, see there.
     """
-    raw_content = Path(template.filename).read_text(encoding=encoding)
     returned_variables = read_meta(template.filename, encoding)
 
-    engine = JinjaEngine(filters={"markdown_escape": markdown_escape}, variables=site_variables)
-    # Passed after the frontmatter so a "posts" key can't hide the helper.
-    rendered_markdown = engine.parse(raw_content).render(
-        returned_variables, posts=lambda directory: posts(_searchpath(template), directory, data, route, names, encoding)
-    )
-
     md = markdown.Markdown(extensions=["meta", "fenced_code", "tables", "sane_lists"])
-    returned_variables["content"] = md.convert(rendered_markdown)
+    returned_variables["content"] = md.convert(
+        _render(template, returned_variables, data, site_variables, route, names, encoding))
 
     return returned_variables
+
+
+def body(template, data=application_default_data(), site_variables=None, route=BlogRoute(), names=None,
+         encoding=application_default_encoding()) -> str:
+    """Return the body of a Markdown file as Markdown, without its frontmatter. The same arguments as ``variables``."""
+    rendered = _render(template, read_meta(template.filename, encoding), data, site_variables, route, names, encoding)
+    return "\n".join(_without_meta(rendered.split("\n"))).strip("\n") + "\n"
+
+
+def _without_meta(lines) -> list:
+    """Leave out as many lines as Markdown reads as frontmatter. It expands tabs first, but the body keeps its own."""
+    md = markdown.Markdown(extensions=["meta"])
+    rest = md.preprocessors["meta"].run([line.expandtabs(md.tab_length) for line in lines])
+    return lines[len(lines) - len(rest):]
+
+
+def _render(template, meta, data, site_variables, route, names, encoding) -> str:
+    raw_content = Path(template.filename).read_text(encoding=encoding)
+    engine = JinjaEngine(filters={"markdown_escape": markdown_escape}, variables=site_variables)
+    # Passed after the frontmatter so a "posts" key can't hide the helper.
+    return engine.parse(raw_content).render(
+        meta, posts=lambda directory: posts(_searchpath(template), directory, data, route, names, encoding)
+    )
 
 
 def _searchpath(template) -> Path:
