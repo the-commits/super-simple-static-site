@@ -1,0 +1,32 @@
+# Opens a new site in Safari. browsers.yml starts it, and it can be started by hand.
+# It is on its own because GitHub cancels a job that gets no Mac within 15 minutes. A run that is started this way
+# isn't one of the checks of a pull request, so it neither fails nor delays one.
+
+name: Safari
+
+run-name: Safari on ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Safari
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/new-site
+      - name: Let Safari be controlled
+        run: sudo safaridriver --enable
+      - name: Check it
+        run: poetry run scripts/check-browser --dir site/build --browser safari --screenshots pictures --log pictures/browser.log
+      - name: Keep the pictures and the log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Safari
+          path: pictures
+          retention-days: 14
