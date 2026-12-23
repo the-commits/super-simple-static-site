@@ -790,6 +790,8 @@ def test_ssss_build_gives_pages_with_any_name_an_address_that_works():
     for name in odd:
         with open("site/source/blog/" + name + ".md", "w", encoding="utf-8") as f:
             f.write("Title: Odd\n\n# Odd\n")
+    with open("site/source/blog/index.md", "a", encoding="utf-8") as f:
+        f.write("\n{% for post in posts('blog') %}<i>{{ post.url }}</i><b>{{ post.page_url }}</b>{% endfor %}\n")
     output, returncode = run_ssss()
 
     pages = {"blog/" + name + ".html" for name in [*odd, "index", "first-post"]} | {"index.html"}
@@ -800,11 +802,15 @@ def test_ssss_build_gives_pages_with_any_name_an_address_that_works():
                           ("llms.txt", r"\]\(http://localhost:8000(.*?)\)\n")):
         with open("site/build/" + name, "r", encoding="utf-8") as f:
             listed[name] = {built_file(address) for address in re.findall(pattern, f.read())}
+    with open("site/build/blog/index.html", "r", encoding="utf-8") as f:
+        html = f.read()
+    posts = [{built_file(address) for address in re.findall(pattern, html)} for pattern in ("<i>(.*?)</i>", "<b>(.*?)</b>")]
 
     unlink("ssss.yml")
     make_empty("site", True)
 
     assert returncode == 0, output
+    assert posts == [pages - {"index.html", "blog/index.html"}] * 2
     assert own == {page: page for page in pages}
     for name, found in listed.items():
         assert found == pages, name
