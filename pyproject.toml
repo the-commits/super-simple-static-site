@@ -21,6 +21,7 @@ pytest-cov = ">=6,<8"
 commitizen = "^4.13.9"
 pre-commit = "^4.5.1"
 flake8 = "^7.3.0"
+lightningcss = "^0.3.2"
 
 [tool.coverage.run]
 patch = ["subprocess"]

@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import argparse
+import sys
+from pathlib import Path
+
+from css.browsers import read_browsers
+from css.lower import lower
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(description="Rewrite a stylesheet so that older browsers understand it.")
+    parser.add_argument("--in", required=True, type=Path, dest="source", help="stylesheet to read")
+    parser.add_argument("--out", required=True, type=Path, dest="target", help="where to write the result, can be the same")
+    parser.add_argument("--browsers-file", type=Path, default=Path(__file__).resolve().parent.parent / ".browserslistrc",
+                        help="browserslist file with the oldest versions to support (default: the repo's .browserslistrc)")
+    parser.add_argument("--dry-run", action="store_true", help="rewrite and check, but write nothing")
+    return parser.parse_args()
+
+
+def main():
+    args = parse_arguments()
+    try:
+        browsers = read_browsers(args.browsers_file.read_text(encoding="utf-8"))
+        content = lower(args.source.read_text(encoding="utf-8"), browsers)
+    except (OSError, ValueError) as error:
+        sys.exit(str(args.source) + ": " + str(error))
+    if not args.dry_run:
+        args.target.parent.mkdir(parents=True, exist_ok=True)
+        args.target.write_text(content, encoding="utf-8")
+    print("would write" if args.dry_run else "wrote", args.target, "for", ", ".join(browsers))
+
+
+if __name__ == "__main__":
+    main()
