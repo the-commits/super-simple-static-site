@@ -107,6 +107,13 @@ def application_default_config_data() -> dict:
     }
 
 
+def application_starter_config_data() -> dict:
+    """The default settings, plus the ones a new site should fill in for its social media previews."""
+    return {
+        "site": application_default_site() | {"image": "", "image_alt": "", "twitter": ""},
+    }
+
+
 def application_default_base_html_content() -> str:
     return read_scaffold_file("base.html")
 
@@ -119,7 +126,7 @@ def application_default_base_html_no_seo_content() -> str:
 def strip_seo_blocks(content) -> str:
     import re
 
-    pattern = r"    <!-- (?:Canonical|Open Graph|Twitter Card|LLM / AI crawler) -->.*?(?=\n    <!--|\n    <link rel=\"stylesheet\"|\Z)"
+    pattern = r"    <!-- (?:Canonical|Open Graph|Twitter Card|Crawler content hints) -->.*?(?=\n    <!--|\n    <link rel=\"stylesheet\"|\Z)"
     return re.sub(pattern, "", content, flags=re.DOTALL)
 
 

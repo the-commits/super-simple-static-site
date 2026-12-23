@@ -1,7 +1,8 @@
 # Social media previews
 
 The scaffold's `base.html` writes the Open Graph and Twitter tags that decide how a shared link looks. Title,
-description, address and site name are filled in already. The image is not: a site without one gets a plain preview.
+description, address and site name are filled in already. The image is not: a site without one gets a small, plain
+preview. `ssss.yml` has empty settings for it to fill in.
 
 Set the defaults for the whole site in `ssss.yml`:
 
@@ -13,9 +14,11 @@ site:
   image_height: 630
   locale: en_US
   twitter: yourhandle
+  icon: /static/icon.svg
+  touch_icon: /static/icon.png
 ```
 
-A page can replace any of them in its frontmatter:
+A page can replace any of them except the icons in its frontmatter:
 
 ```markdown
 Title: My Post
@@ -27,11 +30,15 @@ Image_alt: Three horses by a river
 |---|---|
 | `image` | A path in the site or a full address. JPG or PNG, 1200 x 630 pixels, preferably under 1 MB |
 | `image_alt` | What the image shows, under 125 characters. The site's text is not used for a page's own image |
-| `image_width`, `image_height` | The size of the image in pixels. Set them again for a page image of another size |
+| `image_width`, `image_height` | The size of the image in pixels. The site's size is not used for a page's own image |
 | `locale` | Language and region. `en_US` unless `language` is set to something else than `en` |
 | `twitter` | The site's account on X, with or without `@` |
+| `icon` | The icon in browser tabs, preferably SVG |
+| `touch_icon` | The icon on a phone's home screen, a PNG of 180 x 180 pixels |
 
-A page with a `Date` is described as an article, all others as part of a website. Good lengths are 50-60 characters for
-a title and 110-160 for a description.
+A page with a `Date` is described as an article with that publishing date, all others as part of a website. The filter
+`iso_date` writes the date the way the tags need it, e.g. `{{ date | iso_date }}`. Good lengths are 50-60 characters
+for a title and 110-160 for a description.
 
-`--scaffold --no-seo` leaves all of these tags out.
+`url` must be the site's public address, since previews need full addresses. `--scaffold --no-seo` leaves out all of
+these tags except the icons.
