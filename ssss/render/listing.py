@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from ssss.common.application.variables import application_default_data, application_default_encoding
-from ssss.common.md.info import parse_date, read_meta
+from ssss.common.md.info import parse_date, read_meta, title_from_name
 from ssss.render.engine import JinjaEngine
 from ssss.render.route import BlogRoute
 from ssss.render.specification import Matching, Visible
@@ -61,7 +61,7 @@ def _is_listed(file) -> bool:
 def _post(md_file, route, name, encoding) -> dict:
     published = route.published(name)
     meta = read_meta(md_file, encoding)
-    meta.setdefault("title", md_file.stem.replace("-", " ").title())
+    meta.setdefault("title", title_from_name(md_file.stem))
     meta["url"] = Url(published).value()
     meta["page_url"] = route.page_url(published)
     return meta

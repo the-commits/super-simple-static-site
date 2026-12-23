@@ -23,6 +23,8 @@ from ssss.common.application.variables import (
     application_starter_config_data,
     application_default_base_html_content,
     application_default_base_html_no_seo_content,
+    application_default_breadcrumbs_template,
+    application_default_breadcrumbs_template_content,
     application_default_template_file_content,
     application_default_stylesheet_content,
     application_default_index_md_content,
@@ -244,6 +246,10 @@ class Application(Arguments):
                     self.config["searchpath"], application_default_base_html()
                 ),
                 base_html_content,
+            ),
+            (
+                os.path.join(self.config["searchpath"], application_default_breadcrumbs_template()),
+                application_default_breadcrumbs_template_content(),
             ),
             (
                 os.path.join(

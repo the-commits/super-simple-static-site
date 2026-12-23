@@ -13,7 +13,7 @@ from ssss.common.application.variables import (
     application_default_template_path,
 )
 from ssss.common.fs.directory import make_empty
-from ssss.common.md.info import read_meta
+from ssss.common.md.info import read_meta, title_from_name
 from ssss.generate.agents import CATALOG, content_signal, generate_agent_files
 from ssss.render import BlogRoute, JinjaEngine, MarkdownName, MarkdownUrl, Site, Url
 
@@ -83,7 +83,7 @@ def generate_special_files(config, copies=frozenset()):
         title = _first(meta.get("title"))
         if not title:
             title_match = re.search(r"<h1>(.*?)</h1>", content)
-            title = title_match.group(1) if title_match else rel_path.stem.replace("-", " ").title()
+            title = title_match.group(1) if title_match else title_from_name(rel_path.stem)
 
         description = _first(meta.get("description", site_desc))
         date = _first(meta.get("date"))

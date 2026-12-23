@@ -83,6 +83,11 @@ def _parse_text_date(value) -> date | None:
     return None
 
 
+def title_from_name(name) -> str:
+    """A title for a page without one, from the name of its file or directory: ``user-guide`` becomes User Guide."""
+    return name.replace("-", " ").title()
+
+
 def markdown_escape(value) -> str:
     """Escape text so it renders literally inside Markdown, e.g. in link text."""
     text = str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

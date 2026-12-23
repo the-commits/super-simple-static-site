@@ -23,6 +23,16 @@
 
     <!-- Canonical -->
     <link rel="canonical" href="{{ root }}{{ page_url | default('') }}">
+    {%- if breadcrumbs %}
+    <script type="application/ld+json">
+      {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {%- for crumb in breadcrumbs %}
+        {"@type": "ListItem", "position": {{ loop.index }}, "name": {{ crumb.title | tojson }}, "item": {{ (root ~ crumb.url) | tojson }}}
+        {%- if not loop.last %},{% endif %}
+        {%- endfor %}
+      ]}
+    </script>
+    {%- endif %}
 
     <!-- Open Graph -->
     {%- set image = image | default('') %}
@@ -95,6 +105,11 @@
   </head>
   <body>
     <main class="container">
+      {%- block breadcrumbs %}
+      {%- if breadcrumbs %}
+      {% include "_templates/breadcrumbs.html" %}
+      {%- endif %}
+      {%- endblock %}
       {% block content %}{% endblock %}
     </main>
   </body>

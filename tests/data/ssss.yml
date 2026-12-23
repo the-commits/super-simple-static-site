@@ -1,6 +1,7 @@
 site:
   author: developer
   blog_url: /blog
+  breadcrumbs: false
   description: Site Description
   email: developer@localhost
   fediverse: ''

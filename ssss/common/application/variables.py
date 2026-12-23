@@ -97,6 +97,10 @@ def application_default_base_html() -> str:
     return application_default_template_path() + "base.html"
 
 
+def application_default_breadcrumbs_template() -> str:
+    return application_default_template_path() + "breadcrumbs.html"
+
+
 def application_default_stylesheet() -> str:
     return "static/css/blades.min.css"
 
@@ -108,9 +112,10 @@ def application_default_config_data() -> dict:
 
 
 def application_starter_config_data() -> dict:
-    """The default settings, plus the ones a new site should fill in for its social media previews."""
+    """The default settings, plus the ones a new site may want to fill in or turn on."""
     return {
-        "site": application_default_site() | {"image": "", "image_alt": "", "twitter": "", "fediverse": ""},
+        "site": application_default_site()
+        | {"image": "", "image_alt": "", "twitter": "", "fediverse": "", "breadcrumbs": False},
     }
 
 
@@ -128,6 +133,10 @@ def strip_seo_blocks(content) -> str:
 
     pattern = r"    <!-- (?:Canonical|Open Graph|Twitter Card|Crawler content hints) -->.*?(?=\n    <!--|\n    <link rel=\"stylesheet\"|\Z)"
     return re.sub(pattern, "", content, flags=re.DOTALL)
+
+
+def application_default_breadcrumbs_template_content() -> str:
+    return read_scaffold_file("breadcrumbs.html")
 
 
 def application_default_template_file_content() -> str:
