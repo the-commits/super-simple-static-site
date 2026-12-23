@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import markdown
 
-from ssss.common.md.info import markdown_escape, parse_date, read_meta
+from ssss.common.md.info import iso_date, markdown_escape, parse_date, read_meta
 from ssss.render.listing import posts
 from ssss.render.page import variables
 
@@ -156,6 +156,12 @@ class ParseDate(unittest.TestCase):
         self.assertEqual(parse_date("2026-7-1"), date(2026, 7, 1))
         self.assertEqual(parse_date("2026-07-29T10:00:00+02:00"), date(2026, 7, 29))
         self.assertEqual(parse_date("2026-07-29 10:00"), date(2026, 7, 29))
+
+    def test_iso_date_writes_any_date_the_same_way(self):
+        self.assertEqual(iso_date("2026-7-1"), "2026-07-01")
+        self.assertEqual(iso_date("July 29, 2026"), "2026-07-29")
+        self.assertEqual(iso_date("some day"), "")
+        self.assertEqual(iso_date(None), "")
 
     def test_parse_date_rfc2822_and_month_names(self):
         self.assertEqual(parse_date("Wed, 29 Jul 2026 10:00:00 +0200"), date(2026, 7, 29))

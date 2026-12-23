@@ -56,6 +56,12 @@ def parse_date(value) -> date | None:
     return _parse_text_date(value)
 
 
+def iso_date(value) -> str:
+    """Write a frontmatter date as ``2026-07-29``; empty if ``parse_date`` can't read it."""
+    parsed = parse_date(value)
+    return parsed.isoformat() if parsed else ""
+
+
 def _make_date(year, month, day) -> date | None:
     try:
         return date(year, month, day)

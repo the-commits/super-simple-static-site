@@ -20,6 +20,7 @@ from ssss.common.application.variables import (
     application_default_followlinks,
     application_default_filters,
     application_default_site,
+    application_starter_config_data,
     application_default_base_html_content,
     application_default_base_html_no_seo_content,
     application_default_template_file_content,
@@ -41,7 +42,7 @@ from ssss.common.fs.directory import (
     have_write_permission,
 )
 from ssss.common.io import confirm_overwrite
-from ssss.common.md import markdown_escape
+from ssss.common.md import iso_date, markdown_escape
 from ssss.configuration.arguments import Arguments
 from ssss.configuration.default import config_file_path
 from ssss.render import BlogRoute, MarkdownRule
@@ -166,7 +167,7 @@ class Application(Arguments):
         self.config["encoding"] = str(
             self.data.get("encoding", application_default_encoding())
         )
-        self.config["filters"] = {"markdown_escape": markdown_escape} | dict(
+        self.config["filters"] = {"iso_date": iso_date, "markdown_escape": markdown_escape} | dict(
             self.data.get("filters", application_default_filters())
         )
         site = dict(self.data.get("site", application_default_site()))
@@ -197,7 +198,7 @@ class Application(Arguments):
         if have_write_permission(config_path.parent):
             if not config_path.exists() or confirm_overwrite(str(config_path)):
                 with open(config_path, "w", encoding="utf-8") as file:
-                    yaml.dump(application_default_config_data(), file)
+                    yaml.dump(application_starter_config_data(), file)
         else:
             raise PermissionError
 

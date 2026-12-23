@@ -8,6 +8,8 @@ import subprocess
 from datetime import date
 from os import unlink
 
+import yaml
+
 from ssss.common.application.variables import (
     application_default_base_html_content,
     application_default_template_file_content,
@@ -807,3 +809,90 @@ def test_ssss_build_follows_links_unless_configured_not_to():
     assert returncode == 0
     assert followed
     assert not followed_when_off
+
+def build_scaffold(config="", pages=None):
+    """Scaffold a site, add to its ``site`` settings and pages, build it and return the built html by name."""
+    run_ssss("--scaffold")
+    with open("ssss.yml", "r", encoding="utf-8") as f:
+        settings = yaml.safe_load(f)
+    settings["site"].update(yaml.safe_load(config) or {})
+    with open("ssss.yml", "w", encoding="utf-8") as f:
+        yaml.dump(settings, f)
+    for name, content in (pages or {}).items():
+        with open("site/source/" + name + ".md", "w", encoding="utf-8") as f:
+            f.write(content)
+
+    output, returncode = run_ssss()
+
+    built = {}
+    for name in ("index", "blog/first-post", *(pages or {})):
+        with open("site/build/" + name + ".html", "r", encoding="utf-8") as f:
+            built[name] = f.read()
+
+    unlink("ssss.yml")
+    make_empty("site", True)
+
+    assert returncode == 0, output
+    return built
+
+
+def test_ssss_scaffold_asks_for_a_large_preview_only_with_an_image():
+    built = build_scaffold(pages={"pic": "Title: Pic\nImage: /static/a.png\n\n# Pic\n"})
+
+    assert '<meta name="twitter:card" content="summary">' in built["index"]
+    assert '<meta name="twitter:card" content="summary_large_image">' in built["pic"]
+
+
+def test_ssss_scaffold_writes_full_addresses():
+    built = build_scaffold("url: https://example.com/", {
+        "relative": "Title: A\nImage: static/a.png\n\n# A\n",
+        "absolute": "Title: B\nImage: /static/b.png\n\n# B\n",
+        "remote": "Title: C\nImage: //cdn.example.com/c.png\n\n# C\n",
+    })
+
+    for name, image in (("relative", "https://example.com/static/a.png"), ("absolute", "https://example.com/static/b.png"),
+                        ("remote", "https://cdn.example.com/c.png")):
+        assert '<meta property="og:image" content="' + image + '">' in built[name]
+        assert '<meta property="og:url" content="https://example.com/' + name + '">' in built[name]
+        assert '<link rel="canonical" href="https://example.com/' + name + '">' in built[name]
+    assert "example.com//" not in "".join(built.values())
+
+
+def test_ssss_scaffold_keeps_the_size_of_the_sites_image_off_other_images():
+    built = build_scaffold("{image: /static/site.png, image_width: 1200, image_height: 630}", {
+        "own": "Title: Own\nImage: /static/own.png\n\n# Own\n",
+        "sized": "Title: Sized\nImage: /static/own.png\nImage_width: 800\nImage_height: 630\n\n# Sized\n",
+    })
+
+    assert '<meta property="og:image:width" content="1200">' in built["index"]
+    assert "og:image:width" not in built["own"]
+    assert '<meta property="og:image:width" content="800">' in built["sized"]
+    assert '<meta property="og:image:height" content="630">' in built["sized"]
+
+
+def test_ssss_scaffold_tells_when_an_article_was_published():
+    built = build_scaffold(pages={
+        "blog/named": "Title: Named\nDate: July 9, 2026\n\n# Named\n",
+        "blog/undated": "Title: Undated\nDate: some day\n\n# Undated\n",
+    })
+
+    assert '<meta property="article:published_time" content="2026-07-09">' in built["blog/named"]
+    assert '<meta property="article:published_time" content="' + date.today().isoformat() + '">' in built["blog/first-post"]
+    assert "article:published_time" not in built["blog/undated"]
+    assert "article:published_time" not in built["index"]
+
+
+def test_ssss_scaffold_page_title_ends_with_the_site():
+    built = build_scaffold()
+
+    assert "<title>Site Name</title>" in built["index"]
+    assert "<title>Hello, World! — Site Name</title>" in built["blog/first-post"]
+
+
+def test_ssss_scaffold_links_the_icons_the_site_has():
+    without = build_scaffold()["index"]
+    index = build_scaffold("{icon: /static/icon.svg, touch_icon: /static/icon.png}")["index"]
+
+    assert "icon" not in without
+    assert '<link rel="icon" href="/static/icon.svg">' in index
+    assert '<link rel="apple-touch-icon" href="/static/icon.png">' in index

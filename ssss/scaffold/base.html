@@ -6,30 +6,38 @@
     <meta name="color-scheme" content="light dark">
 
     <!-- Primary meta -->
+    {%- set root = (url | default('')).rstrip('/') %}
     {%- set summary = description if description is string else description | default([]) | join(' ') %}
-    <title>{% block title %}{{ title | default('') | e }}{% endblock %}</title>
+    {%- set suffix = ' — ' ~ site.title if title != site.title else '' %}
+    <title>{% block title %}{{ title | default('') | e }}{{ suffix | e }}{% endblock %}</title>
     <meta name="description" content="{% block description %}{{ summary | e }}{% endblock %}">
     <meta name="author" content="{{ author | default('') | e }}">
     <meta name="robots" content="index, follow">
 
     <!-- Canonical -->
-    <link rel="canonical" href="{{ url | default('') }}{{ page_url | default('') }}">
+    <link rel="canonical" href="{{ root }}{{ page_url | default('') }}">
 
     <!-- Open Graph -->
-    {%- set image_url = (url if image and image.startswith('/') else '') ~ image | default('') %}
-    {#- The site's alt text describes the site's image, not one a page brings itself. #}
+    {%- set image = image | default('') %}
+    {%- set local_url = root ~ '/' ~ image.lstrip('/') %}
+    {%- set image_url = 'https:' ~ image if image.startswith('//') else image if '://' in image else local_url %}
+    {#- The site's alt text and size describe the site's image, not one a page brings itself. #}
     {%- set alt = image_alt if image == site.image or image_alt != site.image_alt else '' %}
+    {%- set own_size = image_width != site.image_width or image_height != site.image_height %}
     <meta property="og:type" content="{{ 'article' if date else 'website' }}">
     <meta property="og:title" content="{% block og_title %}{{ title | default('') | e }}{% endblock %}">
     <meta property="og:description" content="{% block og_description %}{{ summary | e }}{% endblock %}">
-    <meta property="og:url" content="{{ url | default('') }}{{ page_url | default('') }}">
+    <meta property="og:url" content="{{ root }}{{ page_url | default('') }}">
+    {%- if date | iso_date %}
+    <meta property="article:published_time" content="{{ date | iso_date }}">
+    {%- endif %}
     <meta property="og:site_name" content="{{ site.title | default('') | e }}">
     {%- if locale or language | default('en') == 'en' %}
     <meta property="og:locale" content="{{ locale | default('en_US') | e }}">
     {%- endif %}
     {%- if image %}
     <meta property="og:image" content="{{ image_url | e }}">
-    {%- if image_width and image_height %}
+    {%- if image_width and image_height and (image == site.image or own_size) %}
     <meta property="og:image:width" content="{{ image_width }}">
     <meta property="og:image:height" content="{{ image_height }}">
     {%- endif %}
@@ -39,7 +47,7 @@
     {%- endif %}
 
     <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:card" content="{{ 'summary_large_image' if image else 'summary' }}">
     <meta name="twitter:title" content="{% block twitter_title %}{{ title | default('') | e }}{% endblock %}">
     <meta name="twitter:description" content="{% block twitter_description %}{{ summary | e }}{% endblock %}">
     {%- if twitter %}
@@ -53,12 +61,20 @@
     {%- endif %}
 
     <!-- Feed & sitemap autodiscovery -->
-    <link rel="alternate" type="application/rss+xml" title="{{ site.title | default('') | e }} RSS Feed" href="{{ url | default('') }}/rss.xml">
-    <link rel="sitemap" type="application/xml" href="{{ url | default('') }}/sitemap.xml">
+    <link rel="alternate" type="application/rss+xml" title="{{ site.title | default('') | e }} RSS Feed" href="{{ root }}/rss.xml">
+    <link rel="sitemap" type="application/xml" href="{{ root }}/sitemap.xml">
 
-    <!-- LLM / AI crawler -->
+    <!-- Crawler content hints -->
     <meta name="llm-content" content="allowed">
-    <link rel="llms-txt" href="{{ url | default('') }}/llms.txt">
+    <link rel="llms-txt" href="{{ root }}/llms.txt">
+
+    <!-- Icon -->
+    {%- if site.icon %}
+    <link rel="icon" href="{{ site.icon | e }}">
+    {%- endif %}
+    {%- if site.touch_icon %}
+    <link rel="apple-touch-icon" href="{{ site.touch_icon | e }}">
+    {%- endif %}
 
     <!-- Theme -->
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
