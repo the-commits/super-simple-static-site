@@ -25,7 +25,8 @@ def parse_arguments():
                         help="android is Chrome on a device connected with adb")
     parser.add_argument("--binary", help="the browser's program (default: the installed one)")
     parser.add_argument("--driver", help="the browser's WebDriver program (default: found by Selenium)")
-    parser.add_argument("--stylesheet", type=Path, help="where the theme colors are (default: static/css/blades.min.css in --dir)")
+    parser.add_argument("--stylesheet", type=Path,
+                        help="where the theme colors are (default: static/css/blades.min.css in --dir)")
     parser.add_argument("--size", default="1280x900", help="the window, WIDTHxHEIGHT (default: %(default)s; not on Android)")
     parser.add_argument("--screenshots", type=Path, help="directory for a picture of every page in both themes")
     parser.add_argument("--dry-run", action="store_true", help="only tell what would be opened")

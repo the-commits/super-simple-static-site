@@ -12,6 +12,7 @@ from urllib.request import urlopen
 SCRIPTS = Path(__file__).parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+from browsers.chromium import chromium_version  # noqa: E402
 from browsers.colors import theme_colors  # noqa: E402
 from browsers.look import problems  # noqa: E402
 from browsers.serve import pages, serve  # noqa: E402
@@ -34,6 +35,17 @@ class ThemeColors(unittest.TestCase):
     def test_refuses_a_stylesheet_without_them(self):
         with self.assertRaises(ValueError):
             theme_colors("a{color:red}")
+
+
+class ChromiumVersion(unittest.TestCase):
+    def test_reads_the_engine_from_the_program(self):
+        with tempfile.TemporaryDirectory() as directory:
+            program = Path(directory) / "opera"
+            program.write_bytes(b"\x00\xffOPR/142.0.1\x00 Chrome/159.0.8154.108 \x00")
+            self.assertEqual(chromium_version(program), "159")
+            program.write_bytes(b"\x00nothing")
+            with self.assertRaises(ValueError):
+                chromium_version(program)
 
 
 class Problems(unittest.TestCase):
