@@ -2,6 +2,7 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import os
+import re
 import unittest
 
 from ssss.common.fs.directory import get_full_path, get_current_directory, make_empty
@@ -114,12 +115,18 @@ class ReadScaffoldFile(unittest.TestCase):
         self.assertNotRegex(content, r'rel="stylesheet" href="(https?:)?//')
 
     def test_read_scaffold_blades_css_keeps_the_space_around_landmarks(self):
-        # Blades 3.1.4 left this rule of Pico's out. assertIn would print the whole stylesheet.
         rule = ":is(header,main,footer){padding-block:var(--pico-block-spacing-vertical)}"
         self.assertTrue(rule in read_scaffold_file("blades.min.css"), "missing: " + rule)
 
-    def test_read_scaffold_base_html_has_no_styles_of_its_own(self):
-        self.assertNotIn("<style", read_scaffold_file("base.html"))
+    def test_read_scaffold_base_html_only_corrects_how_inline_code_breaks_lines(self):
+        content = read_scaffold_file("base.html")
+        self.assertEqual(["code, kbd, samp, var { display: inline }"], re.findall(r"<style>(.*?)</style>", content))
+        self.assertLess(content.index('rel="stylesheet"'), content.index("<style>"))
+
+    def test_read_scaffold_blades_css_still_needs_the_correction_of_inline_code(self):
+        blades = read_scaffold_file("blades.min.css")
+        needs_correction = "code,var,kbd,samp{padding:.375rem;display:inline-block}" in blades
+        self.assertTrue(needs_correction, "Blades has changed the rule: is the style in base.html still needed?")
 
     def test_read_scaffold_default_j2_returns_string(self):
         content = read_scaffold_file("default.j2")

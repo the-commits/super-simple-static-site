@@ -136,6 +136,9 @@ scripts/vendor-npm-file --package @sveti/blades --version "$version" \
 browsers in `.browserslistrc`, see [Browsers](docs/browsers.md). Add `--dry-run` to write nothing. Run the tests, then look
 at a new scaffold in a browser.
 
+`base.html` corrects one rule of Blades, about inline code. A test fails when Blades no longer needs it, see
+[#87](https://github.com/the-commits/super-simple-static-site/issues/87).
+
 ## Pull Requests
 
 Branch from `main`, open a PR back to `main`. Use the pull request template provided. All checklist items must be addressed before requesting review.
