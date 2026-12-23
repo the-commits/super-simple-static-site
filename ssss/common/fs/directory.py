@@ -8,8 +8,12 @@ from ssss.common.application import application_name
 
 
 def make_empty(dir_path, remove=False):
-    if os.path.exists(dir_path) and os.path.isdir(dir_path):
-        [x if x.is_dir() and make_empty(x, True) else x.is_file() and x.unlink() for x in Path(dir_path).iterdir()]
+    if os.path.isdir(dir_path):
+        for entry in Path(dir_path).iterdir():
+            if entry.is_dir() and not entry.is_symlink():
+                make_empty(entry, True)
+            else:
+                entry.unlink()
         if remove:
             os.rmdir(dir_path)
 
@@ -34,6 +38,11 @@ def get_full_path(path):
     if path is None or path == "" or path == ".":
         path = get_current_directory()
     return os.path.abspath(path)
+
+
+def holds(directory, path) -> bool:
+    real_directory = os.path.realpath(directory)
+    return any(Path(place).is_relative_to(real_directory) for place in (os.path.abspath(path), os.path.realpath(path)))
 
 
 def create_directory_if_not_exists(dir_path):

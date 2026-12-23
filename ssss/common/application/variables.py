@@ -42,12 +42,16 @@ def application_default_output_extension() -> str:
     return ".html"
 
 
+def application_special_files() -> tuple:
+    return "sitemap.xml", "rss.xml", "feed.xml", "llms.txt", "robots.txt"
+
+
 def application_default_encoding() -> str:
     return "utf8"
 
 
 def application_default_data() -> str:
-    return r".*\.md"
+    return r".*\.md$"
 
 
 def application_default_output() -> str:

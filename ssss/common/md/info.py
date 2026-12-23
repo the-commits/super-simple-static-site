@@ -2,12 +2,28 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import re
-from datetime import date, datetime
-from email.utils import parsedate_to_datetime
+from datetime import date, datetime, time, timezone
+from email.utils import format_datetime, parsedate_to_datetime
+from pathlib import Path
 
 import markdown
 
 from ssss.common.application.variables import application_default_encoding
+
+
+BYTE_ORDER_MARK = "\ufeff"
+ISO_DAY = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
+
+
+def read_text(path, encoding=application_default_encoding()) -> str:
+    try:
+        return Path(path).read_text(encoding=encoding).removeprefix(BYTE_ORDER_MARK)
+    except UnicodeDecodeError as e:
+        raise UnicodeError("Unable to decode " + str(path) + ": " + str(e)) from e
+
+
+def one_line(value) -> str | None:
+    return " ".join(value) if isinstance(value, list) else value
 
 
 def read_meta(path, encoding=application_default_encoding()) -> dict:
@@ -23,6 +39,11 @@ def read_meta(path, encoding=application_default_encoding()) -> dict:
     for key, value in meta.items():
         if isinstance(value, list) and len(value) == 1:
             meta[key] = value[0]
+    for text in ("title", "image_alt"):
+        if text in meta:
+            meta[text] = one_line(meta[text])
+    if isinstance(meta.get("date"), list):
+        meta["date"] = meta["date"][0]
     return meta
 
 
@@ -32,7 +53,7 @@ def _read_header(path, encoding) -> str:
         for line in file:
             if not line.strip():
                 break
-            lines.append(line)
+            lines.append(line.removeprefix(BYTE_ORDER_MARK))
     return "".join(lines)
 
 
@@ -50,7 +71,7 @@ def parse_date(value) -> date | None:
         return None
     value = str(value).strip()
 
-    iso = re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)", value)
+    iso = ISO_DAY.match(value)
     if iso:
         return _make_date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
     return _parse_text_date(value)
@@ -60,6 +81,22 @@ def iso_date(value) -> str:
     """Write a frontmatter date as ``2026-07-29``; empty if ``parse_date`` can't read it."""
     parsed = parse_date(value)
     return parsed.isoformat() if parsed else ""
+
+
+def rss_date(value) -> str:
+    day = parse_date(value)
+    return format_datetime(_moment(str(value).strip(), day)) if day else ""
+
+
+def _moment(text, day) -> datetime:
+    padded = ISO_DAY.sub(day.isoformat(), text)
+    for read in (datetime.fromisoformat, parsedate_to_datetime):
+        try:
+            moment = read(padded)
+            return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            pass
+    return datetime.combine(day, time.min, timezone.utc)
 
 
 def _make_date(year, month, day) -> date | None:

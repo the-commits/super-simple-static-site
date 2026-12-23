@@ -34,7 +34,7 @@ Image_alt: Three horses by a river
 | `image_alt` | What the image shows, under 125 characters. The site's text is not used for a page's own image |
 | `image_width`, `image_height` | The size of the image in pixels. The site's size is not used for a page's own image |
 | `locale` | Language and region. `en_US` unless `language` is set to something else than `en` |
-| `twitter` | The site's account on X, with or without `@` |
+| `twitter` | The site's account on X, with or without `@`. With it, use quotes: `"@me"` |
 | `fediverse` | The author's account on Mastodon, `name@server`. Mastodon names the author under links to the page |
 | `me` | The address of the owner's profile, or a list of them. Lets Mastodon verify the link to the site in the profile |
 | `icon` | The icon in browser tabs, preferably SVG |

@@ -90,7 +90,7 @@ ssss --init
 
 ### Build an existing site
 
-Once a configuration file exists, run ssss without any flags to build:
+Once a configuration file exists, run ssss without any flags to build. The output directory, `site/build`, is emptied first:
 
 ```bash
 ssss
@@ -149,7 +149,8 @@ The most specific template wins: the page's own, then its directory's, then the 
 
 Every file in `site/source/` is built. Markdown files become pages; any other text file, e.g. a stylesheet, is rendered
 through Jinja2 and keeps its name. Images and other binary files are copied unchanged.
-Files and directories prefixed with `_` or `.` are skipped.
+Files and directories prefixed with `_` or `.` are skipped. Put code that contains `{{`, `{%` or `{#` between
+`{% raw %}` and `{% endraw %}`. If a page exists both as Markdown and as HTML, the Markdown is used, and ssss says so.
 Set `followlinks: false` in `ssss.yml` to leave out symlinked directories, also from `posts()`.
 Files are read and pages written in UTF-8. With another `encoding` in `ssss.yml`, e.g. `latin-1`, change the
 `<meta charset>` in `base.html` to match.
@@ -219,7 +220,8 @@ ssss automatically generates the following files during every build:
 | `llms.txt` | LLM-friendly site summary (UTF-8 BOM included) |
 | `robots.txt` | Robots directives pointing to the sitemap |
 
-Use `--no-sitemap`, `--no-feed`, or `--no-llm` to omit these. `--agent-ready` (beta) adds [files for AI agents](docs/agent-ready.md).
+A file of your own with one of these names in `site/source/` is used instead.
+Use `--no-sitemap`, `--no-feed`, or `--no-llm` to omit them. `--agent-ready` (beta) adds [files for AI agents](docs/agent-ready.md).
 
 ## CLI reference
 

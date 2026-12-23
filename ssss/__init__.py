@@ -21,15 +21,18 @@ def main():
     except NotImplementedError:
         print("Configuration file is empty.")
         exit(1)
-    except PermissionError:
-        print("No write permission for configuration directory.")
+    except PermissionError as e:
+        print(str(e) if e.filename else "No write permission for configuration directory.")
         exit(1)
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         print(str(e))
         exit(1)
 
+    if __ssss_config__.only_creates_structure():
+        return
+
     try:
         site.build(__ssss_config__)
-    except (FileNotFoundError, ValueError) as e:
+    except (OSError, ValueError) as e:
         print(str(e))
         exit(1)

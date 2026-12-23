@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ language | default('en') }}">
+<html lang="{{ language | default('en', true) }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,11 +7,12 @@
 
     <!-- Primary meta -->
     {%- set root = (url | default('')).rstrip('/') %}
-    {%- set summary = description if description is string else description | default([]) | join(' ') %}
-    {%- set suffix = ' — ' ~ site.title if title != site.title else '' %}
-    <title>{% block title %}{{ title | default('') | e }}{{ suffix | e }}{% endblock %}</title>
+    {%- set in_parts = description is iterable and description is not string %}
+    {%- set summary = description | join(' ') if in_parts else description | default('') %}
+    <title>{% block title %}{{ title | default('') | e }}{% if site.title and title != site.title %} &mdash; {{ site.title | e }}{% endif %}{% endblock %}</title>
     <meta name="description" content="{% block description %}{{ summary | e }}{% endblock %}">
-    <meta name="author" content="{{ author | default('') | e }}">
+    {%- set several_authors = author is iterable and author is not string %}
+    <meta name="author" content="{{ (author | join(', ') if several_authors else author | default('')) | e }}">
     <meta name="robots" content="index, follow">
     {%- for profile in ([me] if me is string and me else me | default([], true)) %}
     <link rel="me" href="{{ profile | e }}">
@@ -82,12 +83,18 @@
     {%- endif %}
 
     <!-- Feed & sitemap autodiscovery -->
+    {%- if not no_feed %}
     <link rel="alternate" type="application/rss+xml" title="{{ site.title | default('') | e }} RSS Feed" href="{{ root }}/rss.xml">
+    {%- endif %}
+    {%- if not no_sitemap %}
     <link rel="sitemap" type="application/xml" href="{{ root }}/sitemap.xml">
+    {%- endif %}
 
     <!-- Crawler content hints -->
     <meta name="llm-content" content="allowed">
+    {%- if not no_llm %}
     <link rel="llms-txt" href="{{ root }}/llms.txt">
+    {%- endif %}
 
     <!-- Icon -->
     {%- if site.icon %}

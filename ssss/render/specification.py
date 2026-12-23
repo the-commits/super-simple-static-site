@@ -30,6 +30,7 @@ class Binary(Specification):
     """The file is no text: it starts with a part that has a NUL byte, as images, fonts and archives do."""
 
     START = 8000
+    PDF = b"%PDF-"
 
     def __init__(self, searchpath, encoding):
         super().__init__()
@@ -40,4 +41,5 @@ class Binary(Specification):
         if self.__text_has_nul:
             return False
         with open(os.path.join(self.__searchpath, name), "rb") as file:
-            return b"\0" in file.read(self.START)
+            start = file.read(self.START)
+        return b"\0" in start or start.startswith(self.PDF)

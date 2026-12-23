@@ -9,7 +9,7 @@ import markdown
 
 from ssss.common.application.variables import application_default_data, application_default_encoding, \
     application_default_template_file, application_default_template_path, application_default_template_extension
-from ssss.common.md.info import markdown_escape, read_meta
+from ssss.common.md.info import markdown_escape, read_meta, read_text
 from ssss.render.engine import JinjaEngine
 from ssss.render.listing import posts
 from ssss.render.route import BlogRoute
@@ -48,10 +48,9 @@ def _without_meta(lines) -> list:
 
 
 def _render(template, meta, data, site_variables, route, names, encoding) -> str:
-    raw_content = Path(template.filename).read_text(encoding=encoding)
     engine = JinjaEngine(filters={"markdown_escape": markdown_escape}, variables=site_variables)
     helpers = {"posts": lambda directory: posts(_searchpath(template), directory, data, route, names, encoding)}
-    return engine.parse(raw_content).render(meta | helpers)
+    return engine.parse(read_text(template.filename, encoding)).render(meta | helpers)
 
 
 def _searchpath(template) -> Path:
@@ -79,7 +78,7 @@ def find_template(site, data) -> str:
 def _layouts(name) -> list[str]:
     """Return the names a layout made for this page can have, the most specific first."""
     page = Path(name)
-    own = page.parent / ("__" + page.name.split(".")[0])
-    layouts = [own] if page.parent == Path() else [own, page.parent]
+    stems = dict.fromkeys((page.stem, page.name.split(".")[0]))
+    layouts = [page.parent / ("__" + stem) for stem in stems] + [page.parent] * (page.parent != Path())
     return [application_default_template_path() + layout.as_posix() + application_default_template_extension()
             for layout in layouts]
