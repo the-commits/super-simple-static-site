@@ -67,12 +67,12 @@ def find_template(site, data) -> str:
     """Return the name of the layout for a page: its own, its directory's, or the default. The site's come before ssss's."""
     layouts = _layouts(data.name)
     default_template = application_default_template_file()
-    for directory in (site.searchpath, shared_directory()):
-        for layout in layouts:
-            if os.path.exists(os.path.join(directory, layout)):
-                return layout
-        if os.path.exists(os.path.join(directory, default_template)):
-            break
+    has_its_own_default = os.path.exists(os.path.join(site.searchpath, default_template))
+    directories = [site.searchpath] if has_its_own_default else [site.searchpath, shared_directory()]
+    found = next((layout for directory in directories for layout in layouts
+                  if os.path.exists(os.path.join(directory, layout))), None)
+    if found:
+        return found
 
     logger.info("No template found for %s", data.name)
     logger.info("Looking at: %s, using default template: %s", ", ".join(layouts), default_template)

@@ -30,6 +30,7 @@ optional = true
 selenium = "^4.55.0"
 
 [tool.coverage.run]
+branch = true
 patch = ["subprocess"]
 
 [tool.coverage.report]
