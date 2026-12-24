@@ -28,8 +28,12 @@ def _tidied(title) -> str:
     return normalize("NFC", " ".join(title.split()))
 
 
-def has_topic(post, title) -> bool:
-    return same_topic(title) in map(same_topic, topic_titles(post.get("topics")))
+def posts_by_topic(posts) -> dict:
+    found = {}
+    for post in posts:
+        for title in topic_titles(post.get("topics")):
+            found.setdefault(same_topic(title), []).append(post)
+    return found
 
 
 def topics_of(posts, url) -> list[dict]:
