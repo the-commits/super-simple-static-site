@@ -166,9 +166,9 @@ We work with [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/
 | `main` | What is released. Every version is tagged here, e.g. `v3.8.0` | | |
 | `develop` | What the next release branch starts from: `main`, and new dependencies and documentation | `main` | |
 | `release/v3.8.0-beta` | The work on one epic, and the test of it. Its betas are tagged, e.g. `v3.8.0b1` | `develop` | |
-| `feature/short-name` | One change: a feature or a fix in the sprint | `release/v3.8.0-beta` | `release/v3.8.0-beta` |
+| `feature/short-name` | One change in the sprint | `release/v3.8.0-beta` | `release/v3.8.0-beta` |
 | `release/v3.8.0` | The release. The workflow makes it, don't push to it | `release/v3.8.0-beta` | `main` |
-| `hotfix/short-name` | A fix that can't wait for the next release | `main` | `main` |
+| `hotfix/short-name` | A fix of a vulnerability or a bug in a released version | `main` | `main` |
 | `hotfix/v3.7.1` | The release of a hotfix. The workflow makes it, don't push to it | `main` | `main` |
 
 - **A feature:** one branch for one change, in small letters with hyphens, e.g. `feature/dates-in-the-header`. It is short-lived,
@@ -179,7 +179,8 @@ We work with [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/
 - **The plan** is on GitHub: an epic is a [milestone](https://github.com/the-commits/super-simple-static-site/milestones), its work
   is issues, and the sprints are in the [project](https://github.com/users/the-commits/projects/6). To help, choose an issue and say
   so in it. A pull request says `Closes #N`.
-- **A sprint** is a week of work on the epic. It starts with a plan: first bugs, then the features that matter most. What doesn't
+- **The order** is always vulnerabilities, then bugs, then features. Vulnerabilities and bugs in a released version are hotfixes.
+- **A sprint** is a week of work on the epic: features, and fixes of what isn't released yet. It starts with a plan. What doesn't
   fit waits for the next sprint, or for the next epic.
 - **A beta:** when the work is finished, start the workflow `Beta` on the release branch. It checks the version, tags `v3.8.0b1`
   and publishes it to PyPI as a pre-release, which nobody gets without asking for it: `uvx ssss@3.8.0b1`.
@@ -188,7 +189,7 @@ We work with [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/
 - **A stable release:** after the first beta, the workflow keeps a pull request to `main` with the version and changelog. It can
   be merged after the two weeks, when nothing is left to fix or make faster. That tags the version in `main` and publishes it
   to PyPI. Then the next epic starts.
-- **A hotfix:** merging it to `main` opens a pull request that releases only the hotfix, without what is collected in `develop`.
+- **A hotfix** never waits for the epic. Merging it to `main` opens a pull request that releases only the hotfix, without what is collected in `develop`.
 - **`main` supersedes `develop`:** after each push to `main`, the workflow puts `develop` and the release branch on top of it, so
   that they are `main` and what isn't released yet. Then update your own branch with `git fetch`, and `git rebase` on the
   branch that you started from.
