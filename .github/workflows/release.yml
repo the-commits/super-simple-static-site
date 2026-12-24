@@ -4,14 +4,20 @@ on:
   push:
     branches:
       - main
+      - release/next
   workflow_dispatch:
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  NEXT: release/next
+  PREPARED: ${{ github.ref_name == 'main' && 'hotfix/v' || 'release/v' }}
 
 jobs:
   release:
+    if: contains(fromJSON('["main", "release/next"]'), github.ref_name)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -38,6 +44,7 @@ jobs:
 
       - name: Tag and publish the current version, unless it has a tag
         id: tag
+        if: github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -72,18 +79,11 @@ jobs:
           [ "$code" -eq 0 ] || exit "$code"
 
           current="$(cz version --project)"
-          branch="release/v${next}"
+          branch="${PREPARED}${next}"
           git checkout -B "${branch}"
           cz bump --yes
           git tag -d "v${next}"
           git push --force origin "${branch}"
-
-          gh pr list --base main --state open --json number,headRefName,isCrossRepository \
-            --jq ".[] | select(.isCrossRepository | not) | select(.headRefName | startswith(\"release/v\")) | select(.headRefName != \"${branch}\") | .number" |
-            while read -r older; do
-              gh pr close "${older}" --delete-branch --comment "Replaced by v${next}." ||
-                echo "::warning::Close #${older} by hand: v${next} replaces it"
-            done
 
           if [ -z "$(gh pr list --head "${branch}" --base main --state open --json number --jq '.[].number')" ]; then
             gh pr create --base main --head "${branch}" \
@@ -91,3 +91,41 @@ jobs:
               --body "Release v${next}, prepared by \`cz bump\`. Merging tags v${next} and publishes it to PyPI."
           fi
           gh workflow run python-package.yml --ref "${branch}"
+          echo "branch=${branch}" >> "$GITHUB_OUTPUT"
+
+      - name: Close the release pull requests that this one replaces
+        if: steps.tag.outputs.tagged != '' || steps.prepare.outputs.branch != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEPT: ${{ steps.prepare.outputs.branch }}
+          REPLACED_BY: ${{ steps.tag.outputs.tagged || steps.prepare.outputs.branch }}
+        run: |
+          gh pr list --base main --state open --json number,headRefName,isCrossRepository \
+            --jq ".[] | select(.isCrossRepository | not) | select(.headRefName | startswith(\"${PREPARED}\")) | select(.headRefName != \"${KEPT}\") | .number" |
+            while read -r older; do
+              gh pr close "${older}" --delete-branch --comment "Replaced by ${REPLACED_BY}." ||
+                echo "::warning::Close #${older} by hand: ${REPLACED_BY} replaces it"
+            done
+
+      - name: Put what is collected for the next release on top of main
+        if: github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! git ls-remote --exit-code --heads origin "refs/heads/${NEXT}" > /dev/null; then
+            git push origin "${GITHUB_SHA}:refs/heads/${NEXT}"
+            exit 0
+          fi
+          git fetch origin "+refs/heads/${NEXT}:refs/remotes/origin/${NEXT}"
+          if git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${NEXT}"; then
+            echo "${NEXT} already has all of main"
+            exit 0
+          fi
+          collected="$(git rev-parse "origin/${NEXT}")"
+          git checkout --detach "${collected}"
+          if ! git rebase "${GITHUB_SHA}"; then
+            echo "::error::Rebase ${NEXT} on main by hand: they change the same lines"
+            exit 1
+          fi
+          git push --force-with-lease="refs/heads/${NEXT}:${collected}" origin "HEAD:refs/heads/${NEXT}"
+          gh workflow run release.yml --ref "${NEXT}"

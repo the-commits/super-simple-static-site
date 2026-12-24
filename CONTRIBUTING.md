@@ -157,7 +157,22 @@ at a new scaffold in a browser.
 
 ## Pull Requests
 
-Branch from `main`, open a PR back to `main`. Use the pull request template provided. All checklist items must be addressed before requesting review.
+Branch from `release/next`, open a PR back to `release/next`. Use the pull request template provided. All checklist items must be addressed before requesting review.
+
+## Releases
+
+| Branch | What it has |
+|---|---|
+| `main` | What is released, and nothing else |
+| `release/next` | What is collected for the next release |
+| `release/v3.8.0`, `hotfix/v3.7.1` | Made by the release workflow: the same, with the new version and changelog. Don't push to them |
+
+- **A release:** every push to `release/next` opens or updates one pull request to `main`, with the version that the commits
+  ask for. Merging it tags the version and publishes it to PyPI.
+- **A hotfix:** branch from `main` and open a pull request to `main`. Merging it opens the pull request for the hotfix, without
+  what is collected in `release/next`.
+- After each push to `main`, the workflow rebases `release/next` on it. If your branch is older than that, run
+  `git fetch && git rebase origin/release/next`.
 
 ## Commit Messages — Conventional Commits
 
