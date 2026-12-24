@@ -248,6 +248,8 @@ ssss --help
 | `--scaffold` | Create config, directories, and starter files, then build |
 | `--init` | Create config and directories only |
 | `--config`, `-c` | Path to a configuration file |
+| `--read-only` | Build without writing dates in the pages, for a server that builds what others commit |
+| `--convert-dates` | Move the dates that ssss 3.7.0 kept in `ssss.dates.yml` to the pages, without building |
 | `--customize [FILE]` | Copy one of ssss's templates to the site, to change it. Without a name: list them |
 | `--no-seo` | Omit SEO meta tags ([older sites](https://github.com/the-commits/super-simple-static-site/blob/main/docs/templates.md#sites-made-before-360) need a change). With `--scaffold`, also from later builds (`seo: false` in `ssss.yml`) |
 | `--no-llm` | Omit `llms.txt` |

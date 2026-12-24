@@ -40,15 +40,28 @@ It is for posts, the pages directly in `site/source/blog/`. Each page can choose
 - **The next change** gives a post a new `Updated`, once the old one is committed and if `ssss.yml` says `yes`. Otherwise, and
   on other pages, write `Updated: yes` again.
 
-**Build before you commit.** ssss tells which pages it wrote in, and changes nothing else in them. A post that is committed
-without a `Date` is new in every build of that commit, for example on a server that publishes the site. A pre-commit hook
-that runs ssss must also run `git add` on the pages.
+**Build before you commit.** ssss tells which pages it wrote in, and changes nothing else in them. A pre-commit hook that runs
+ssss must also run `git add` on the pages.
+
+**On a server that builds what you have committed**, use `ssss --read-only`. It shows the same dates but writes nothing in the
+pages, so that the next `git pull` works. A post that is committed without a `Date` is new in every such build, and ssss tells
+you which.
 
 When you move `Date` to a later day, remove `Updated`.
 
 When you turn this on for an older site, posts without a `Date` are published now. Write a `Date` in them first.
 
-ssss 3.7.0 kept these dates in `ssss.dates.yml`. Newer versions don't read it: write its dates in the pages, and delete it.
+### From 3.7.0
+
+ssss 3.7.0 kept these dates in `ssss.dates.yml`. The next build moves them to the pages if `ssss.yml` says `yes`, and removes
+the file. The dates stay the same. Commit the pages and the removal together.
+
+```bash
+ssss --convert-dates
+```
+
+does the same without building, also when `ssss.yml` says `no`. The file keeps dates of pages that are gone or are drafts, and
+ssss tells you so. When a date can't be written in a page, the build stops and says which line to write yourself.
 
 ## In templates
 

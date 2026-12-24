@@ -20,6 +20,24 @@ def write_dates(searchpath, encoding, new):
             logger.warning("%s is not saved in %s, and becomes new again in the next build: %s", keys, name, e)
 
 
+def warn_about_unsaved_dates(new):
+    for name in (name for name, dates in new.items() if "Date" in dates):
+        logger.warning("%s has no Date of its own, and is new in every build. "
+                       "Build it without --read-only, and commit it", name)
+
+
+def change_dates(searchpath, encoding, changes):
+    failed = []
+    for name, dates in changes.items():
+        try:
+            _write(Path(searchpath, name), encoding, dates)
+        except (OSError, ValueError) as e:
+            lines = ", ".join(key + ": " + change.after for key, change in dates.items())
+            failed.append(name + ": " + str(e) + ". Write this in its front matter yourself: " + lines)
+    if failed:
+        raise ValueError("\n".join(failed))
+
+
 def _write(path, encoding, dates):
     meta = read_meta(path, encoding)
     if any(meta.get(key.lower()) != change.before for key, change in dates.items()):

@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import re
+
+import yaml
+
+from scaffolded import Scaffolded
+
+ONE = "Title: One\nDescription: First words\n\n# One\n\nText\n"
+TWO = "# Two\n\nText\n"
+MARK_OF_ONE = "543beb6510e1fdd1"
+MARK_OF_TWO = "490e16579205c524"
+PUBLISHED = "2026-01-02 03:04+01:00"
+UPDATED = "2026-02-03 10:00+01:00"
+NOW = r"\d{4}-\d\d-\d\d \d\d:\d\d[+-]\d\d:\d\d"
+
+
+class WithDatesFrom370(Scaffolded):
+    def setUp(self):
+        super().setUp()
+        self.file = self.root / "ssss.dates.yml"
+        self.settings(dates={"published": True, "updated": True})
+        (self.root / "site/source/blog/first-post.md").unlink()
+        self.page("blog/one.md", ONE)
+        self.page("blog/two.md", TWO)
+        self.older({"blog/one.md": {"published": PUBLISHED, "updated": UPDATED, "text": MARK_OF_ONE},
+                    "blog/two.md": {"published": PUBLISHED, "text": MARK_OF_TWO}})
+
+    def older(self, dates):
+        self.file.write_text("# ssss keeps the dates of the pages here.\n" + yaml.safe_dump(dates), encoding="utf-8")
+
+    def left(self):
+        return sorted(yaml.safe_load(self.file.read_text(encoding="utf-8")))
+
+    def source(self, name):
+        return (self.root / "site/source" / name).read_text(encoding="utf-8")
+
+    def output_of(self, *args):
+        result = self.ssss(*args)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+
+class InABuild(WithDatesFrom370):
+    def test_the_dates_move_to_the_pages_and_the_file_goes_away(self):
+        said = self.output_of()
+        self.assertEqual(self.source("blog/one.md"), "Updated: " + UPDATED + "\nDate: " + PUBLISHED + "\n" + ONE)
+        self.assertEqual(self.source("blog/two.md"), "Date: " + PUBLISHED + "\n\n" + TWO)
+        self.assertFalse(self.file.exists())
+        self.assertIn("Moved the dates of 2 pages from ssss.dates.yml to their front matter, and removed the file", said)
+        self.assertIn("Fri, 02 Jan 2026 03:04:00 +0100", self.text(self.build(), "rss.xml"))
+
+    def test_a_text_that_changed_after_the_last_build_is_an_update(self):
+        self.page("blog/two.md", TWO + "More\n")
+        self.build()
+        self.assertRegex(self.source("blog/two.md"), "^Updated: " + NOW + "\nDate: " + re.escape(PUBLISHED) + "\n")
+        self.assertNotIn(UPDATED, self.source("blog/two.md"))
+
+    def test_a_renamed_page_keeps_its_dates(self):
+        self.page("blog/other.md", TWO)
+        (self.root / "site/source/blog/two.md").unlink()
+        self.build()
+        self.assertIn("Date: " + PUBLISHED, self.source("blog/other.md"))
+        self.assertFalse(self.file.exists())
+
+    def test_what_a_page_says_itself_wins(self):
+        self.page("blog/one.md", "Date: 2025-05-05\nUpdated: no\n" + ONE)
+        self.page("blog/two.md", "Date: no\n\n" + TWO)
+        self.build()
+        self.assertEqual(self.source("blog/one.md"), "Date: 2025-05-05\nUpdated: no\n" + ONE)
+        self.assertEqual(self.source("blog/two.md"), "Date: no\n\n" + TWO)
+        self.assertFalse(self.file.exists())
+
+    def test_a_page_that_said_yes_gets_its_date(self):
+        self.page("about.md", "Date: yes\n\n" + TWO)
+        self.older({"about.md": {"published": PUBLISHED, "text": MARK_OF_TWO}})
+        self.build()
+        self.assertEqual(self.source("about.md"), "Date: " + PUBLISHED + "\n\n" + TWO)
+
+    def test_an_update_before_the_date_of_the_page_is_left_out(self):
+        self.page("blog/one.md", "Date: 2026-03-03\n" + ONE)
+        self.build()
+        self.assertEqual(self.source("blog/one.md"), "Date: 2026-03-03\n" + ONE)
+
+    def test_dates_of_pages_that_are_not_there_stay_in_the_file(self):
+        self.page("blog/_two.md", TWO + "Unfinished\n")
+        (self.root / "site/source/blog/two.md").unlink()
+        self.assertIn("ssss.dates.yml still has the dates of 1 page", self.output_of())
+        self.assertEqual(self.left(), ["blog/two.md"])
+        self.assertIn("ssss.dates.yml still has the dates of 1 page", self.output_of())
+        self.page("blog/two.md", TWO)
+        self.build()
+        self.assertIn("Date: " + PUBLISHED, self.source("blog/two.md"))
+        self.assertFalse(self.file.exists())
+
+    def test_nothing_moves_when_the_site_has_dates_off(self):
+        self.settings(dates={"published": False, "updated": False})
+        self.assertIn("ssss --convert-dates", self.output_of())
+        self.assertEqual((self.source("blog/one.md"), self.left()), (ONE, ["blog/one.md", "blog/two.md"]))
+
+    def test_a_date_that_can_not_move_stops_the_build_before_anything_is_emptied(self):
+        self.build()
+        self.page("blog/two.md", "{%- set a = 1 %}\nText\n")
+        self.older({"blog/two.md": {"published": PUBLISHED, "text": MARK_OF_TWO}})
+        result = self.ssss()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("blog/two.md", result.stdout)
+        self.assertIn("Date: " + PUBLISHED, result.stdout)
+        self.assertTrue((self.root / "site/build/index.html").exists())
+        self.assertEqual(self.left(), ["blog/two.md"])
+
+    def test_a_file_with_something_else_in_it_stops_the_build(self):
+        for text in ("- a\n", "a: b\n", "a.md: {published: soon, text: b}\n", "a: [\n"):
+            with self.subTest(text=text):
+                self.file.write_text(text, encoding="utf-8")
+                result = self.ssss()
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("ssss.dates.yml", result.stdout)
+                self.assertEqual(self.file.read_text(encoding="utf-8"), text)
+
+    def test_the_file_is_never_published(self):
+        self.settings(source=".", output="public", dates={})
+        self.output_of()
+        self.assertFalse((self.root / "public/ssss.dates.yml").exists())
+
+
+class OnAServer(WithDatesFrom370):
+    def test_a_read_only_build_has_the_dates_and_changes_no_source(self):
+        self.page("_templates/blog.j2", "{{ date }}|{{ updated }}")
+        self.page("blog/new.md", "New\n")
+        self.page("blog/two.md", TWO + "More\n")
+        before = {path: path.read_bytes() for path in [self.file, *(self.root / "site/source").rglob("*.md")]}
+        built = self.build("--read-only")
+        self.assertEqual({path: path.read_bytes() for path in before}, before)
+        self.assertEqual(self.text(built, "blog/one.html"), PUBLISHED + "|" + UPDATED)
+        self.assertRegex(self.text(built, "blog/two.html"), "^" + re.escape(PUBLISHED) + r"\|" + NOW + "$")
+        self.assertRegex(self.text(built, "blog/new.html"), "^" + NOW + r"\|$")
+
+    def test_it_says_which_pages_have_dates_that_are_not_saved(self):
+        self.page("blog/new.md", "New\n")
+        self.assertIn("blog/new.md has no Date of its own, and is new in every build", self.output_of("--read-only"))
+
+    def test_it_builds_the_same_pages_as_a_build_that_writes(self):
+        built = self.build("--read-only")
+        self.assertEqual(self.build(), built)
+
+
+class FromTheCommandLine(WithDatesFrom370):
+    def test_it_converts_without_building(self):
+        self.build()
+        self.setUp()
+        built = self.root / "site/build/blog/one.html"
+        built.unlink(missing_ok=True)
+        self.assertIn("Moved the dates of 2 pages", self.output_of("--convert-dates"))
+        self.assertIn("Date: " + PUBLISHED, self.source("blog/one.md"))
+        self.assertFalse(built.exists())
+
+    def test_it_also_converts_when_the_site_has_dates_off(self):
+        self.settings(dates={})
+        self.output_of("--convert-dates")
+        self.assertIn("Date: " + PUBLISHED, self.source("blog/two.md"))
+        self.assertFalse(self.file.exists())
+
+    def test_it_says_when_there_is_nothing_to_convert(self):
+        self.file.unlink()
+        self.assertIn("There is no ssss.dates.yml to convert", self.output_of("--convert-dates"))
+        self.assertEqual(self.source("blog/one.md"), ONE)
+
+    def test_the_file_is_named_after_the_settings(self):
+        (self.root / "ssss.yml").rename(self.root / "other.yml")
+        self.file.rename(self.root / "other.dates.yml")
+        self.output_of("--convert-dates", "-c", "other.yml")
+        self.assertIn("Date: " + PUBLISHED, self.source("blog/one.md"))
+        self.assertFalse((self.root / "other.dates.yml").exists())
+
+    def test_a_new_site_does_not_convert(self):
+        (self.root / "ssss.yml").unlink()
+        self.output_of("--init", "--convert-dates")
+        self.assertEqual(self.source("blog/one.md"), ONE)
