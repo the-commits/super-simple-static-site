@@ -3,6 +3,7 @@
 
 import logging
 import os
+import re
 from pathlib import Path
 
 import markdown
@@ -15,9 +16,11 @@ from ssss.common.application.variables import (
 )
 from ssss.common.md import header_and_body, read_text
 from ssss.render.engine import JinjaEngine
+from ssss.render.heading import heading_text
 
 logger = logging.getLogger(__name__)
 
+HAS_A_TAG = re.compile(r"\{[{%#]")
 END_OF_HEADER = "\ue000end-of-header\ue000"
 
 
@@ -29,6 +32,21 @@ def markdown_text(path, encoding, meta, site_variables, helpers) -> str:
 
 def to_html(text) -> str:
     return markdown.Markdown(extensions=["meta", "fenced_code", "tables", "sane_lists"]).convert(text)
+
+
+class Converter:
+    def __init__(self):
+        self.__converted = {}
+
+    def heading_in_source(self, path, encoding):
+        text = read_text(path, encoding).removesuffix("\n")
+        if HAS_A_TAG.search(text):
+            return ""
+        html = self.__converted[text] = to_html(text)
+        return heading_text(html)
+
+    def html(self, text):
+        return self.__converted.pop(text, None) or to_html(text)
 
 
 def find_template(site, name) -> str:
