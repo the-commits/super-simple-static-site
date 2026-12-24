@@ -203,7 +203,8 @@ The directory must exist inside the source directory; a typo like `posts("blgo")
 `posts("..")` stops the build with an error instead of rendering an empty list.
 
 Each post has its frontmatter keys (lowercased, e.g. `title`, `date`, `description`) plus
-`url` (e.g. `/blog/my-post.html`) and `page_url`, the canonical path.
+`url` (e.g. `/blog/my-post.html`) and `page_url`, the canonical path. Without a `Title`, `title` is the heading of the
+post, or the name of its file if the text has no heading or uses Jinja2.
 
 ```markdown
 {% for post in posts("blog") -%}

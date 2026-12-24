@@ -8,7 +8,7 @@ from ssss.common.md import front_matter, iso_moment, meta_of, read_meta, read_te
 from ssss.render.breadcrumbs import breadcrumbs
 from ssss.render.contract import Rule
 from ssss.render.heading import heading_apart, heading_text
-from ssss.render.page import find_template, markdown_text, to_html
+from ssss.render.page import find_template, markdown_text
 from ssss.render.specification import Binary, Matching
 from ssss.render.value import MarkdownName, MarkdownUrl, Name, OutputName
 
@@ -20,7 +20,7 @@ class _PageRule(Rule):
     def render(self, site, name):
         published = site.route.published(name)
         text = self.text(site, name)
-        page = site.meta(name) | {"content": to_html(text)}
+        page = site.meta(name) | {"content": site.converter.html(text)}
         offered = site.helpers | heading_apart(page) | {"page_topics": site.topics_of_page(name)}
         context = _without(site.variables, offered) | page
         context["page_url"] = site.route.page_url(published)

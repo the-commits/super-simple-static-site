@@ -18,6 +18,7 @@ from ssss.generate.agents import CATALOG, content_signal, generate_agent_files
 from ssss.generate.pages import built_pages, is_post
 from ssss.render import BlogRoute, JinjaEngine
 from ssss.render.engine import errors_that_name
+from ssss.render.listing import newest_first
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ class SpecialFiles:
         self.__has_start_page_copy = "index.md" in copies
         route = config.get("route", BlogRoute())
         self.__pages = built_pages(self.__outpath, route, self.__encoding, copies, self.__texts["description"], meta_of_built)
-        self.__posts = [page for page in self.__pages if is_post(page, route.url())]
+        self.__posts = newest_first(page for page in self.__pages if is_post(page, route.url()))
 
     def write(self):
         if not self.__left_out["no_sitemap"]:

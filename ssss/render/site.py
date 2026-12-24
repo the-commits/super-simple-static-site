@@ -5,18 +5,14 @@ import logging
 import os
 import shutil
 from functools import cached_property
-from pathlib import Path
 
-from ssss.common.application.variables import (
-    application_default_blog_directory,
-    application_default_output_extension,
-    shared_static_files,
-)
-from ssss.common.fs.directory import create_directory_if_not_exists, files_of_build
+from ssss.common.application.variables import application_default_blog_directory, shared_static_files
+from ssss.common.fs.directory import create_directory_if_not_exists
 from ssss.render.dates import AutomaticDates
 from ssss.render.engine import errors_that_name
-from ssss.render.links import is_linked, stylesheets_linked_from_page, stylesheets_linked_from_stylesheet
+from ssss.render.links import is_linked, stylesheets_linked_from_build
 from ssss.render.listing import posts
+from ssss.render.page import Converter
 from ssss.render.rule import CopyRule, MarkdownRule, PlainRule, TopicRule
 from ssss.render.sources import names_outside
 from ssss.render.specification import Visible
@@ -35,6 +31,7 @@ class Site:
         self.route = config["route"]
         self.agent_ready = config["agent_ready"]
         self.dates = dates or AutomaticDates()
+        self.converter = Converter()
         self.copies = set()
         self.__meta = {}
         self.__posts = {}
@@ -90,7 +87,8 @@ class Site:
     def posts(self, directory, topic=None):
         if directory not in self.__posts:
             self.__posts[directory] = posts(self.searchpath, directory, route=self.route, encoding=self.encoding,
-                                            names=filter(self.__is_listed, self.names), describe=self.__meta_of_file)
+                                            names=filter(self.__is_listed, self.names), describe=self.__meta_of_file,
+                                            converter=self.converter)
             self.__posts_by_topic[directory] = posts_by_topic(self.__posts[directory])
         chosen = self.__posts[directory] if topic is None else self.__posts_by_topic[directory].get(same_topic(topic), [])
         return [dict(post) for post in chosen]
@@ -160,17 +158,10 @@ class Site:
         shutil.copyfile(os.path.join(self.searchpath, source), self.__output(name))
 
     def __write_shared_files_that_pages_link_to(self):
-        links = self.__stylesheets_linked_from("*" + application_default_output_extension(), stylesheets_linked_from_page) \
-            | self.__stylesheets_linked_from("*.css", stylesheets_linked_from_stylesheet)
+        links = stylesheets_linked_from_build(self.outpath, self.encoding)
         for name in shared_static_files():
             if name not in self.sources and is_linked(name, links):
                 self.write(Name(name), self.get_template(name), {})
-
-    def __stylesheets_linked_from(self, files, find):
-        root = Path(self.outpath)
-        return {link for file in files_of_build(root, files)
-                for link in find(file.read_text(encoding=self.encoding, errors="replace"),
-                                 file.relative_to(root).parent.as_posix())}
 
     def __warn_if_replaced(self, name):
         built = self.__rule(name).output(self.route.published(name)).value()

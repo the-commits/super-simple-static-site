@@ -7,17 +7,19 @@ from pathlib import Path
 from ssss.common.application.variables import application_default_data, application_default_encoding
 from ssss.common.md import parse_date, read_meta, sortable_moment, title_from_name
 from ssss.render.engine import JinjaEngine
+from ssss.render.page import Converter
 from ssss.render.route import BlogRoute
 from ssss.render.specification import Matching, Visible
 from ssss.render.value import Url
 
 
 def posts(searchpath, directory, route=BlogRoute(), names=None, encoding=application_default_encoding(),
-          describe=None) -> list[dict]:
+          describe=None, converter=None) -> list[dict]:
     searchpath = Path(os.path.normpath(searchpath))
     post_directory = _post_directory(searchpath, directory)
 
     describe = describe or (lambda name: read_meta(searchpath / name, encoding))
+    converter = converter or Converter()
     if names is None:
         names = filter(Matching(application_default_data()).is_satisfied_by, JinjaEngine(str(searchpath)).names())
 
@@ -25,13 +27,16 @@ def posts(searchpath, directory, route=BlogRoute(), names=None, encoding=applica
     for name in names:
         md_file = searchpath / name
         if md_file.parent == post_directory and _is_listed(md_file):
-            result.append(_post(name, route, describe(name)))
-    return _newest_first(sorted(result, key=lambda post: post["url"]))
+            meta = describe(name)
+            title = meta.get("title") or converter.heading_in_source(md_file, encoding) or title_from_name(md_file.stem)
+            result.append(meta | _addresses(name, route) | {"title": title})
+    return newest_first(result)
 
 
-def _newest_first(result) -> list[dict]:
-    dated = sorted((p for p in result if parse_date(p.get("date"))), key=lambda p: sortable_moment(p["date"]), reverse=True)
-    undated = [p for p in result if not parse_date(p.get("date"))]
+def newest_first(found) -> list[dict]:
+    ordered = sorted(found, key=lambda post: post["url"])
+    dated = sorted((p for p in ordered if parse_date(p.get("date"))), key=lambda p: sortable_moment(p["date"]), reverse=True)
+    undated = [p for p in ordered if not parse_date(p.get("date"))]
     return dated + undated
 
 
@@ -48,7 +53,6 @@ def _is_listed(file) -> bool:
     return file.stem != "index" and Visible().is_satisfied_by(file.name)
 
 
-def _post(name, route, meta) -> dict:
+def _addresses(name, route) -> dict:
     published = route.published(name)
-    addresses = {"url": Url(published).value(), "page_url": route.page_url(published)}
-    return meta | addresses | {"title": meta.get("title") or title_from_name(Path(name).stem)}
+    return {"url": Url(published).value(), "page_url": route.page_url(published)}

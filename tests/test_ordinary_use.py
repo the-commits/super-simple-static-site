@@ -52,6 +52,59 @@ class TwoFilesForOnePage(Scaffolded):
         self.assertNotIn("blog/topics/legacy.html", built)
 
 
+class TheSameEverywhere(Scaffolded):
+    def test_the_feed_has_the_newest_post_first_as_the_lists_have(self):
+        for name, day in (("a", "2026-12-01"), ("b", "2026-12-05"), ("c", "2026-12-03")):
+            self.page("blog/" + name + ".md", "Title: Post " + name + "\nDate: " + day + "\n\nText\n")
+        self.page("blog/undated.md", "Title: Post without\nDate: no\n\nText\n")
+        built = self.build()
+        for name in ("blog/index.html", "rss.xml", "feed.xml"):
+            self.assertEqual(re.findall("Post (?:[abc]|without)(?=<)", self.text(built, name)),
+                             ["Post b", "Post c", "Post a", "Post without"], name)
+
+    def test_a_post_without_a_title_is_called_what_its_heading_says(self):
+        self.page("blog/no-title.md", "Date: 2026-12-05\nTopics: Rust\n\nFirst.\n\n# The *real* heading\n")
+        self.page("blog/setext.md", "Another heading\n===============\n\nText\n")
+        self.page("blog/no-heading.md", "Date: 2026-12-04\n\nText\n")
+        built = self.build()
+        for name in ("blog/index.html", "rss.xml", "llms.txt"):
+            for title in ("The real heading", "Another heading", "No Heading"):
+                self.assertIn(title, self.text(built, name), name)
+        self.assertIn("The real heading", self.text(built, "blog/topics/rust.html"))
+
+    def test_a_post_with_tags_and_no_title_is_called_what_its_file_is_called(self):
+        for name, text in (("heading", "# {{ site.title }}\n"), ("comment", "{#\nremember a picture\n#}\n\n# Trip\n"),
+                           ("hidden", "{#\n# Old heading\n#}\n\n# Trip\n"),
+                           ("choice", "{% if false %}# No{% else %}# Yes{% endif %}\n")):
+            self.page("blog/tag-in-" + name + ".md", "Date: 2026-12-01\n\n" + text)
+        found = re.findall(r">(Tag In \w+|[^<]*[{}#][^<]*|Old heading|No)</a>", self.text(self.build(), "blog/index.html"))
+        self.assertEqual(sorted(found), ["Tag In Choice", "Tag In Comment", "Tag In Heading", "Tag In Hidden"])
+
+    def test_a_logo_in_capitals_is_not_the_title_of_a_page(self):
+        self.page("_templates/default.j2", "<html><H1>Site Logo</H1>{{ content }}</html>")
+        self.page("blog/plain.md", "# Blog post\n")
+        built = self.build()
+        self.assertIn("<title>Blog post</title>", self.text(built, "rss.xml"))
+        self.assertNotIn("Site Logo", self.text(built, "llms.txt"))
+
+    def test_a_page_is_the_same_with_and_without_a_title(self):
+        text = "# Open\n\nA file starts with\n\n<?php\necho 1;\n"
+        self.page("_templates/default.j2", "{{ content }}")
+        self.page("blog/named.md", "Title: Open\n\n" + text)
+        self.page("blog/unnamed.md", "Date: 2026-12-01\n\n" + text)
+        built = self.build()
+        self.assertEqual(built["blog/named.html"], built["blog/unnamed.html"])
+
+    def test_a_heading_in_html_is_found_but_not_in_a_comment(self):
+        self.page("blog/comment.md", "<!-- <h1>Old heading</h1> -->\n\n# New heading\n")
+        self.page("blog/capitals.md", "<H1>Upper heading</H1>\n\nText\n")
+        built = self.build()
+        for name in ("blog/index.html", "rss.xml", "llms.txt"):
+            for title in ("New heading", "Upper heading"):
+                self.assertIn(title, self.text(built, name))
+            self.assertNotIn("Old heading", re.sub("<description>.*?</description>", "", self.text(built, name)))
+
+
 class OnlyBuiltFilesAreDeleted(Refusing):
     def files(self):
         return {path.relative_to(self.root): path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
