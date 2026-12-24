@@ -20,8 +20,6 @@ from ssss.common.io import confirm_overwrite
 
 
 def write_starter_settings(file, seo):
-    if file.is_dir():
-        raise IsADirectoryError(str(file) + " is a directory. Name a file in it, such as " + str(file / "ssss.yml"))
     if file.parent.is_file():
         raise NotADirectoryError(str(file.parent) + " is a file, not a directory")
     create_directory_if_not_exists(file.parent)

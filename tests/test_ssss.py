@@ -178,6 +178,20 @@ def test_ssss_init_says_when_the_settings_are_not_in_a_file():
     assert "Overwrite" not in output
 
 
+def test_ssss_says_when_the_settings_end_with_a_slash():
+    for flags in (("--init",), ("--scaffold",), ()):
+        output, returncode = run_ssss(*flags, "-c", "missing/")
+        assert returncode == 1
+        assert "missing/ is a directory. Name a file in it, such as missing/ssss.yml" in output
+        assert not os.path.exists("missing")
+
+
+def test_ssss_says_when_the_settings_have_no_name():
+    output, returncode = run_ssss("--init", "-c", "")
+    assert returncode == 1
+    assert ". is a directory. Name a file in it, such as ./ssss.yml" in output
+
+
 def test_ssss_init_says_when_the_directory_is_a_file():
     with open("taken", "w", encoding="utf-8") as file:
         file.write("text")
