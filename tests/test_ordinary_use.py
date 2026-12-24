@@ -58,6 +58,87 @@ class OnlyBuiltFilesAreDeleted(Refusing):
         self.refused("holds files that ssss did not build")
         self.assertEqual(self.files(), before)
 
+    def test_a_site_from_another_tool_is_refused(self):
+        self.settings(output="public")
+        (self.root / "public/photos").mkdir(parents=True)
+        for name in ("robots.txt", "index.php", "photos/one.jpg"):
+            (self.root / "public" / name).write_text("Mine", encoding="utf-8")
+        before = self.files()
+        self.refused("holds files that ssss did not build")
+        self.assertEqual(self.files(), before)
+
+    def built_by_an_older_ssss(self, output, *args):
+        self.settings(output=output)
+        self.assertEqual(self.ssss(*args).returncode, 0)
+        (self.root / output / ".ssss").unlink()
+
+    def test_a_build_by_an_older_ssss_is_known(self):
+        for output, args in (("site/build", ()), ("site/build", ("--no-feed", "--no-llm")), ("public", ()),
+                             ("docs", ("--no-llm",)), ("dist", ("--no-feed",)), ("www", ("--no-sitemap", "--agent-ready"))):
+            with self.subTest(output=output, args=args):
+                self.built_by_an_older_ssss(output, *args)
+                (self.root / output / "old.html").write_text("Old", encoding="utf-8")
+                self.assertEqual(self.ssss().returncode, 0)
+                self.assertTrue((self.root / output / ".ssss").is_file())
+                self.assertFalse((self.root / output / "old.html").exists())
+
+    def test_a_build_by_an_older_ssss_with_your_own_robots_is_known(self):
+        self.page("robots.txt", "User-agent: *\nDisallow: /secret/\n")
+        self.built_by_an_older_ssss("public")
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_emptying_that_stopped_halfway_can_go_on(self):
+        self.built_by_an_older_ssss("public")
+        locked = self.root / "public/blog"
+        locked.chmod(0o500)
+        self.addCleanup(locked.chmod, 0o700)
+        self.assertEqual(self.ssss().returncode, 1)
+        (self.root / "public/robots.txt").unlink(missing_ok=True)
+        locked.chmod(0o700)
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_what_only_looks_like_a_build_is_refused(self):
+        robots = "User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml"
+        for files in ({"robots.txt": robots, "sitemap.xml": "<urlset/>"},
+                      {"robots.txt": robots, "llms.txt": "# Mine\n"},
+                      {"robots.txt": robots, "rss.xml": "<rss>1</rss>", "feed.xml": "<rss>2</rss>"},
+                      {"robots.txt": robots, "rss.xml": "", "feed.xml": ""},
+                      {"rss.xml": "<rss/>", "feed.xml": "<rss/>"}):
+            with self.subTest(files=sorted(files)):
+                shutil.rmtree(self.root / "public", ignore_errors=True)
+                (self.root / "public").mkdir()
+                for name, text in files.items():
+                    (self.root / "public" / name).write_text(text, encoding="utf-8")
+                self.settings(output="public")
+                self.refused("holds files that ssss did not build", "Empty it yourself")
+
+    def test_the_repository_in_the_output_is_kept(self):
+        for kind in ("clone", "worktree"):
+            with self.subTest(kind=kind):
+                output = self.root / kind
+                self.settings(output=kind)
+                output.mkdir()
+                if kind == "clone":
+                    (output / ".git").mkdir()
+                    (output / ".git/HEAD").write_text("ref: refs/heads/pages\n", encoding="utf-8")
+                    kept = output / ".git/HEAD"
+                else:
+                    kept = output / ".git"
+                    kept.write_text("gitdir: /somewhere/else\n", encoding="utf-8")
+                before = kept.read_bytes()
+                for _ in range(2):
+                    self.assertEqual(self.ssss().returncode, 0)
+                    self.assertEqual(kept.read_bytes(), before)
+                self.assertTrue((output / "index.html").is_file())
+
+    def test_a_repository_with_files_of_its_own_is_refused(self):
+        self.settings(output="public")
+        (self.root / "public/.git").mkdir(parents=True)
+        (self.root / "public/.git/HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+        (self.root / "public/thesis.txt").write_text("Mine", encoding="utf-8")
+        self.refused("holds files that ssss did not build")
+        self.assertEqual((self.root / "public/thesis.txt").read_text(encoding="utf-8"), "Mine")
+
     def test_output_with_only_empty_files_is_used(self):
         self.settings(output="public")
         (self.root / "public").mkdir()
