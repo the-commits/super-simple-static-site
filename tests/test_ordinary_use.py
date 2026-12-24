@@ -50,6 +50,29 @@ class OnlyBuiltFilesAreDeleted(Refusing):
                 self.refused("holds files that ssss did not build")
                 self.assertEqual(self.files(), before)
 
+    def test_output_with_files_from_somewhere_else_is_refused(self):
+        self.settings(output="public")
+        (self.root / "public/deep").mkdir(parents=True)
+        (self.root / "public/deep/thesis.txt").write_text("Mine", encoding="utf-8")
+        before = self.files()
+        self.refused("holds files that ssss did not build")
+        self.assertEqual(self.files(), before)
+
+    def test_output_with_only_empty_files_is_used(self):
+        self.settings(output="public")
+        (self.root / "public").mkdir()
+        (self.root / "public/.gitkeep").touch()
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_a_build_that_stopped_halfway_can_be_built_again(self):
+        self.settings(output="public")
+        self.page("zebra.md", "{{ nothing.here.at.all }}")
+        self.refused("zebra.md")
+        self.assertTrue(any((self.root / "public").iterdir()))
+        self.page("zebra.md", "Fixed")
+        result = self.ssss()
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_output_of_its_own_inside_the_source_works(self):
         self.settings(output="site/source/_out")
         for _ in range(2):
