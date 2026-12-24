@@ -98,7 +98,8 @@ ssss
 
 The output directory, `site/build`, is emptied first, also of files that you have added to a build. Put such files in
 `site/source` instead, for example `CNAME`. Only `.git` is kept. A build is known by the files `.ssss` and
-`robots.txt` in it. A directory with other files is refused, and left as it is.
+`robots.txt` in it. A directory with other files is refused, and left as it is. The first time after an
+upgrade, that can also be an `output` of your own that an older ssss built: empty it once.
 
 ### Use a custom config file
 
