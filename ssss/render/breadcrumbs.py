@@ -37,7 +37,7 @@ def _wanted(site, name, page) -> bool:
     return bool(_chosen(site.variables.get("breadcrumbs"), "the site's settings") if chosen is None else chosen)
 
 
-def _chosen(value, place):
+def _chosen(value, place) -> bool | None:
     try:
         chosen = yaml.safe_load(value) if isinstance(value, str) else value
     except yaml.YAMLError:

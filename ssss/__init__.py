@@ -17,7 +17,7 @@ def main():
         _build(config)
 
 
-def _read_config():
+def _read_config() -> application.Application:
     try:
         return application.Application()
     except FileNotFoundError:

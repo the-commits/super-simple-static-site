@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
+LINK = re.compile(r"\]\((?!\w+:|\{)([^)#\s]+)")
+PUBLISHED = re.compile(r"github\.com/the-commits/super-simple-static-site/blob/main/([^)#\s]+)")
 LONGEST_FUNCTION = 25
 LONGEST_MODULE = 200
 COMMENT_THAT_TOOLS_READ = re.compile(r"#!.*|# SPDX-License-Identifier: \S+|# Copyright \(C\) .*|# noqa(: [A-Z]+\d+)?")
@@ -36,6 +38,10 @@ def is_text(expression) -> bool:
     return isinstance(expression.value, ast.Constant) and isinstance(expression.value.value, str)
 
 
+def gives_a_value(function) -> bool:
+    return any(isinstance(node, ast.Return) and node.value is not None for node in ast.walk(function))
+
+
 def comments(text) -> list:
     return [token for token in tokenize.generate_tokens(io.StringIO(text).readline) if token.type == tokenize.COMMENT]
 
@@ -59,6 +65,22 @@ class Rules(unittest.TestCase):
         self.assertEqual(places(texts, ast.Expr, is_text), [])
         self.assertEqual([name + ":" + str(comment.start[0]) for name, text in texts.items() for comment in comments(text)
                           if not COMMENT_THAT_TOOLS_READ.fullmatch(comment.string)], [])
+
+    def test_functions_tell_what_they_return(self):
+        silent = [name + ":" + str(node.lineno) for name, text in sources("ssss").items()
+                  for node in ast.parse(text).body
+                  if isinstance(node, ast.FunctionDef) and gives_a_value(node) and node.returns is None]
+        self.assertEqual(silent, [])
+
+    def test_links_between_documents_work(self):
+        documents = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", *(ROOT / "docs").glob("*.md")]
+        for path in documents:
+            text = path.read_text(encoding="utf-8")
+            files = [path.parent / link for link in LINK.findall(text)] + [ROOT / file for file in PUBLISHED.findall(text)]
+            self.assertEqual([str(file) for file in files if not file.exists()], [])
+
+    def test_the_readme_has_full_addresses_because_pypi_shows_it_too(self):
+        self.assertEqual(LINK.findall((ROOT / "README.md").read_text(encoding="utf-8")), [])
 
     def test_text_is_joined_with_plus(self):
         self.assertEqual(places(sources("ssss", "scripts", "tests"), ast.JoinedStr, lambda _: True), [])

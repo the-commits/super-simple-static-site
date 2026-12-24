@@ -75,7 +75,7 @@ def _parse_text_date(text) -> date | None:
     return found.date() if found else None
 
 
-def _attempt(read, *written):
+def _attempt(read, *written) -> date | None:
     try:
         return read(*written)
     except (TypeError, ValueError):
