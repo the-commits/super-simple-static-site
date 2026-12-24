@@ -23,6 +23,9 @@ poetry run pre-commit install --hook-type commit-msg
 9. **Merge only when every check is green.** Only Safari may be missing.
 10. **Refactoring changes the code, never the result.** Every site is built exactly as before.
 
+Rule 5 is also for size: `scripts/build-large-site` builds 10,000 posts with 3 images each, twice, and checks the result, the
+time and the memory. Run it before you open a pull request. CI runs it too.
+
 `tests/test_rules.py` and flake8 check rules 1 to 3 and the type hints, and tests of the built sites check rules 6 and 7. The limits of 25 and
 200 lines are not for tests.
 
