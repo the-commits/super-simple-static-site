@@ -84,7 +84,7 @@ generated files have these filters:
 A blog made before 3.7.0 has `{{ post.date }}` in its `blog/index.md`, which shows the date as it is written. Change it to
 `{{ post.date | readable_date }}` when a post has a time.
 
-`base.html` has the blocks `content`, `breadcrumbs`, `footer`, `main_class` and `head_end`.
+`base.html` has the blocks `content`, `breadcrumbs`, `footer`, `main_class`, `stylesheets` and `head_end`.
 
 ## Colours, sizes and fonts
 

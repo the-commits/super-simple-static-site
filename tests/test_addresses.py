@@ -78,8 +78,7 @@ class OneAddress(Scaffolded):
 
     def test_feed_readers_know_the_items_they_have_seen(self):
         guids = {item.findtext("guid") for item in ElementTree.fromstring(self.build()["rss.xml"]).iter("item")}
-        self.assertIn(SITE + "/blog/index.html", guids)
-        self.assertIn(SITE + "/blog/tagged.html", guids)
+        self.assertEqual(guids, {SITE + "/blog/first-post.html", SITE + "/blog/tagged.html"})
 
     def test_blog_url_is_as_written_in_templates_of_your_own(self):
         self.page("_templates/blog.j2", "{{ blog_url }}/x {{ page_url }}")

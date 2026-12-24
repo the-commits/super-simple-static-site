@@ -60,10 +60,6 @@ class Site:
         pages = pages_of(self.topics)
         return {name: topic for name, topic in pages.items() if _page(self, name) not in self.__built_from_files}
 
-    @property
-    def generated_pages(self):
-        return {_page(self, name) for name in self.generated}
-
     @cached_property
     def topics(self):
         return topics_of(self.__blog, lambda source: self.route.page_url(self.route.published(source)))

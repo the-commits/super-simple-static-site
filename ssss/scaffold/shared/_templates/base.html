@@ -104,9 +104,9 @@
     <link rel="apple-touch-icon" href="{{ site.touch_icon | e }}">
     {%- endif %}
 
-    <link rel="stylesheet" href="/static/css/blades.min.css">
+    {% block stylesheets %}<link rel="stylesheet" href="/static/css/blades.min.css">
     <link rel="stylesheet" href="/static/css/ssss.css">
-    <link rel="stylesheet" href="/static/css/theme.css">
+    <link rel="stylesheet" href="/static/css/theme.css">{% endblock %}
     {% block head_end %}{% include "_templates/head.html" %}{% endblock %}
   </head>
   <body>

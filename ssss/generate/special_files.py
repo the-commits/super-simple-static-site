@@ -3,6 +3,7 @@
 
 import logging
 import re
+import shutil
 from html import unescape
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from ssss.common.application.variables import (
 )
 from ssss.common.md import read_text, rss_date
 from ssss.generate.agents import CATALOG, content_signal, generate_agent_files
-from ssss.generate.pages import built_pages
+from ssss.generate.pages import built_pages, is_post
 from ssss.render import BlogRoute, JinjaEngine
 from ssss.render.engine import errors_that_name
 
@@ -27,7 +28,7 @@ ROBOTS = ("User-agent: *\n{% if signal %}Content-Signal: {{ signal }}\n{% endif 
 
 
 class SpecialFiles:
-    def __init__(self, config, copies, meta_of_built, generated):
+    def __init__(self, config, copies, meta_of_built):
         self.__outpath = Path(config["outpath"])
         self.__searchpath = Path(config["searchpath"])
         self.__encoding = config.get("encoding", application_default_encoding())
@@ -36,27 +37,28 @@ class SpecialFiles:
         self.__left_out = {name: config.get(name, False) for name in ("no_sitemap", "no_feed", "no_llm")}
         self.__agent_ready = config.get("agent_ready", False)
         self.__has_start_page_copy = "index.md" in copies
-        self.__generated = generated
-        self.__pages = built_pages(self.__outpath, config.get("route", BlogRoute()), self.__encoding, copies,
-                                   self.__texts["description"], meta_of_built)
+        route = config.get("route", BlogRoute())
+        self.__pages = built_pages(self.__outpath, route, self.__encoding, copies, self.__texts["description"], meta_of_built)
+        self.__posts = [page for page in self.__pages if is_post(page, route.url())]
 
     def write(self):
         if not self.__left_out["no_sitemap"]:
             self.__write_from_template("sitemap.xml", "sitemap.xml.j2", pages=self.__pages)
         if not self.__left_out["no_feed"]:
-            self.__write_feeds()
+            self.__write_feed()
         if not self.__left_out["no_llm"]:
             self.__write_llms()
         self.__write_robots()
         if self.__agent_ready:
             self.__write_agent_files()
 
-    def __write_feeds(self):
-        posts = [page for page in self.__pages if page["file"] not in self.__generated]
-        for name in ("rss.xml", "feed.xml"):
-            self.__write_from_template(
-                name, "rss.xml.j2", finish=_with_rss_dates, pages=posts, posts=posts, title=self.__texts["title"],
-                description=self.__texts["description"], language=self.__site.get("language") or "en")
+    def __write_feed(self):
+        self.__write_from_template(
+            "rss.xml", "rss.xml.j2", finish=_with_rss_dates, pages=self.__posts, posts=self.__posts,
+            title=self.__texts["title"], description=self.__texts["description"],
+            language=self.__site.get("language") or "en")
+        if not self.__is_your_own("feed.xml"):
+            shutil.copyfile(self.__outpath / "rss.xml", self.__outpath / "feed.xml")
 
     def __write_llms(self):
         self.__write_from_template(
@@ -82,14 +84,19 @@ class SpecialFiles:
         self.__write(name, template_name, template_text(self.__searchpath, template_name, self.__encoding), **options)
 
     def __write(self, name, template_name, template, written_as="utf-8", finish=str, **variables):
-        if (self.__searchpath / name).exists():
-            logger.info("Keeping your own %s", name)
+        if self.__is_your_own(name):
             return
         everywhere = {"site": self.__site, "url": self.__texts["url"]} | self.__left_out
         engine = JinjaEngine(autoescape=name.endswith(".xml"))
         with errors_that_name(template_name):
             rendered = finish(engine.parse(template).render(everywhere | variables))
         (self.__outpath / name).write_text(rendered, encoding=written_as, newline="")
+
+    def __is_your_own(self, name):
+        is_your_own = (self.__searchpath / name).exists()
+        if is_your_own:
+            logger.info("Keeping your own %s", name)
+        return is_your_own
 
 
 def template_text(searchpath, name, encoding) -> str:

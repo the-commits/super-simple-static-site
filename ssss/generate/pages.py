@@ -3,13 +3,13 @@
 
 import re
 from html import unescape
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from ssss.common.md import iso_moment_with_offset, one_line, title_from_name
 from ssss.render import MarkdownName, MarkdownUrl, Url
 from ssss.render.topics import topic_titles
 
-START_PAGE = "index.html"
+INDEX = "index.html"
 
 
 def built_pages(outpath, route, encoding, copies, site_description, meta_of_built) -> list[dict]:
@@ -20,6 +20,11 @@ def built_pages(outpath, route, encoding, copies, site_description, meta_of_buil
         about = _about(meta_of_built(file.as_posix()), file, content, site_description)
         pages.append(_addresses(file, route, copies) | about | {"content": content})
     return pages
+
+
+def is_post(page, blog_url) -> bool:
+    file = PurePosixPath("/", page["file"])
+    return bool(page["date"]) or (file.parent == PurePosixPath(blog_url) and file.name != INDEX)
 
 
 def _addresses(file, route, copies) -> dict:
@@ -41,7 +46,7 @@ def _about(own_meta, file, content, site_description) -> dict:
         "updated": meta.get("updated"),
         "lastmod": iso_moment_with_offset(meta.get("updated")),
         "changefreq": meta.get("changefreq") or "monthly",
-        "priority": meta.get("priority") or ("1.0" if file.as_posix() == START_PAGE else "0.5"),
+        "priority": meta.get("priority") or ("1.0" if file.as_posix() == INDEX else "0.5"),
     }
 
 

@@ -626,7 +626,7 @@ def test_ssss_build_gives_the_same_address_to_listings_and_special_files(scaffol
     for addresses, post in zip(found, ("/blog/first-post.html", "/blog/first-post")):
         assert addresses.pop("blog/index.html") == {post}
         for name, listed in addresses.items():
-            assert listed == {"/", "/blog/", post}, name
+            assert listed == ({post} if name in ("rss.xml", "feed.xml") else {"/", "/blog/", post}), name
 
 
 def built_file(address):
@@ -660,6 +660,7 @@ def test_ssss_build_gives_pages_with_any_name_an_address_that_works(scaffold):
 
     assert returncode == 0, output
     assert posts == [pages - {"index.html", "blog/index.html"}] * 2
+    assert listed.pop("rss.xml") == posts[0]
     assert own == {page: page for page in pages}
     for name, found in listed.items():
         assert found == pages, name
