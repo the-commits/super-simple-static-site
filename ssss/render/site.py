@@ -39,7 +39,7 @@ class Site:
         self.__meta = {}
         self.__posts = {}
         self.__posts_by_topic = {}
-        self.__places_without_sources = [place for place in (self.outpath, *config["files_of_ssss"])
+        self.__places_without_sources = [place for place in (self.outpath, config["settings_file"])
                                          if holds(self.searchpath, place)]
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__topic_rule = TopicRule()

@@ -28,16 +28,6 @@ def to_html(text) -> str:
     return markdown.Markdown(extensions=["meta", "fenced_code", "tables", "sane_lists"]).convert(text)
 
 
-def without_front_matter(text) -> str:
-    return "\n".join(_without_meta(text.split("\n"))).strip("\n") + "\n"
-
-
-def _without_meta(lines) -> list:
-    md = markdown.Markdown(extensions=["meta"])
-    rest = md.preprocessors["meta"].run([line.expandtabs(md.tab_length) for line in lines])
-    return lines[len(lines) - len(rest):]
-
-
 def find_template(site, name) -> str:
     layouts = _layouts(name)
     default_template = application_default_template_file()

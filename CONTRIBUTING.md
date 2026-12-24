@@ -19,11 +19,14 @@ poetry run pre-commit install --hook-type commit-msg
 5. **Test first.** See the test fail, then make it pass. Everything in `ssss/` is covered, every branch too.
 6. **A page has one address**, the same in links, canonical, sitemap and feed.
 7. **What people wrote is theirs.** Never empty a directory that ssss didn't build, and ask before overwriting a file.
+   In a page, ssss writes only the lines `Date` and `Updated`, and only when the site or the page says yes.
 8. **The documentation is true.** Change it together with the code, and try its examples.
 9. **Merge only when every check is green.** Only Safari may be missing.
 10. **Refactoring changes the code, never the result.** Every site is built exactly as before.
+11. **`ssss.yml` is for the whole site, and the only YAML file.** What is about one page is said in the front matter of that
+    page, never in `ssss.yml` or in a file beside it.
 
-`tests/test_rules.py` and flake8 check rules 1 to 3 and the type hints, and tests of the built sites check rules 6 and 7. The limits of 25 and
+`tests/test_rules.py` and flake8 check rules 1 to 3 and the type hints, and tests of the built sites check rules 6, 7 and 11. The limits of 25 and
 200 lines are not for tests.
 
 ## Running Tests

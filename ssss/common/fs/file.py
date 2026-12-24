@@ -39,3 +39,20 @@ def search_config_in_dirs() -> str | None:
         if found is not None:
             return found
     return None
+
+
+def overwrite_file(path, content):
+    with open(path, "r+b", buffering=0) as file:
+        before = file.read()
+        try:
+            _write_all(file, content)
+        except BaseException:
+            _write_all(file, before)
+            raise
+
+
+def _write_all(file, content):
+    file.seek(0)
+    while content:
+        content = content[file.write(content):]
+    file.truncate()

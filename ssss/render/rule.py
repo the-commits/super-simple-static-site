@@ -2,11 +2,11 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 from ssss.common.application.variables import application_default_template_path
-from ssss.common.md import front_matter, iso_moment, meta_of, read_meta, read_text
+from ssss.common.md import front_matter, iso_moment, meta_of, read_meta, read_text, without_front_matter
 from ssss.render.breadcrumbs import breadcrumbs
 from ssss.render.contract import Rule
 from ssss.render.heading import heading_apart
-from ssss.render.page import find_template, markdown_text, to_html, without_front_matter
+from ssss.render.page import find_template, markdown_text, to_html
 from ssss.render.specification import Binary, Matching
 from ssss.render.value import MarkdownName, MarkdownUrl, Name, OutputName
 
@@ -36,8 +36,7 @@ class _PageRule(Rule):
 class MarkdownRule(Matching, _PageRule):
     def meta(self, site, name):
         path = site.path(name)
-        return site.dates.dated(name, read_meta(path, site.encoding),
-                                lambda: without_front_matter(read_text(path, site.encoding)))
+        return site.dates.dated(name, read_meta(path, site.encoding), lambda: read_text(path, site.encoding))
 
     def text(self, site, name):
         return markdown_text(site.path(name), site.encoding, site.meta(name), site.variables, site.helpers)

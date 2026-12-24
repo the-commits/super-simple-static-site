@@ -14,9 +14,13 @@ BYTE_ORDER_MARK = "\ufeff"
 
 def read_text(path, encoding=application_default_encoding()) -> str:
     try:
-        return Path(path).read_text(encoding=encoding).removeprefix(BYTE_ORDER_MARK)
+        return without_byte_order_mark(Path(path).read_text(encoding=encoding))
     except UnicodeDecodeError as e:
         raise UnicodeError("Unable to decode " + str(path) + ": " + str(e)) from e
+
+
+def without_byte_order_mark(text) -> str:
+    return text.removeprefix(BYTE_ORDER_MARK)
 
 
 def one_line(value) -> str | None:
@@ -50,7 +54,7 @@ def _read_header(path, encoding) -> str:
         for line in file:
             if not line.strip():
                 break
-            lines.append(line.removeprefix(BYTE_ORDER_MARK))
+            lines.append(without_byte_order_mark(line))
     return "".join(lines)
 
 

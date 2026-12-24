@@ -13,7 +13,7 @@ nothing. It is also `lastmod` in the sitemap, where a time needs an offset; with
 
 ## Automatic dates
 
-ssss can fill in both. A new site has this in `ssss.yml`, and an older site can add it:
+ssss can write both lines in the front matter for you. A new site has this in `ssss.yml`, and an older site can add it:
 
 ```yaml
 dates:
@@ -21,36 +21,33 @@ dates:
   updated: yes
 ```
 
-It is for posts, the pages directly in `site/source/blog/`. A date that you write always wins, and each page can choose:
+It is for posts, the pages directly in `site/source/blog/`. Each page can choose:
 
-| In the front matter | What the page gets |
+| In the front matter | What ssss does |
 |---|---|
-| Nothing | The automatic date, if it is a post and `ssss.yml` says `yes` |
-| `Date: yes`, `Updated: yes` | The automatic date, also on other pages and when `ssss.yml` says `no` |
-| `Date: no`, `Updated: no` | No date |
-| `Date: 2026-12-23` | That date |
+| Nothing | Writes the date, if the page is a post and `ssss.yml` says `yes` |
+| `Date: yes`, `Updated: yes` | Replaces `yes` with the date, also on other pages and when `ssss.yml` says `no` |
+| `Date: no`, `Updated: no` | Nothing. The page has no date |
+| `Date: 2026-12-23` | Nothing. The page has that date |
+| `Updated: 2026-12-24` | Keeps the date until the text of the post changes again |
 
-- **Published** is when ssss built the page the first time. Name a draft `_my-post.md`, and it isn't built until you remove
-  the `_`.
-- **Updated** is when ssss built the page the first time after its text, title or description changed. Templates, topics and
-  other front matter don't count, and neither does a change on the day of publishing.
+- **`Date`** is written the first time that ssss builds the page. Name a draft `_my-post.md`, and it isn't built until you
+  remove the `_`.
+- **`Updated`** is written when the text, title or description is another than in the last commit, so it needs git, and
+  the page under the same name there, not behind a symlink. The rest of the front matter and the templates don't count, and
+  neither does a change on the day of publishing. A date that you write together with the change stays.
+- **The next change** gives a post a new `Updated`, once the old one is committed and if `ssss.yml` says `yes`. Otherwise, and
+  on other pages, write `Updated: yes` again.
 
-### Commit `ssss.dates.yml`
+**Build before you commit.** ssss tells which pages it wrote in, and changes nothing else in them. A post that is committed
+without a `Date` is new in every build of that commit, for example on a server that publishes the site. A pre-commit hook
+that runs ssss must also run `git add` on the pages.
 
-ssss keeps the automatic dates in `ssss.dates.yml`, beside `ssss.yml`. Commit it together with the pages. **Build before you
-commit**: when a site is built somewhere else, for example by a server that publishes it, the dates come from that file. A
-page that is missing there becomes new in every such build. ssss says so when it changes the file.
-
-- A page that you rename keeps its dates, as long as you don't change its text at the same time. Build before you give its
-  old name to another page.
-- A page that you delete is still in the file, so that it has its dates if it comes back. Remove its lines if a new page
-  gets the same name.
-- To change an automatic date, write one in the page.
-- If two branches conflict in the file, keep the lines of both.
-- The file is named after the settings: `ssss -c other.yml` uses `other.dates.yml`, with dates of its own. Build with the
-  settings that you publish with, and give each site its own.
+When you move `Date` to a later day, remove `Updated`.
 
 When you turn this on for an older site, posts without a `Date` are published now. Write a `Date` in them first.
+
+ssss 3.7.0 kept these dates in `ssss.dates.yml`. Newer versions don't read it: write its dates in the pages, and delete it.
 
 ## In templates
 
