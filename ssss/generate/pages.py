@@ -3,8 +3,9 @@
 
 import re
 from html import unescape
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
+from ssss.common.fs.directory import files_of_build
 from ssss.common.md import iso_moment_with_offset, one_line, title_from_name
 from ssss.render import MarkdownName, MarkdownUrl, Url
 from ssss.render.topics import topic_titles
@@ -18,7 +19,7 @@ LINE_BREAK = re.compile(r"\s*\n\s*")
 
 def built_pages(outpath, route, encoding, copies, site_description, meta_of_built) -> list[dict]:
     pages = []
-    for html_file in sorted(filter(Path.is_file, outpath.glob("**/*.html"))):
+    for html_file in sorted(files_of_build(outpath, "*.html")):
         file = html_file.relative_to(outpath)
         content = html_file.read_text(encoding=encoding)
         about = _about(meta_of_built(file.as_posix()), file, content, site_description)

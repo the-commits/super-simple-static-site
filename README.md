@@ -76,6 +76,7 @@ site/
     feed.xml                      # RSS alias
     llms.txt                      # LLM-friendly summary
     robots.txt                    # robots directives
+    .ssss                         # says that ssss built this
     static/css/                   # blades.min.css, ssss.css and theme.css
 ```
 
@@ -89,12 +90,15 @@ ssss --init
 
 ### Build an existing site
 
-Once a configuration file exists, run ssss without any flags to build. The output directory, `site/build`, is emptied first,
-unless it holds files that ssss didn't build:
+Once a configuration file exists, run ssss without any flags to build:
 
 ```bash
 ssss
 ```
+
+The output directory, `site/build`, is emptied first, also of files that you have added to a build. Put such files in
+`site/source` instead, for example `CNAME`. Only `.git` is kept. A build is known by the files `.ssss` and
+`robots.txt` in it. A directory with other files is refused, and left as it is.
 
 ### Use a custom config file
 

@@ -18,7 +18,7 @@ class Off(Scaffolded):
     def test_is_off_until_someone_turns_it_on(self):
         self.settings(site={"content_signal": SIGNALS})
         built = self.build()
-        self.assertEqual([name for name in built if name.endswith(".md") or name.startswith(".")], [])
+        self.assertEqual([name for name in built if name.endswith(".md") or name.startswith(".")], [".ssss"])
         self.assertEqual(self.text(built, "robots.txt"),
                          "User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml")
         for name, content in built.items():
