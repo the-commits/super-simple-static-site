@@ -29,8 +29,11 @@ def _write_image(source, number) -> str:
 
 
 def _post(number, addresses) -> str:
-    header = ["Title: Post " + str(number), "Description: What post " + str(number) + " is about",
+    header = ["Description: What post " + str(number) + " is about",
               "Topics: Topic " + str(number % TOPICS) + ", Topic " + str((number * 7 + 1) % TOPICS)]
+    has_a_title = number % 3 > 0
+    if has_a_title:
+        header.append("Title: Post " + str(number))
     has_a_date = number % 2 == 0
     if has_a_date:
         header.append("Date: " + (FIRST_DAY + timedelta(days=number)).isoformat())
