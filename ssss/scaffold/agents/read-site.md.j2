@@ -1,7 +1,7 @@
 # Read {{ title }}
-
+{% if description %}
 {{ description }}
-
+{% endif %}
 The pages also exist as Markdown, which is shorter and easier to read than the HTML. The address of a page's Markdown is
 in the `<link rel="alternate" type="text/markdown">` of its HTML; a page without that link only exists as HTML. The
 Markdown starts with the title, description, dates and address of the page.

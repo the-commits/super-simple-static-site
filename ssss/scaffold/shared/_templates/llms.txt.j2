@@ -1,16 +1,17 @@
 # {{ title }}
-
+{% if description %}
 > {{ description }}
-
+{% endif %}
 ## Site
 
 - URL: {{ url }}
-- Author: {{ author | default('developer') }}
-- Email: {{ email | default('developer@localhost') }}
-
+{% if author %}- Author: {{ author }}
+{% endif %}
+{%- if email %}- Email: {{ email }}
+{% endif %}
 ## Pages
 
-{% for page in pages %}- [{{ page.title | default(page.url) }}]({{ url }}{{ page.markdown_url or page.page_url }})
+{% for page in pages %}- [{{ page.title | replace("\\", "\\\\") | replace("[", "\\[") | replace("]", "\\]") }}]({{ url }}{{ page.markdown_url or page.page_url }})
 {% endfor %}
 {%- if not (no_feed and no_sitemap) %}
 

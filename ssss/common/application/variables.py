@@ -103,10 +103,10 @@ def application_default_blog_url() -> str:
 def application_default_site() -> dict:
     return {
         "title": "Site Name",
-        "description": "Site Description",
-        "author": "developer",
+        "description": "",
+        "author": "",
         "url": "http://localhost:8000",
-        "email": "developer@localhost",
+        "email": "",
         "blog_url": application_default_blog_url(),
     }
 
@@ -132,6 +132,7 @@ def application_default_config_data() -> dict:
 def application_starter_config_data(seo=True) -> dict:
     return {
         "site": application_default_site()
+        | {"description": "Site Description", "author": "developer", "email": "developer@localhost", "language": "en"}
         | {"image": "", "image_alt": "", "twitter": "", "fediverse": "", "breadcrumbs": False}
         | ({} if seo else {"seo": False}),
     }

@@ -63,8 +63,8 @@ class SpecialFiles:
     def __write_llms(self):
         self.__write_from_template(
             "llms.txt", "llms.txt.j2", written_as=UTF_8_THAT_BROWSERS_RECOGNIZE, pages=self.__pages,
-            title=self.__texts["title"], description=self.__texts["description"],
-            author=self.__texts["author"], email=self.__texts["email"])
+            title=_line(self.__texts["title"]), description=_line(self.__texts["description"]),
+            author=_line(self.__texts["author"], between=", "), email=_line(self.__texts["email"]))
 
     def __write_robots(self):
         self.__write("robots.txt", "robots.txt", ROBOTS,
@@ -104,6 +104,11 @@ def template_text(searchpath, name, encoding) -> str:
         if own.exists():
             return read_text(own, encoding)
     return read_shared_file(application_default_template_path() + name)
+
+
+def _line(value, between=" ") -> str:
+    parts = value if isinstance(value, list) else [value]
+    return " ".join(between.join(map(str, parts)).split())
 
 
 def _site_texts(site) -> dict:

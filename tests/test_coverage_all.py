@@ -132,7 +132,7 @@ class CoverageTests(unittest.TestCase):
         self.assertIn("<description>First line second line</description>", rss)
         self.assertIn("<pubDate>Sun, 01 Nov 2026 00:00:00 +0000</pubDate>", rss)
         self.assertIn("<title>Plain heading</title>", rss)
-        self.assertIn("<description>Site Description</description>", rss)
+        self.assertIn("<description></description>", rss)
 
     def test_application_data_setter_and_custom_init(self):
         sys_argv_orig = sys.argv
