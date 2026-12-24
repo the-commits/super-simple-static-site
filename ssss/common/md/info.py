@@ -35,7 +35,7 @@ def meta_of(text) -> dict:
     for key, value in meta.items():
         if isinstance(value, list) and len(value) == 1:
             meta[key] = value[0]
-    for text in ("title", "image_alt"):
+    for text in ("title", "description", "image_alt"):
         if text in meta:
             meta[text] = one_line(meta[text])
     for moment in ("date", "updated"):
