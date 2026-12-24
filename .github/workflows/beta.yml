@@ -20,13 +20,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: ./.github/actions/tools
         with:
-          python-version-file: .python-version
-
-      - name: Install commitizen
-        run: pip install "commitizen==4.13.9"
+          groups: --only dev
 
       - name: Configure git
         run: |
@@ -35,7 +31,7 @@ jobs:
 
       - name: Check that the commits ask for the version of the branch
         run: |
-          asked="release/v$(cz bump --get-next)-beta"
+          asked="release/v$(poetry run cz bump --get-next)-beta"
           if [ "${asked}" != "${GITHUB_REF_NAME}" ]; then
             echo "::error::The commits ask for ${asked}, so rename ${GITHUB_REF_NAME}"
             exit 1
@@ -49,7 +45,7 @@ jobs:
           version="${version%-beta}"
           betas="$(git ls-remote --refs --tags origin "refs/tags/v${version}b*" | wc -l)"
           beta="${version}b$((betas + 1))"
-          cz bump --yes "${beta}"
+          poetry run cz bump --yes "${beta}"
           git push origin "refs/tags/v${beta}"
           gh workflow run publish.yml --ref "v${beta}"
           gh workflow run release.yml --ref "${GITHUB_REF_NAME}"

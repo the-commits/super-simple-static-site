@@ -64,15 +64,11 @@ poetry run pytest tests/test_fs.py::Fullpath::test_empty_full_path
 
 ## Linting
 
-Two flake8 passes are required, and both must produce zero errors:
-
 ```bash
-# Syntax errors and undefined names, everywhere
-flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-
-# Style and complexity
-flake8 ssss scripts/* tests --count --extend-ignore=F401 --max-complexity=7 --max-line-length=127 --statistics
+poetry run flake8
 ```
+
+It must say nothing. The settings are in `.flake8`, and the versions of all tools are in `poetry.lock`. CI uses the same.
 
 ## Code Style
 

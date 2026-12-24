@@ -15,13 +15,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version-file: .python-version
-
-      - name: Install commitizen
-        run: pip install commitizen
+      - uses: ./.github/actions/tools
 
       - name: Validate commit messages
-        run: cz check --rev-range origin/${{ github.base_ref }}..HEAD
+        run: poetry run cz check --rev-range origin/${{ github.base_ref }}..HEAD
