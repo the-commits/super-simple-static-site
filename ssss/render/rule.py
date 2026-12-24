@@ -42,13 +42,19 @@ class MarkdownRule(Matching, _PageRule):
 
 
 class TopicRule(_PageRule):
+    def __init__(self):
+        super().__init__()
+        self.__texts = {}
+
     def meta(self, site, name):
         return meta_of(self.text(site, name))
 
     def text(self, site, name):
-        topic = site.generated[name]
-        template = site.get_template(application_default_template_path() + ("topic.md" if topic else "topics.md"))
-        return template.render(site.helpers | {"topic": topic})
+        if name not in self.__texts:
+            topic = site.generated[name]
+            template = site.get_template(application_default_template_path() + ("topic.md" if topic else "topics.md"))
+            self.__texts[name] = template.render(site.helpers | {"topic": topic})
+        return self.__texts[name]
 
 
 def _without(taken, offered) -> dict:

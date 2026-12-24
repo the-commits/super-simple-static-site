@@ -12,13 +12,13 @@ from ssss.common.application.variables import (
     application_default_output_extension,
     shared_static_files,
 )
-from ssss.common.fs.directory import create_directory_if_not_exists
+from ssss.common.fs.directory import create_directory_if_not_exists, holds
 from ssss.render.engine import errors_that_name
 from ssss.render.links import is_linked, stylesheets_linked_from_page, stylesheets_linked_from_stylesheet
 from ssss.render.listing import posts
 from ssss.render.rule import CopyRule, MarkdownRule, PlainRule, TopicRule
 from ssss.render.specification import Visible
-from ssss.render.topics import has_topic, pages_of, same_topic, topic_titles, topics_of
+from ssss.render.topics import pages_of, posts_by_topic, same_topic, topic_titles, topics_of
 from ssss.render.value import Name, OutputName, Url
 
 logger = logging.getLogger(__name__)
@@ -36,12 +36,17 @@ class Site:
         self.copies = set()
         self.__meta = {}
         self.__posts = {}
+        self.__posts_by_topic = {}
+        self.__places_without_sources = [place for place in (self.outpath, config["settings_file"])
+                                         if holds(self.searchpath, place)]
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
+        self.__topic_rule = TopicRule()
         self.__engine = engine
 
     @cached_property
     def names(self):
-        return self.__engine.names()
+        return [name for name in self.__engine.names()
+                if not any(holds(place, self.path(name)) for place in self.__places_without_sources)]
 
     @cached_property
     def sources(self):
@@ -58,7 +63,16 @@ class Site:
     @cached_property
     def generated(self):
         pages = pages_of(self.topics)
-        return {name: topic for name, topic in pages.items() if _page(self, name) not in self.__built_from_files}
+        generated = {name: topic for name, topic in pages.items() if _page(self, name) not in self.__built_from_files}
+        self.__warn_about_names_that_almost_match(generated)
+        return generated
+
+    def __warn_about_names_that_almost_match(self, generated):
+        own = {same_topic(built): name for built, name in self.__built_from_files.items()}
+        for name in generated:
+            almost = own.get(same_topic(_page(self, name)))
+            if almost:
+                logger.warning("%s is not the page of a topic. Call it %s if it should be", almost, name)
 
     @cached_property
     def topics(self):
@@ -77,7 +91,9 @@ class Site:
         if directory not in self.__posts:
             self.__posts[directory] = posts(self.searchpath, directory, route=self.route, encoding=self.encoding,
                                             names=filter(self.is_page, self.names))
-        return [dict(post) for post in self.__posts[directory] if topic is None or has_topic(post, topic)]
+            self.__posts_by_topic[directory] = posts_by_topic(self.__posts[directory])
+        chosen = self.__posts[directory] if topic is None else self.__posts_by_topic[directory].get(same_topic(topic), [])
+        return [dict(post) for post in chosen]
 
     def topics_of_page(self, name):
         post = self.__post_at.get(Url(self.route.published(name)).value(), {})
@@ -161,7 +177,7 @@ class Site:
         return path
 
     def __rule(self, name):
-        return TopicRule() if name in self.generated else self.__file_rule(name)
+        return self.__topic_rule if name in self.generated else self.__file_rule(name)
 
     def __file_rule(self, name):
         return next(rule for rule in self.__rules if rule.is_satisfied_by(name))
