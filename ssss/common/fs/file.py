@@ -2,6 +2,8 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import os
+import shutil
+from pathlib import Path
 
 from ssss.common.application import application_name
 from ssss.common.fs.directory import get_user_config_directory, get_current_directory
@@ -42,6 +44,33 @@ def search_config_in_dirs() -> str | None:
 
 
 def overwrite_file(path, content):
+    file = Path(os.path.realpath(path))
+    has_one_name = file.stat().st_nlink == 1
+    if not (has_one_name and os.access(file, os.W_OK) and _replace(file, content)):
+        _overwrite_in_place(file, content)
+
+
+def _replace(file, content) -> bool:
+    beside = file.with_name("." + file.name + ".ssss")
+    try:
+        beside.write_bytes(content)
+        _be_like(file, beside)
+        os.replace(beside, file)
+        return True
+    except OSError:
+        return False
+    finally:
+        beside.unlink(missing_ok=True)
+
+
+def _be_like(original, copy):
+    owner = original.stat()
+    os.chown(copy, owner.st_uid, owner.st_gid)
+    shutil.copystat(original, copy)
+    os.utime(copy)
+
+
+def _overwrite_in_place(path, content):
     with open(path, "r+b", buffering=0) as file:
         before = file.read()
         try:

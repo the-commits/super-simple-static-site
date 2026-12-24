@@ -31,7 +31,10 @@ def read_arguments(given=None) -> argparse.Namespace:
                         help="Move the dates that ssss 3.7.0 kept in ssss.dates.yml to the pages, without building")
     parser.add_argument("-v", "--version", action="version", version=application_version())
     _add_switches(parser, BUILDING_A_SITE)
-    return parser.parse_args(given)
+    arguments = parser.parse_args(given)
+    if arguments.convert_dates and arguments.read_only:
+        parser.error("--convert-dates writes in the pages, so it can't be used with --read-only")
+    return arguments
 
 
 def _add_switches(parser, switches):
