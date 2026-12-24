@@ -6,10 +6,8 @@ import re
 from pathlib import Path
 
 from ssss.common.application.variables import application_default_output
-from ssss.common.fs.directory import NEVER_BUILT, make_empty
+from ssss.common.fs.directory import IN_EVERY_BUILD, MARK_OF_BUILD, NEVER_BUILT, is_marked_as_build, make_empty
 
-MARK = ".ssss"
-IN_EVERY_BUILD = "robots.txt"
 ROBOTS_OF_SSSS = re.compile(
     r"User-agent: \*\n(Content-Signal: .*\n)?Allow: /\n(\nSitemap: .*/sitemap\.xml)?(\nAgentmap: .+)?\n?")
 START_OF_LLMS_BY_SSSS = b"\xef\xbb\xbf"
@@ -17,18 +15,18 @@ START_OF_LLMS_BY_SSSS = b"\xef\xbb\xbf"
 
 def empty_output(directory, searchpath):
     _refuse_what_is_not_a_build(Path(directory), Path(searchpath))
-    if not Path(directory, MARK).is_file():
-        Path(directory, MARK).touch()
+    if not Path(directory, MARK_OF_BUILD).is_file():
+        Path(directory, MARK_OF_BUILD).touch()
     make_empty(directory, keep=(*NEVER_BUILT, IN_EVERY_BUILD))
     make_empty(directory, keep=NEVER_BUILT)
     Path(directory, IN_EVERY_BUILD).touch()
 
 
 def _refuse_what_is_not_a_build(directory, searchpath):
-    if (directory / MARK).is_dir():
-        raise ValueError(str(directory / MARK) + " is no file. Remove it, or give the output a directory of its own.")
+    if (directory / MARK_OF_BUILD).is_dir():
+        raise ValueError(str(directory / MARK_OF_BUILD) + " is no file. Remove it, or give the output a directory of its own.")
     content = _first_file_with_content(directory)
-    if content and not (_is_marked(directory) or _is_built_by_an_older_ssss(directory, searchpath)):
+    if content and not (is_marked_as_build(directory) or _is_built_by_an_older_ssss(directory, searchpath)):
         raise ValueError(
             "output " + str(directory) + " is emptied before every build, but holds files that ssss did not build, such as "
             + _readable(content.relative_to(directory)) + ". Give the output a directory of its own, or empty this one "
@@ -37,10 +35,6 @@ def _refuse_what_is_not_a_build(directory, searchpath):
 
 def _readable(path) -> str:
     return os.fsencode(path.as_posix()).decode("utf-8", "replace")
-
-
-def _is_marked(directory) -> bool:
-    return (directory / MARK).is_file() and (directory / IN_EVERY_BUILD).is_file()
 
 
 def _first_file_with_content(directory) -> Path | None:
