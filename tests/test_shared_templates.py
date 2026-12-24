@@ -71,6 +71,13 @@ class FilesOfYourOwn(Scaffolded):
         self.assertIn("<title>mine</title>", page)
         self.assertIn("Back to blog", page)
 
+    def test_the_stylesheets_are_a_block(self):
+        links = '{% block stylesheets %}<link rel="stylesheet" href="/static/css/theme.css">{% endblock %}'
+        self.page("_templates/base.html", '{% extends "ssss/_templates/base.html" %}' + links)
+        built = self.build()
+        self.assertEqual(self.text(built, "index.html").count('rel="stylesheet"'), 1)
+        self.assertEqual([name for name in built if name.endswith(".css")], ["static/css/theme.css"])
+
     def test_a_stylesheet_is_built_for_every_kind_of_link(self):
         for link in ('<link href="static/css/blades.min.css?v=1">', "<link href='../static/css/blades.min.css'>",
                      "<link href=/repo/static/css/blades.min.css>", "<style>@import url(/static/css/blades.min.css)</style>",

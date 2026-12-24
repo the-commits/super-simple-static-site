@@ -280,6 +280,21 @@ class Feed(Scaffolded):
         self.page("blog/first-post.md", "Date: 2026-07-29\n\n# A\n")
         self.assertEqual(self.text(self.build(), "rss.xml"), "2026-07-29<pubDate>Wed, 29 Jul 2026 00:00:00 +0000</pubDate>")
 
+    def test_only_posts_are_in_it(self):
+        self.page("about.md", "Title: About\n\nText\n")
+        self.page("news.md", "Title: News\nDate: 2026-01-01\n\nText\n")
+        self.page("blog/tagged.md", "Title: Tagged\nTopics: T\n\nText\n")
+        self.page("blog/series/index.md", "Title: Series\n\nText\n")
+        self.page("blog/series/part.md", "Title: Part\n\nText\n")
+        self.page("blog/own.html", "<h1>Own</h1>")
+        for blog_url in ("/blog", "/åsikter"):
+            with self.subTest(blog_url=blog_url):
+                self.settings(site={"blog_url": blog_url})
+                built = self.build()
+                for feed in ("rss.xml", "feed.xml"):
+                    self.assertEqual(sorted(self.items(built, feed)[1]),
+                                     ["first-post.html", "news.html", "own.html", "tagged.html"])
+
     def test_several_authors_stay_apart(self):
         self.page("a.md", "Author: Ann Lee\n    Bo Ek\n\n{% for name in author %}[{{ name }}]{% endfor %}\n")
         self.assertIn("[Ann Lee][Bo Ek]", self.text(self.build(), "a.html"))
@@ -290,7 +305,7 @@ class Feed(Scaffolded):
         self.assertEqual(self.items(self.build())[0].findtext("language"), "sv")
 
     def test_a_heading_becomes_a_title_without_markup(self):
-        self.page("tips.md", "# Tips & Tricks with `ssss`, *fast*\n")
+        self.page("blog/tips.md", "# Tips & Tricks with `ssss`, *fast*\n")
         built = self.build()
         self.assertEqual(self.items(built)[1]["tips.html"].findtext("title"), "Tips & Tricks with ssss, fast")
         self.assertIn("- [Tips & Tricks with ssss, fast](", self.text(built, "llms.txt"))
@@ -344,6 +359,12 @@ class SpecialFiles(Scaffolded):
         built = self.build()
         for name in own:
             self.assertEqual(self.text(built, name), "Mine: https://example.com")
+
+    def test_feed_is_a_copy_of_your_own_rss(self):
+        self.page("rss.xml", "<rss>{{ site.url }}</rss>")
+        for flags in ((), ("--no-feed",)):
+            built = self.build(*flags)
+            self.assertEqual((built["rss.xml"], built["feed.xml"]), (b"<rss>https://example.com</rss>",) * 2)
 
     def test_a_file_of_your_own_is_linked_to_also_when_ssss_writes_none(self):
         for name in ("sitemap.xml", "rss.xml", "llms.txt"):

@@ -114,11 +114,13 @@ class CoverageTests(unittest.TestCase):
             "Title: Post\nDate: 2026-11-01\nDescription: First line\n    second line\n"
             "changefreq: yearly\npriority: 0.7\n\n# Heading\n"
         )
-        (outpath / "plain.html").write_text("<h1>Plain heading</h1>")
-        (searchpath / "plain.md").write_text("# Plain heading\n")
+        (outpath / "blog").mkdir()
+        (searchpath / "blog").mkdir()
+        (outpath / "blog/plain.html").write_text("<h1>Plain heading</h1>")
+        (searchpath / "blog/plain.md").write_text("# Plain heading\n")
 
         config = {"outpath": str(outpath), "searchpath": str(searchpath), "env_globals": {}}
-        SpecialFiles(config, copies=frozenset(), generated=frozenset(),
+        SpecialFiles(config, copies=frozenset(),
                      meta_of_built=lambda name: read_meta(searchpath / Path(name).with_suffix(".md"))).write()
 
         sitemap = (outpath / "sitemap.xml").read_text(encoding="utf-8")
@@ -229,7 +231,7 @@ class CoverageTests(unittest.TestCase):
         os.makedirs(self.test_dir / "site" / "source", exist_ok=True)
         (self.test_dir / "site" / "build" / "index.html").write_text("<h1>Index</h1>")
 
-        SpecialFiles(config, frozenset(), lambda name: {}, frozenset()).write()
+        SpecialFiles(config, frozenset(), lambda name: {}).write()
         self.assertFalse((self.test_dir / "site" / "build" / "sitemap.xml").exists())
         self.assertFalse((self.test_dir / "site" / "build" / "rss.xml").exists())
         self.assertFalse((self.test_dir / "site" / "build" / "llms.txt").exists())

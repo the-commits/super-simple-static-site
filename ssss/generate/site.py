@@ -8,7 +8,7 @@ from ssss.render import JinjaEngine, Site
 
 def build(config):
     site = bake(config)
-    SpecialFiles(config.config, site.copies, site.meta_of_built, site.generated_pages).write()
+    SpecialFiles(config.config, site.copies, site.meta_of_built).write()
 
 
 def bake(config):
