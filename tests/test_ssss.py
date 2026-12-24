@@ -170,6 +170,22 @@ def test_ssss_init_creates_the_directory_of_the_settings():
     shutil.rmtree("missing")
 
 
+def test_ssss_init_says_when_the_settings_are_not_in_a_file():
+    os.mkdir("mysite")
+    output, returncode = run_ssss("--init", "-c", "mysite")
+    assert returncode == 1
+    assert "mysite is a directory. Name a file in it, such as" in output
+    assert "Overwrite" not in output
+
+
+def test_ssss_init_says_when_the_directory_is_a_file():
+    with open("taken", "w", encoding="utf-8") as file:
+        file.write("text")
+    output, returncode = run_ssss("--init", "-c", "taken/ssss.yml")
+    assert returncode == 1
+    assert "taken is a file, not a directory" in output
+
+
 def test_ssss_init_twice_does_not_overwrite_config():
     run_ssss("--scaffold")
 
