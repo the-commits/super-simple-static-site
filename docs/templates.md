@@ -62,7 +62,21 @@ A layout has everything that is in the page's front matter and in `site`, and:
 | `posts("blog")` | The posts in a directory, newest first |
 | `page_topics`, `all_topics()` | The [topics](topics.md) of the page, and of the blog |
 
-`base.html` has the blocks `content`, `breadcrumbs`, `footer`, `main_class`, `stylesheets` and `head_end`.
+`base.html` has these blocks:
+
+| Block | What it holds |
+|---|---|
+| `title`, `description` | The title in the browser's tab, and the description for search engines |
+| `og_title`, `og_description` | The same for [social media](social-media.md) |
+| `twitter_title`, `twitter_description` | The same for X |
+| `stylesheets` | The links to the three stylesheets |
+| `head_end` | `head.html`, last in the `<head>` |
+| `main_class` | The class of `<main>`: `container` |
+| `breadcrumbs` | The [breadcrumbs](breadcrumbs.md), above the content |
+| `content` | The page |
+| `footer` | `footer.html` |
+
+A block changes only its own place. A new `title` doesn't change `og_title`, for example.
 
 ## Colours, sizes and fonts
 
