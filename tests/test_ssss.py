@@ -5,9 +5,9 @@ import os
 import re
 import stat
 import subprocess
+import sys
 from datetime import date
 from html import unescape
-from os import unlink
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -15,10 +15,8 @@ import pytest
 import yaml
 
 from ssss.common.application.variables import content_of_a_new_site, read_shared_file
-from ssss.common.fs import make_empty
 
-
-import sys
+SETTINGS_OF_A_NEW_SITE = Path(__file__).parent / "data/ssss.yml"
 
 
 def run_ssss(*args, stdin=None):
@@ -57,9 +55,6 @@ def test_ssss_no_args_after_init():
         assert "Looking at: _templates/__index.j2, using default template: _templates/default.j2" in result.stderr
         assert "Looking at" not in result.stdout
 
-    unlink("test.yml")
-    make_empty("site", True)
-
 
 def test_ssss_no_args_after_init_with_empty_config():
     open("test.yml", "w").close()
@@ -67,8 +62,6 @@ def test_ssss_no_args_after_init_with_empty_config():
 
     assert returncode == 1
     assert "Configuration file is empty." in output
-
-    unlink("test.yml")
 
 
 def test_ssss_help_description():
@@ -94,11 +87,8 @@ def test_ssss_init():
     with open("ssss.yml", "r") as f:
         actual_contents = f.read()
 
-    with open("tests/data/ssss.yml", "r") as f:
+    with open(SETTINGS_OF_A_NEW_SITE, "r") as f:
         expected_contents = f.read()
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert actual_contents == expected_contents
 
@@ -115,9 +105,6 @@ def test_ssss_init_only():
     template_not_written = not os.path.exists("site/source/_templates/default.j2")
     index_not_written = not os.path.exists("site/source/index.md")
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert site_exists and source_exists and templates_exist and build_exists
     assert base_not_written and template_not_written and index_not_written
 
@@ -129,11 +116,8 @@ def test_ssss_init_with_config():
     with open("custom_config.yaml", "r") as f:
         actual_contents = f.read()
 
-    with open("tests/data/ssss.yml", "r") as f:
+    with open(SETTINGS_OF_A_NEW_SITE, "r") as f:
         expected_contents = f.read()
-
-    unlink("custom_config.yaml")
-    make_empty("site", True)
 
     assert actual_contents == expected_contents
 
@@ -146,9 +130,6 @@ def test_ssss_scaffold():
     with open("site/source/index.md", "r", encoding="utf-8") as f:
         index_md_content = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert data_exists
     assert index_md_content == content_of_a_new_site()["index.md"]
 
@@ -156,13 +137,8 @@ def test_ssss_scaffold():
 def linked_stylesheets_after_scaffold(*args):
     output, returncode = run_ssss("--scaffold", *args)
     assert returncode == 0, output
-    try:
-        with open("site/build/index.html", "r", encoding="utf-8") as f:
-            links = re.findall(r'<link rel="stylesheet" href="/([^"]+)">', f.read())
-        return {link: Path("site/build", link).read_text(encoding="utf-8") for link in links}
-    finally:
-        unlink("ssss.yml")
-        make_empty("site", True)
+    links = re.findall(r'<link rel="stylesheet" href="/([^"]+)">', Path("site/build/index.html").read_text(encoding="utf-8"))
+    return {link: Path("site/build", link).read_text(encoding="utf-8") for link in links}
 
 
 @pytest.mark.parametrize("options", [(), ("--no-seo",)])
@@ -174,7 +150,7 @@ def test_ssss_scaffold_builds_the_stylesheets_it_links_to(options):
 
 
 def test_ssss_init_no_write_permission():
-    locked_dir = "/tmp/ssss_locked_dir"
+    locked_dir = "locked"
     os.makedirs(locked_dir, exist_ok=True)
     os.chmod(locked_dir, stat.S_IRUSR | stat.S_IXUSR)
     try:
@@ -198,9 +174,6 @@ def test_ssss_init_twice_does_not_overwrite_config():
     with open("ssss.yml", "r") as f:
         after = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert original == after
 
 
@@ -222,9 +195,6 @@ def test_ssss_scaffold_with_dedicated_template():
     with open("site/build/index.html", "r") as f:
         html = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert "<article>" in html
 
 
@@ -238,9 +208,6 @@ def test_ssss_scaffold_with_subdirectory_content():
     output, returncode = run_ssss()
     assert returncode == 0
     assert os.path.exists("site/build/blog/post.html")
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
 
 def test_ssss_scaffold_blog_uses_current_date_and_lists_posts():
@@ -258,9 +225,6 @@ def test_ssss_scaffold_blog_uses_current_date_and_lists_posts():
 
     with open("site/build/blog/index.html", "r", encoding="utf-8") as f:
         listing = f.read()
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert returncode == 0
     scaffold_date = first_post.split("Date: ", 1)[1].split("\n", 1)[0]
@@ -284,9 +248,6 @@ def test_ssss_posts_lists_only_rendered_pages():
         listing = f.read()
     rendered = os.path.exists("site/build/blog/not-rendered.html")
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert not rendered
     assert "first-post.html" in listing
@@ -302,9 +263,6 @@ def test_ssss_build_reports_missing_posts_directory():
         f.write(index.replace('posts("blog")', 'posts("blgo")'))
 
     output, returncode = run_ssss()
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert returncode == 1
     assert "posts() directory not found:" in output
@@ -322,9 +280,6 @@ def test_ssss_scaffold_listing_escapes_post_titles():
     with open("site/build/blog/index.html", "r", encoding="utf-8") as f:
         listing = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert '<a href="/blog/arrays.html">Arrays [part 1] *draft*</a> &mdash; 2000-01-01' in listing
 
@@ -339,18 +294,12 @@ def test_ssss_scaffold_writes_sitemap_and_rss_and_llms():
     assert os.path.exists("site/build/llms.txt")
     assert os.path.exists("site/build/robots.txt")
 
-    unlink("test.yml")
-    make_empty("site", True)
-
 
 def test_ssss_scaffold_no_sitemap_skips_sitemap():
     output, returncode = run_ssss("--scaffold", "--no-sitemap", "-c", "test.yml")
     assert returncode == 0
     assert not os.path.exists("site/build/sitemap.xml")
     assert os.path.exists("site/build/rss.xml")
-
-    unlink("test.yml")
-    make_empty("site", True)
 
 
 def test_ssss_scaffold_no_feed_skips_rss():
@@ -360,18 +309,12 @@ def test_ssss_scaffold_no_feed_skips_rss():
     assert not os.path.exists("site/build/feed.xml")
     assert os.path.exists("site/build/sitemap.xml")
 
-    unlink("test.yml")
-    make_empty("site", True)
-
 
 def test_ssss_scaffold_no_llm_skips_llms_txt():
     output, returncode = run_ssss("--scaffold", "--no-llm", "-c", "test.yml")
     assert returncode == 0
     assert not os.path.exists("site/build/llms.txt")
     assert os.path.exists("site/build/sitemap.xml")
-
-    unlink("test.yml")
-    make_empty("site", True)
 
 
 def test_ssss_scaffold_overwrite_yes_replaces_file():
@@ -389,9 +332,6 @@ def test_ssss_scaffold_overwrite_yes_replaces_file():
     with open("site/source/index.md", "r") as f:
         content = f.read()
 
-    unlink("test.yml")
-    make_empty("site", True)
-
     assert "replaced" not in content
     assert "# Welcome" in content
 
@@ -407,9 +347,6 @@ def test_ssss_build_renders_other_files_as_themselves():
 
     with open("site/build/static/css/style.css", "r", encoding="utf-8") as f:
         css = f.read()
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert returncode == 0
     assert css == "/* Site Name */\nbody { color: red; }"
@@ -427,9 +364,6 @@ def test_ssss_build_skips_partial_and_hidden_files():
     output, returncode = run_ssss()
 
     built = sorted(os.path.join(root, name) for root, _, names in os.walk("site/build") for name in names)
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert returncode == 0
     assert built == [
@@ -462,9 +396,6 @@ def test_ssss_build_renders_nested_directories():
     with open("site/build/docs/guide/start.html", "r", encoding="utf-8") as f:
         start = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert result.returncode == 0
     assert "Looking at: _templates/docs/guide/__start.j2, _templates/docs/guide.j2, using default template: " \
         "_templates/default.j2" in result.stderr
@@ -485,9 +416,6 @@ def test_ssss_build_copies_binary_files():
     with open("site/build/static/icon.png", "rb") as f:
         built = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert built == image
 
@@ -500,9 +428,6 @@ def test_ssss_build_reports_undecodable_file():
 
     output, returncode = run_ssss()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 1
     assert "Unable to decode image.png" in output
     assert "Traceback" not in output
@@ -512,9 +437,6 @@ def test_ssss_build_reports_each_file_on_stderr():
     run_ssss("--scaffold")
 
     result = start_ssss()
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert result.returncode == 0
     assert result.stderr.splitlines() == [
@@ -540,9 +462,6 @@ def test_ssss_build_gives_site_variables_to_templates_and_content():
     with open("site/build/index.html", "r", encoding="utf-8") as f:
         html = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert html == "Site Name | Home | <p>Site Name, Home, developer</p>"
 
@@ -562,9 +481,6 @@ def test_ssss_scaffold_describes_a_post_to_social_media():
     for name in ("index", "blog/tricky", "blog/remote"):
         with open("site/build/" + name + ".html", "r", encoding="utf-8") as f:
             built[name] = f.read()
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert returncode == 0
     for start in ("<title>", '<meta property="og:title" content="', '<meta name="twitter:title" content="'):
@@ -597,9 +513,6 @@ def test_ssss_scaffold_takes_social_media_defaults_from_the_site():
     with open("site/build/blog/own.html", "r", encoding="utf-8") as f:
         own = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     for tag in ('property="og:image" content="http://localhost:8000/static/site.png"',
                 'property="og:image:width" content="1200"', 'property="og:image:height" content="630"',
@@ -622,9 +535,6 @@ def test_ssss_scaffold_names_no_fediverse_account_until_there_is_one():
     with open("site/build/index.html", "r", encoding="utf-8") as f:
         html = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert "fediverse" not in html
     assert 'rel="me"' not in html
@@ -641,9 +551,6 @@ def test_ssss_scaffold_links_to_every_profile_of_the_owner():
     with open("site/build/index.html", "r", encoding="utf-8") as f:
         html = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert '<link rel="me" href="https://example.social/@someone">' in html
     assert '<link rel="me" href="https://example.com/a?b&amp;c">' in html
@@ -655,9 +562,6 @@ def test_ssss_scaffold_names_the_site_on_pages_with_their_own_title():
     with open("site/build/blog/first-post.html", "r", encoding="utf-8") as f:
         html = f.read()
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert '<meta property="og:title" content="Hello, World!">' in html
     assert '<meta property="og:site_name" content="Site Name">' in html
@@ -667,9 +571,6 @@ def test_ssss_scaffold_names_the_site_on_pages_with_their_own_title():
 @pytest.fixture
 def scaffold():
     run_ssss("--scaffold")
-    yield
-    unlink("ssss.yml")
-    make_empty("site", True)
 
 
 def canonical_addresses():
@@ -796,9 +697,6 @@ def test_ssss_build_publishes_the_blog_under_its_url():
             built[path] = f.read()
     old_directory_built = os.path.exists("site/build/blog")
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert not old_directory_built
     assert '<a href="/articles/">Blog</a>' in built["index.html"]
@@ -818,9 +716,6 @@ def test_ssss_build_without_blog_url_uses_the_default():
     output, returncode = run_ssss()
     built = os.path.exists("site/build/blog/first-post.html")
 
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert built
 
@@ -831,14 +726,10 @@ def test_ssss_build_refuses_an_unusable_blog_url():
     set_blog_url("https://example.com/blog")
     not_a_path = run_ssss()
 
-    unlink("ssss.yml")
-    run_ssss("--init")
+    run_ssss("--init", stdin="y\n")
     os.makedirs("site/source/docs")
     set_blog_url("/docs")
     taken = run_ssss()
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert not_a_path == ("blog_url must be a path like /blog: https://example.com/blog\n", 1)
     assert taken[1] == 1
@@ -855,9 +746,6 @@ def test_ssss_build_accepts_any_frontmatter_key():
 
     with open("site/build/index.html", "r", encoding="utf-8") as f:
         html = f.read()
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert returncode == 0
     assert "<h1>mine and yours</h1>" in html
@@ -880,9 +768,6 @@ def test_ssss_build_reads_and_writes_in_the_configured_encoding():
                            ("llms.txt", "utf-8"), ("rss.xml", "utf-8")):
         with open("site/build/" + name, "rb") as f:
             built[name] = f.read().decode(encoding)
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert returncode == 0, output
     assert "<h1>Å i Räksmörgås</h1>" in built["blog/page.html"]
@@ -908,10 +793,6 @@ def test_ssss_build_follows_links_unless_configured_not_to():
     output, returncode = run_ssss()
     followed_when_off = os.path.exists("site/build/link/page.html")
 
-    unlink("site/source/link")
-    unlink("ssss.yml")
-    make_empty("site", True)
-
     assert returncode == 0
     assert followed
     assert not followed_when_off
@@ -934,9 +815,6 @@ def build_scaffold(config="", pages=None):
     for name in ("index", "blog/first-post", *(pages or {})):
         with open("site/build/" + name + ".html", "r", encoding="utf-8") as f:
             built[name] = f.read()
-
-    unlink("ssss.yml")
-    make_empty("site", True)
 
     assert returncode == 0, output
     return built

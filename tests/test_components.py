@@ -9,6 +9,7 @@ from scaffolded import Scaffolded
 from ssss.common.application.variables import read_shared_file
 from ssss.render.heading import heading_apart
 
+DOCUMENTS = Path(__file__).parent.parent / "docs"
 COLORS = ("ink", "paper", "muted", "link", "border", "surface", "on-surface")
 ACCENTS = ("accent-1", "accent-2", "accent-3", "accent-4")
 SIZES = ("space-1", "space-7", "text-1", "text-4", "font-body", "font-display", "font-code")
@@ -178,7 +179,7 @@ class Layouts(Scaffolded):
         self.assertIn("<span>Ann, B &amp; C</span>", page)
 
     def test_the_documented_heading_is_never_empty(self):
-        documented = re.search(r".*shout.*", Path("docs/templates.md").read_text(encoding="utf-8")).group()
+        documented = re.search(r".*shout.*", (DOCUMENTS / "templates.md").read_text(encoding="utf-8")).group()
         self.page("_templates/title.html", documented)
         self.page("late.md", "Text\n\n# Late\n")
         built = self.build()
