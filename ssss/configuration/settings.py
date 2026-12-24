@@ -2,6 +2,7 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import os
+from pathlib import Path
 
 import yaml
 
@@ -21,6 +22,7 @@ from ssss.configuration.checks import (
     refuse_output_that_holds_sources,
     refuse_taken_blog_url,
     refuse_unknown_encoding,
+    refuse_unusable_dates,
     refuse_wrong_kinds,
     warn_about_subdirectory,
 )
@@ -60,8 +62,8 @@ def build_config(settings, arguments, settings_file) -> dict:
         check_agent_settings(site)
     left_out = _left_out(arguments, places["searchpath"])
     variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out
-    return places | reading | left_out | {"route": route, "env_globals": variables, "agent_ready": agent_ready,
-                                          "settings_file": settings_file}
+    return places | reading | left_out | _dates(settings, settings_file) | {
+        "route": route, "env_globals": variables, "agent_ready": agent_ready}
 
 
 def _names_and_values(settings, name) -> dict:
@@ -88,6 +90,13 @@ def _reading(settings) -> dict:
         "encoding": encoding,
         "followlinks": application_default_followlinks() if followlinks is None else bool(followlinks),
     }
+
+
+def _dates(settings, settings_file) -> dict:
+    chosen = _names_and_values(settings.get("dates"), "dates")
+    refuse_unusable_dates(chosen)
+    file = Path(settings_file).with_suffix(".dates.yml")
+    return {"automatic_dates": chosen, "dates_file": file, "files_of_ssss": (settings_file, file)}
 
 
 def _with_empty_text_for_blanks(site) -> dict:

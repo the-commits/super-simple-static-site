@@ -3,9 +3,7 @@
 
 from pathlib import PurePosixPath
 
-import yaml
-
-from ssss.common.md import one_line, title_from_name
+from ssss.common.md import one_line, title_from_name, yaml_value
 from ssss.render.value import OutputName
 
 INDEX = OutputName("index").value()
@@ -38,10 +36,7 @@ def _wanted(site, name, page) -> bool:
 
 
 def _chosen(value, place) -> bool | None:
-    try:
-        chosen = yaml.safe_load(value) if isinstance(value, str) else value
-    except yaml.YAMLError:
-        chosen = value
+    chosen = yaml_value(value)
     if chosen is not None and not isinstance(chosen, bool):
         raise ValueError("breadcrumbs must be yes or no in " + place + ": " + str(value))
     return chosen

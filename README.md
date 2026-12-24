@@ -57,6 +57,7 @@ This creates:
 
 ```
 ssss.yml                          # configuration file
+ssss.dates.yml                    # the dates of the posts, commit it
 site/
   source/
     index.md                      # starter content
@@ -161,6 +162,7 @@ Set `followlinks: false` in `ssss.yml` to leave out symlinked directories, also 
 Files are read and pages written in UTF-8, or in the `encoding` in `ssss.yml`, e.g. `latin-1`.
 
 ssss has a local copy of [Blades CSS](https://github.com/open-sveti/blades). It works in all [maintained browsers](https://github.com/the-commits/super-simple-static-site/blob/main/docs/browsers.md).
+ssss can [date the posts](https://github.com/the-commits/super-simple-static-site/blob/main/docs/dates.md#automatic-dates) by itself. Commit `ssss.dates.yml`, where it keeps the dates.
 [Breadcrumbs](https://github.com/the-commits/super-simple-static-site/blob/main/docs/breadcrumbs.md) can be turned on for the whole site, and off for single pages.
 Posts with `Topics: Rust, The web` in their front matter get [pages that list each topic](https://github.com/the-commits/super-simple-static-site/blob/main/docs/topics.md).
 
@@ -173,7 +175,7 @@ Each page receives the following variables during rendering:
 | `content` | Markdown body | Converted HTML content |
 | `title` | Frontmatter `Title` or `site.title` | Page title |
 | `description` | Frontmatter or `site.description` | Meta description |
-| `date`, `updated` | Frontmatter `Date`, `Updated` | When it was published and changed, see [dates](https://github.com/the-commits/super-simple-static-site/blob/main/docs/templates.md#dates) |
+| `date`, `updated` | Frontmatter `Date`, `Updated` | When it was published and changed, see [dates](https://github.com/the-commits/super-simple-static-site/blob/main/docs/dates.md) |
 | `image` | Frontmatter `Image` or `site.image` | Preview image, see [social media previews](https://github.com/the-commits/super-simple-static-site/blob/main/docs/social-media.md) |
 | `page_url` | Auto-generated | Canonical path, URL-encoded (e.g. `/blog/my-post.html`) |
 | `site` | `ssss.yml` → `site` block | Site-wide variables, e.g. `site.title` |

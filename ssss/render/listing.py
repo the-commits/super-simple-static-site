@@ -13,10 +13,11 @@ from ssss.render.value import Url
 
 
 def posts(searchpath, directory, data=application_default_data(), route=BlogRoute(), names=None,
-          encoding=application_default_encoding()) -> list[dict]:
+          encoding=application_default_encoding(), describe=None) -> list[dict]:
     searchpath = Path(os.path.normpath(searchpath))
     post_directory = _post_directory(searchpath, directory)
 
+    describe = describe or (lambda name: read_meta(searchpath / name, encoding))
     if names is None:
         names = JinjaEngine(str(searchpath)).names()
 
@@ -24,7 +25,7 @@ def posts(searchpath, directory, data=application_default_data(), route=BlogRout
     for name in names:
         md_file = searchpath / name
         if md_file.parent == post_directory and _is_listed(md_file) and Matching(data).is_satisfied_by(name):
-            result.append(_post(md_file, route, name, encoding))
+            result.append(_post(name, route, describe(name)))
     return _newest_first(sorted(result, key=lambda post: post["url"]))
 
 
@@ -47,10 +48,7 @@ def _is_listed(file) -> bool:
     return file.suffix == ".md" and file.name != "index.md" and Visible().is_satisfied_by(file.name)
 
 
-def _post(md_file, route, name, encoding) -> dict:
+def _post(name, route, meta) -> dict:
     published = route.published(name)
-    meta = read_meta(md_file, encoding)
-    meta.setdefault("title", title_from_name(md_file.stem))
-    meta["url"] = Url(published).value()
-    meta["page_url"] = route.page_url(published)
-    return meta
+    addresses = {"url": Url(published).value(), "page_url": route.page_url(published)}
+    return {"title": title_from_name(Path(name).stem)} | meta | addresses

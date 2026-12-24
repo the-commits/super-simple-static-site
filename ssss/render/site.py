@@ -13,6 +13,7 @@ from ssss.common.application.variables import (
     shared_static_files,
 )
 from ssss.common.fs.directory import create_directory_if_not_exists, holds
+from ssss.render.dates import AutomaticDates
 from ssss.render.engine import errors_that_name
 from ssss.render.links import is_linked, stylesheets_linked_from_page, stylesheets_linked_from_stylesheet
 from ssss.render.listing import posts
@@ -25,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 class Site:
-    def __init__(self, config, engine):
+    def __init__(self, config, engine, dates=None):
         super().__init__()
         self.searchpath = config["searchpath"]
         self.outpath = config["outpath"]
@@ -33,11 +34,12 @@ class Site:
         self.variables = config["env_globals"]
         self.route = config["route"]
         self.agent_ready = config["agent_ready"]
+        self.dates = dates or AutomaticDates()
         self.copies = set()
         self.__meta = {}
         self.__posts = {}
         self.__posts_by_topic = {}
-        self.__places_without_sources = [place for place in (self.outpath, config["settings_file"])
+        self.__places_without_sources = [place for place in (self.outpath, *config["files_of_ssss"])
                                          if holds(self.searchpath, place)]
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__topic_rule = TopicRule()
@@ -90,7 +92,7 @@ class Site:
     def posts(self, directory, topic=None):
         if directory not in self.__posts:
             self.__posts[directory] = posts(self.searchpath, directory, route=self.route, encoding=self.encoding,
-                                            names=filter(self.is_page, self.names))
+                                            names=filter(self.is_page, self.names), describe=self.__meta_of_file)
             self.__posts_by_topic[directory] = posts_by_topic(self.__posts[directory])
         chosen = self.__posts[directory] if topic is None else self.__posts_by_topic[directory].get(same_topic(topic), [])
         return [dict(post) for post in chosen]
@@ -114,8 +116,14 @@ class Site:
         return os.path.join(self.searchpath, name)
 
     def meta(self, name):
+        return self.__meta_from(self.__rule, name)
+
+    def __meta_of_file(self, name):
+        return self.__meta_from(self.__file_rule, name)
+
+    def __meta_from(self, rule_of, name):
         if name not in self.__meta:
-            self.__meta[name] = self.__rule(name).meta(self, name)
+            self.__meta[name] = rule_of(name).meta(self, name)
         return self.__meta[name]
 
     def meta_of_built(self, built):

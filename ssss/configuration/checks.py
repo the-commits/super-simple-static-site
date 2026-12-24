@@ -46,6 +46,11 @@ def warn_about_subdirectory(url):
         logger.warning("url %s is not the root of its host. The links and stylesheets of the templates only work there.", url)
 
 
+def refuse_unusable_dates(chosen):
+    if set(chosen) - {"published", "updated"} or not all(isinstance(value, bool | None) for value in chosen.values()):
+        raise ValueError("dates must say yes or no to published and updated, not " + str(chosen))
+
+
 def refuse_missing_source(searchpath):
     if not os.path.isdir(searchpath):
         raise ValueError("source directory not found: " + searchpath)
