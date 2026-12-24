@@ -13,29 +13,22 @@ from ssss.common.application.variables import (
     application_default_template_path,
     shared_directory,
 )
-from ssss.common.md import read_text
+from ssss.common.md import header_and_body, read_text
 from ssss.render.engine import JinjaEngine
 
 logger = logging.getLogger(__name__)
 
+END_OF_HEADER = "\ue000end-of-header\ue000"
+
 
 def markdown_text(path, encoding, meta, site_variables, helpers) -> str:
+    header, body = header_and_body(read_text(path, encoding))
     engine = JinjaEngine(variables=site_variables)
-    return engine.parse(read_text(path, encoding)).render(meta | helpers)
+    return engine.parse(header + END_OF_HEADER + body).render(meta | helpers).replace(END_OF_HEADER, "")
 
 
 def to_html(text) -> str:
     return markdown.Markdown(extensions=["meta", "fenced_code", "tables", "sane_lists"]).convert(text)
-
-
-def without_front_matter(text) -> str:
-    return "\n".join(_without_meta(text.split("\n"))).strip("\n") + "\n"
-
-
-def _without_meta(lines) -> list:
-    md = markdown.Markdown(extensions=["meta"])
-    rest = md.preprocessors["meta"].run([line.expandtabs(md.tab_length) for line in lines])
-    return lines[len(lines) - len(rest):]
 
 
 def find_template(site, name) -> str:

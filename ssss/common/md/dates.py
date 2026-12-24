@@ -26,9 +26,8 @@ def parse_moment(value) -> datetime | None:
     return _attempt(datetime.fromisoformat, day.isoformat() + "T" + _tidied(clock)) if day and clock else None
 
 
-def sortable_moment(value) -> tuple:
-    day = parse_date(value)
-    return day, _in_utc_unless_told(parse_moment(value) or datetime.combine(day, time.min))
+def sortable_moment(value) -> datetime:
+    return (parse_moment(value) or datetime.combine(parse_date(value), time.min)).replace(tzinfo=None)
 
 
 def iso_date(value) -> str:
@@ -53,7 +52,8 @@ def readable_date(value) -> str:
 
 
 def rss_date(value) -> str:
-    return format_datetime(sortable_moment(value)[1]) if parse_date(value) else ""
+    day = parse_date(value)
+    return format_datetime(_in_utc_unless_told(parse_moment(value) or datetime.combine(day, time.min))) if day else ""
 
 
 def _text(value) -> str:

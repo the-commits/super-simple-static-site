@@ -54,7 +54,7 @@ class SpecialFiles:
 
     def __write_feed(self):
         self.__write_from_template(
-            "rss.xml", "rss.xml.j2", finish=_with_rss_dates, pages=self.__posts, posts=self.__posts,
+            "rss.xml", "rss.xml.j2", finish=_with_rss_dates, pages=self.__pages, posts=self.__posts,
             title=self.__texts["title"], description=self.__texts["description"],
             language=self.__site.get("language") or "en")
         feed = self.__outpath / "rss.xml"

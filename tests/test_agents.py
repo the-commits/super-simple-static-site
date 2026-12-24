@@ -69,6 +69,15 @@ class On(Scaffolded):
         self.assertEqual(body, "\n# It's: \"mine\"\n\n{{ kept }}\n\nKey: value\n")
         self.assertIn("- [Hello, World\\!](/blog/first-post.html)", self.text(built, "blog/index.md"))
 
+    def test_a_copy_without_a_title_is_named_like_the_page(self):
+        self.page("heading.md", "# Only *a* heading & more\n\nText\n")
+        self.page("no-heading.md", "Text\n")
+        self.page("blank.md", "Title:\n\n# Blank\n")
+        built = self.build("--agent-ready")
+        for name, title in (("heading.md", "Only a heading & more"), ("no-heading.md", "No Heading"), ("blank.md", "Blank")):
+            self.assertEqual(yaml.safe_load(self.text(built, name).split("---\n")[1])["title"], title)
+            self.assertIn(title, self.text(built, "llms.txt"))
+
     def test_front_matter_never_ends_up_in_the_body(self):
         self.page("tab.md",
                   "Title: Foo\nDescription: First\n\tsecond\nDate: 2026-01-02\nNote: internal\n\n# Body\n\n\tcode\n")
@@ -94,11 +103,10 @@ class On(Scaffolded):
         self.assertNotIn("og:title", page)
         self.assertIn('type="text/markdown" href="https://example.com/index.md"', page)
 
-    def test_a_page_without_front_matter_uses_the_site(self):
+    def test_a_page_without_front_matter_uses_its_heading(self):
         self.page("plain.md", "# Plain\n")
         _, matter, body = self.text(self.build("--agent-ready"), "plain.md").split("---\n", 2)
-        self.assertEqual(yaml.safe_load(matter), {"title": "It's: \"mine\"", "description": "Site Description",
-                                                  "url": "https://example.com/plain.html"})
+        self.assertEqual(yaml.safe_load(matter), {"title": "Plain", "description": "Site Description", "url": "https://example.com/plain.html"})
         self.assertEqual(body, "\n# Plain\n")
 
     def test_pages_and_llms_txt_link_to_the_copies(self):

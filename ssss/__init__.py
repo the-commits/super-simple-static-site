@@ -20,12 +20,6 @@ def main():
 def _read_config() -> application.Application:
     try:
         return application.Application()
-    except FileNotFoundError:
-        _stop("No configuration file found.")
-    except NotImplementedError:
-        _stop("Configuration file is empty.")
-    except PermissionError as e:
-        _stop(str(e) if e.filename else "No write permission for configuration directory.")
     except (OSError, ValueError) as e:
         _stop(str(e))
 

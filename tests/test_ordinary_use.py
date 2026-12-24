@@ -567,6 +567,15 @@ class SpecialFiles(Scaffolded):
         self.assertIn("rss.html", built)
         self.assertNotIn("feed.xml", built)
 
+    def test_a_feed_layout_of_your_own_can_choose_among_all_pages(self):
+        self.page("guide/one.md", "# One\n")
+        self.page("_templates/rss.xml.j2", "{% for page in pages %}<{{ page.url }}>{% endfor %}"
+                                           "{% for post in posts %}[{{ post.url }}]{% endfor %}")
+        feed = self.text(self.build(), "rss.xml")
+        self.assertIn("</guide/one.html>", feed)
+        self.assertIn("[/blog/first-post.html]", feed)
+        self.assertNotIn("[/guide/one.html]", feed)
+
     def test_a_file_of_your_own_is_linked_to_also_when_ssss_writes_none(self):
         for name in ("sitemap.xml", "rss.xml", "llms.txt"):
             self.page(name, "Mine")
@@ -590,6 +599,15 @@ class SpecialFiles(Scaffolded):
 
 
 class Pages(Scaffolded):
+    def test_a_tag_that_trims_after_the_header_takes_no_text_with_it(self):
+        for name, header in (("plain", "Title: Trim\nDate: 2026-12-10\n\n"), ("fenced", "---\nTitle: Trim\n---\n"),
+                             ("none", ""), ("tag", "Title: Trim\nNote: {% set who = 'Ann' %}\n\n")):
+            with self.subTest(name=name):
+                tag = "{%- set name = who | default('Ann') -%}"
+                self.page(name + ".md", header + tag + "\n\nFirst by {{ name }}.\n\nSecond.\n")
+                page = self.text(self.build(), name + ".html")
+                self.assertIn("<p>First by Ann.</p>\n<p>Second.</p>", page)
+
     def test_a_byte_order_mark_does_not_hide_the_frontmatter(self):
         self.page("blog/bom.md", "\ufeffTitle: Marked\nDate: 2026-01-01\n\n# {{ title }}\n")
         built = self.build("--agent-ready")

@@ -158,7 +158,7 @@ class CoverageTests(unittest.TestCase):
             with patch("builtins.input", return_value="y"):
                 app = Application()
                 with patch("yaml.safe_load", return_value=None):
-                    with self.assertRaises(NotImplementedError):
+                    with self.assertRaisesRegex(ValueError, "is empty"):
                         app.load_config()
         finally:
             sys.argv = sys_argv_orig
@@ -177,20 +177,10 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(res2, "Tmpl Content")
 
     def test_main_success_and_error_branches(self):
-        with patch.object(Application, "__init__", side_effect=FileNotFoundError):
+        with patch.object(Application, "__init__", side_effect=ValueError("What is wrong")):
             with patch("builtins.print") as mock_print, self.assertRaises(SystemExit):
                 ssss.main()
-            mock_print.assert_called_with("No configuration file found.")
-
-        with patch.object(Application, "__init__", side_effect=NotImplementedError):
-            with patch("builtins.print") as mock_print, self.assertRaises(SystemExit):
-                ssss.main()
-            mock_print.assert_called_with("Configuration file is empty.")
-
-        with patch.object(Application, "__init__", side_effect=PermissionError):
-            with patch("builtins.print") as mock_print, self.assertRaises(SystemExit):
-                ssss.main()
-            mock_print.assert_called_with("No write permission for configuration directory.")
+            mock_print.assert_called_with("What is wrong")
 
         sys_argv_orig = sys.argv
         sys.argv = ["ssss", "--scaffold"]
