@@ -2,7 +2,6 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import os
-from pathlib import Path
 
 import yaml
 
@@ -64,8 +63,9 @@ def build_config(settings, arguments, settings_file) -> dict:
         check_agent_settings(site)
     left_out = _left_out(arguments, places["searchpath"])
     variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out
-    return places | reading | left_out | _dates(settings, settings_file) | {
-        "route": route, "env_globals": variables, "agent_ready": agent_ready}
+    return places | reading | left_out | {
+        "route": route, "env_globals": variables, "agent_ready": agent_ready,
+        "automatic_dates": _automatic_dates(settings), "settings_file": settings_file}
 
 
 def _names_and_values(settings, name) -> dict:
@@ -94,11 +94,10 @@ def _reading(settings) -> dict:
     }
 
 
-def _dates(settings, settings_file) -> dict:
+def _automatic_dates(settings) -> dict:
     chosen = _names_and_values(settings.get("dates"), "dates")
     refuse_unusable_dates(chosen)
-    file = Path(settings_file).with_suffix(".dates.yml")
-    return {"automatic_dates": chosen, "dates_file": file, "files_of_ssss": (settings_file, file)}
+    return chosen
 
 
 def _with_empty_text_for_blanks(site) -> dict:

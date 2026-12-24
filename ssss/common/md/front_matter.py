@@ -1,10 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import io
+import re
+
 import markdown
 import yaml
 
-from ssss.common.md.info import one_line
+from ssss.common.md.info import one_line, without_byte_order_mark
+
+STARTS_WITH_A_TAG_THAT_TRIMS = re.compile(r"\s*\{[%{#](-|[^}]*-[%}#]\})")
 
 
 def yaml_value(written) -> object:
@@ -33,6 +38,26 @@ def header_and_body(text) -> tuple[str, str]:
 def without_front_matter(text) -> str:
     lines = text.split("\n")
     return "\n".join(lines[_length_of_header(lines):]).strip("\n") + "\n"
+
+
+def with_front_matter(page, key, value) -> str:
+    text = without_byte_order_mark(page)
+    lines = list(io.StringIO(text, newline=""))
+    header = _length_of_header([line.rstrip("\r\n") for line in lines])
+    if not any(line.strip() for line in lines[:header]) and STARTS_WITH_A_TAG_THAT_TRIMS.match(text):
+        raise ValueError("a header would change its text. Write one by hand first, such as Title: My post")
+    said = next((at for at in range(header) if re.match(" {0,3}" + key + ":", lines[at], re.IGNORECASE)), None)
+    if said is not None:
+        lines[said] = re.sub(r":[^\r\n]*", lambda found: ": " + value, lines[said], count=1)
+    else:
+        first = 1 if header > 1 and lines[0].startswith("---") else 0
+        lines.insert(first, key + ": " + value + _line_ending(lines) * (1 if header else 2))
+    return page[:len(page) - len(text)] + "".join(lines)
+
+
+def _line_ending(lines) -> str:
+    found = re.search(r"[\r\n]+$", lines[0]) if lines else None
+    return found.group() if found else "\n"
 
 
 def _length_of_header(lines) -> int:
