@@ -168,7 +168,7 @@ Each page receives the following variables during rendering:
 | `content` | Markdown body | Converted HTML content |
 | `title` | Frontmatter `Title` or `site.title` | Page title |
 | `description` | Frontmatter or `site.description` | Meta description |
-| `date` | Frontmatter `Date` | Publish date (for RSS) |
+| `date`, `updated` | Frontmatter `Date`, `Updated` | When it was published and changed, see [dates](docs/templates.md#dates) |
 | `image` | Frontmatter `Image` or `site.image` | Preview image, see [social media previews](docs/social-media.md) |
 | `page_url` | Auto-generated | Canonical path, URL-encoded (e.g. `/blog/my-post.html`) |
 | `site` | `ssss.yml` → `site` block | Site-wide variables, e.g. `site.title` |
@@ -182,7 +182,7 @@ and `page_url`.
 Markdown files are rendered through Jinja2 before Markdown conversion, and have access to
 `posts("<directory>")`. It reads the frontmatter of every `.md` file in that directory
 (relative to the source directory) and returns them sorted newest first by `Date`.
-Dates are compared as dates, not text: ISO (`2026-07-29`, `2026-7-1`), RFC 2822 and English month names
+Dates are compared as dates, not text: ISO (`2026-07-29`, `2026-7-1 10:30+02:00`), RFC 2822 and English month names
 (`July 29, 2026`) are understood; posts without a parseable date are listed last.
 `index.md` and files prefixed with `_` or `.` are skipped, so `_draft.md` stays out of the list.
 Files that don't match the `data` pattern in `ssss.yml` are skipped too, since they are never rendered.
@@ -195,7 +195,7 @@ Each post has its frontmatter keys (lowercased, e.g. `title`, `date`, `descripti
 
 ```markdown
 {% for post in posts("blog") -%}
-- [{{ post.title | markdown_escape }}]({{ post.page_url }}){% if post.date %} — {{ post.date }}{% endif %}
+- [{{ post.title | markdown_escape }}]({{ post.page_url }}){% if post.date %} — {{ post.date | readable_date }}{% endif %}
 {% endfor %}
 ```
 

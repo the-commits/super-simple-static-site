@@ -2,8 +2,6 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import re
-from datetime import date, datetime, time, timezone
-from email.utils import format_datetime, parsedate_to_datetime
 from pathlib import Path
 
 import markdown
@@ -12,7 +10,6 @@ from ssss.common.application.variables import application_default_encoding
 
 
 BYTE_ORDER_MARK = "\ufeff"
-ISO_DAY = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
 
 
 def read_text(path, encoding=application_default_encoding()) -> str:
@@ -41,8 +38,9 @@ def meta_of(text) -> dict:
     for text in ("title", "image_alt"):
         if text in meta:
             meta[text] = one_line(meta[text])
-    if isinstance(meta.get("date"), list):
-        meta["date"] = meta["date"][0]
+    for moment in ("date", "updated"):
+        if isinstance(meta.get(moment), list):
+            meta[moment] = meta[moment][0]
     return meta
 
 
@@ -54,61 +52,6 @@ def _read_header(path, encoding) -> str:
                 break
             lines.append(line.removeprefix(BYTE_ORDER_MARK))
     return "".join(lines)
-
-
-def parse_date(value) -> date | None:
-    if isinstance(value, list):
-        value = value[0] if value else None
-    if not value:
-        return None
-    value = str(value).strip()
-
-    iso = ISO_DAY.match(value)
-    if iso:
-        return _make_date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
-    return _parse_text_date(value)
-
-
-def iso_date(value) -> str:
-    parsed = parse_date(value)
-    return parsed.isoformat() if parsed else ""
-
-
-def rss_date(value) -> str:
-    day = parse_date(value)
-    return format_datetime(_moment(str(value).strip(), day)) if day else ""
-
-
-def _moment(text, day) -> datetime:
-    padded = ISO_DAY.sub(day.isoformat(), text)
-    for read in (datetime.fromisoformat, parsedate_to_datetime):
-        try:
-            moment = read(padded)
-            return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
-        except (TypeError, ValueError):
-            pass
-    return datetime.combine(day, time.min, timezone.utc)
-
-
-def _make_date(year, month, day) -> date | None:
-    try:
-        return date(year, month, day)
-    except ValueError:
-        return None
-
-
-def _parse_text_date(value) -> date | None:
-    try:
-        return parsedate_to_datetime(value).date()
-    except (TypeError, ValueError):
-        pass
-
-    for date_format in ("%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y"):
-        try:
-            return datetime.strptime(value, date_format).date()
-        except ValueError:
-            pass
-    return None
 
 
 def title_from_name(name) -> str:

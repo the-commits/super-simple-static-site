@@ -128,7 +128,7 @@ class UnusableSettings(Refusing):
         self.refused("ssss.yml", "month")
 
     def test_settings_that_are_no_names_and_values(self):
-        for content, name in (("- a\n", "ssss.yml"), ("site: yes\n", "site"), ("filters: [a]\n", "filters")):
+        for content, name in (("- a\n", "ssss.yml"), ("site: yes\n", "site")):
             with self.subTest(content=content):
                 self.replace_settings(content)
                 self.refused(name + " must hold names and values")
@@ -195,7 +195,7 @@ class BlankSettings(Scaffolded):
         self.assertEqual(self.text(self.build(), "a.html"), "none")
 
     def test_blank_sections_are_as_good_as_none(self):
-        (self.root / "ssss.yml").write_text("site:\nfilters:\n", encoding="utf-8")
+        (self.root / "ssss.yml").write_text("site:\n", encoding="utf-8")
         self.assertIn("Site Name", self.text(self.build(), "index.html"))
 
     def test_numbers_are_text(self):

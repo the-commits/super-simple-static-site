@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from ssss.common.application.variables import application_default_data, application_default_encoding
-from ssss.common.md.info import parse_date, read_meta, title_from_name
+from ssss.common.md import parse_date, read_meta, sortable_moment, title_from_name
 from ssss.render.engine import JinjaEngine
 from ssss.render.route import BlogRoute
 from ssss.render.specification import Matching, Visible
@@ -29,7 +29,7 @@ def posts(searchpath, directory, data=application_default_data(), route=BlogRout
 
 
 def _newest_first(result) -> list[dict]:
-    dated = sorted((p for p in result if parse_date(p.get("date"))), key=lambda p: parse_date(p["date"]), reverse=True)
+    dated = sorted((p for p in result if parse_date(p.get("date"))), key=lambda p: sortable_moment(p["date"]), reverse=True)
     undated = [p for p in result if not parse_date(p.get("date"))]
     return dated + undated
 

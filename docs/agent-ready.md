@@ -20,7 +20,7 @@ site:
 
 | File | Content |
 |---|---|
-| `<page>.md` beside every page made from Markdown | The page as Markdown, with title, description, date and address first. A file of your own with that name is kept instead |
+| `<page>.md` beside every page made from Markdown | The page as Markdown, with title, description, dates and address first. A file of your own with that name is kept instead |
 | `.well-known/agent-skills/index.json` | A list with one skill, `read-site`, which tells agents how to find and read the pages |
 | `.well-known/ai-catalog.json` | The same skill, for agents that look here instead |
 

@@ -16,7 +16,6 @@ from ssss.common.application.variables import (
 )
 from ssss.common.fs.directory import get_full_path
 from ssss.common.io import html_charset
-from ssss.common.md import iso_date, markdown_escape
 from ssss.configuration.checks import (
     refuse_invalid_pattern,
     refuse_output_that_holds_sources,
@@ -42,8 +41,7 @@ def read_settings(file) -> dict:
 
 
 def with_defaults(defaults, settings) -> dict:
-    return defaults | settings | {
-        name: defaults.get(name, {}) | _names_and_values(settings.get(name), name) for name in ("site", "filters")}
+    return defaults | settings | {"site": defaults["site"] | _names_and_values(settings.get("site"), "site")}
 
 
 def build_config(settings, arguments, settings_file) -> dict:
@@ -86,7 +84,6 @@ def _reading(settings) -> dict:
         "rules": [MarkdownRule(pattern)],
         "encoding": encoding,
         "followlinks": application_default_followlinks() if followlinks is None else bool(followlinks),
-        "filters": {"iso_date": iso_date, "markdown_escape": markdown_escape} | settings["filters"],
     }
 
 

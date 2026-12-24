@@ -5,7 +5,7 @@ import re
 from html import unescape
 from pathlib import Path
 
-from ssss.common.md.info import one_line, title_from_name
+from ssss.common.md import iso_moment_with_offset, one_line, title_from_name
 from ssss.render import MarkdownName, MarkdownUrl, Url
 from ssss.render.topics import topic_titles
 
@@ -38,6 +38,8 @@ def _about(own_meta, file, content, site_description) -> dict:
         "title": meta.get("title") or _heading(content) or title_from_name(file.stem),
         "description": meta.get("description", site_description),
         "date": meta.get("date"),
+        "updated": meta.get("updated"),
+        "lastmod": iso_moment_with_offset(meta.get("updated")),
         "changefreq": meta.get("changefreq") or "monthly",
         "priority": meta.get("priority") or ("1.0" if file.as_posix() == START_PAGE else "0.5"),
     }

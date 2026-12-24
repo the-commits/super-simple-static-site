@@ -17,7 +17,6 @@ def bake(config):
         config["searchpath"],
         encoding=config["encoding"],
         followlinks=config["followlinks"],
-        filters=config["filters"],
         variables=config["env_globals"],
     )
     site = Site(config, engine)

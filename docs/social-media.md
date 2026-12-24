@@ -41,9 +41,9 @@ Image_alt: Three horses by a river
 | `icon_sizes` | The size of an icon that isn't SVG, e.g. `32x32` |
 | `touch_icon` | The icon on a phone's home screen, a PNG of 180 x 180 pixels |
 
-A page with a `Date` is described as an article with that publishing date, all others as part of a website. The filter
-`iso_date` writes the date the way the tags need it, e.g. `{{ date | iso_date }}`. Good lengths are 50-60 characters
-for a title and 110-160 for a description.
+A page with a `Date` is described as an article with that publishing date, and with its `Updated` date. All others are part
+of a website. The filter `iso_moment` writes [dates](templates.md#dates) the way the tags need them. Good lengths are 50-60
+characters for a title and 110-160 for a description.
 
 Mastodon only names the author when the site is on the list under *Preferences, Public profile, Verification*. It verifies
 `me` when the site is added, or removed and added again, as a link in the profile.
