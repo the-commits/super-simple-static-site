@@ -2,6 +2,7 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import os
+from pathlib import Path
 
 import yaml
 
@@ -63,7 +64,8 @@ def build_config(settings, arguments, settings_file) -> dict:
     variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out
     return places | reading | left_out | {
         "route": route, "env_globals": variables, "agent_ready": agent_ready,
-        "automatic_dates": _automatic_dates(settings), "settings_file": settings_file}
+        "automatic_dates": _automatic_dates(settings), "settings_file": settings_file, "read_only": arguments.read_only,
+        "older_dates_file": Path(settings_file).with_suffix(".dates.yml")}
 
 
 def _names_and_values(settings, name) -> dict:

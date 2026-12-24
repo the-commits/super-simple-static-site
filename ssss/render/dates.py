@@ -15,13 +15,15 @@ class Change(NamedTuple):
 
 
 class AutomaticDates:
-    def __init__(self, chosen=None, committed_before_change=lambda name: None, now=None):
+    def __init__(self, chosen=None, committed_before_change=lambda name: None, now=None, moving=None):
         self.new = {}
+        self.__moving = moving or {}
         self.__chosen = chosen or {}
         self.__committed_before_change = committed_before_change
         self.__now = (now or datetime.now().astimezone()).isoformat(" ", "minutes")
 
     def dated(self, name, meta, read_page):
+        meta = meta | {key.lower(): change.after for key, change in self.__moving.get(name, {}).items()}
         dates = {key: "" if yes_or_no(meta[key]) is not None else meta[key] for key in ("date", "updated") if key in meta}
         if self.__fills_in("published", name, meta.get("date")):
             dates["date"] = self.__write(name, "Date", meta.get("date"))
@@ -30,11 +32,11 @@ class AutomaticDates:
         return meta | dates
 
     def __fills_in(self, field, name, said) -> bool:
-        return yes_or_no(said) is True or (not said and self.__chosen.get(field, False) and _is_post(name))
+        return is_automatic(self.__chosen, field, name, said)
 
     def __is_updated(self, name, said, published, read_page) -> bool:
         is_a_date = parse_date(said) is not None
-        if not self.__fills_in("updated", name, None if is_a_date else said) or not _is_on_a_later_day(self.__now, published):
+        if not self.__fills_in("updated", name, None if is_a_date else said) or not is_on_a_later_day(self.__now, published):
             return False
         before = self.__committed_before_change(name)
         if before is None or (is_a_date and meta_of(before).get("updated") != said):
@@ -46,11 +48,15 @@ class AutomaticDates:
         return self.__now
 
 
-def _is_on_a_later_day(written, published) -> bool:
+def is_automatic(chosen, field, name, said) -> bool:
+    return yes_or_no(said) is True or (not said and chosen.get(field, False) and _is_post(name))
+
+
+def is_on_a_later_day(written, published) -> bool:
     moment, first = parse_moment(written), parse_moment(published)
-    if first and first.tzinfo:
+    if moment and moment.tzinfo and first and first.tzinfo:
         return first.astimezone(moment.tzinfo).date() < moment.date()
-    return (parse_date(published) or date.min) < moment.date()
+    return (parse_date(published) or date.min) < parse_date(written)
 
 
 def _is_post(name) -> bool:
