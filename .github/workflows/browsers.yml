@@ -9,6 +9,7 @@ on:
     paths:
       - ".browserslistrc"
       - ".github/actions/new-site/**"
+      - ".github/actions/tools/**"
       - ".github/workflows/browsers.yml"
       - ".github/workflows/safari.yml"
       - "poetry.lock"
