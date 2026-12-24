@@ -42,7 +42,7 @@ Image_alt: Three horses by a river
 | `touch_icon` | The icon on a phone's home screen, a PNG of 180 x 180 pixels |
 
 A page with a `Date` is described as an article with that publishing date, and with its `Updated` date. All others are part
-of a website. The filter `iso_moment` writes [dates](templates.md#dates) the way the tags need them. Good lengths are 50-60
+of a website. The filter `iso_moment` writes [dates](dates.md) the way the tags need them. Good lengths are 50-60
 characters for a title and 110-160 for a description.
 
 Mastodon only names the author when the site is on the list under *Preferences, Public profile, Verification*. It verifies

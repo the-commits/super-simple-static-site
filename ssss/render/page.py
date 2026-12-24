@@ -13,15 +13,15 @@ from ssss.common.application.variables import (
     application_default_template_path,
     shared_directory,
 )
-from ssss.common.md import read_meta, read_text
+from ssss.common.md import read_text
 from ssss.render.engine import JinjaEngine
 
 logger = logging.getLogger(__name__)
 
 
-def markdown_text(path, encoding, site_variables, helpers) -> str:
+def markdown_text(path, encoding, meta, site_variables, helpers) -> str:
     engine = JinjaEngine(variables=site_variables)
-    return engine.parse(read_text(path, encoding)).render(read_meta(path, encoding) | helpers)
+    return engine.parse(read_text(path, encoding)).render(meta | helpers)
 
 
 def to_html(text) -> str:

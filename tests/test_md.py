@@ -14,7 +14,8 @@ from ssss.render.page import markdown_text, to_html
 
 
 def variables(path, helpers=None) -> dict:
-    return read_meta(path) | {"content": to_html(markdown_text(path, "utf-8", {}, helpers or {}))}
+    meta = read_meta(path)
+    return meta | {"content": to_html(markdown_text(path, "utf-8", meta, {}, helpers or {}))}
 
 
 class Variables(unittest.TestCase):

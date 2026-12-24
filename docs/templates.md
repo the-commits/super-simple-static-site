@@ -16,7 +16,7 @@ ssss --customize blog.j2        # copy one to site/source/_templates/blog.j2, an
 | `default.j2` | The layout of a page |
 | `blog.j2` | The layout of a post, and of the list of posts |
 | `title.html` | The heading of every page |
-| `post-meta.html` | The date and [topics](topics.md) of a post |
+| `post-meta.html` | The [dates](dates.md) and [topics](topics.md) of a post |
 | `back.html` | The link from a post to the blog |
 | `footer.html` | The author, and a link to the feed |
 | `head.html` | Empty. For tags of your own at the end of every `<head>` |
@@ -63,28 +63,6 @@ A layout has everything that is in the page's front matter and in `site`, and:
 | `page_topics`, `all_topics()` | The [topics](topics.md) of the page, and of the blog |
 
 `base.html` has the blocks `content`, `breadcrumbs`, `footer`, `main_class`, `stylesheets` and `head_end`.
-
-## Dates
-
-`Date` is when a page was published, and `Updated` when it was changed, with or without a time of day and an offset:
-
-```markdown
-Date: 2026-12-23 23:19+01:00
-Updated: 2026-12-24
-```
-
-A post shows both. Lists have the latest day first, as it is written, and the latest time first within a day. `Updated` moves
-nothing. It is also `lastmod` in the sitemap, where a time needs an offset; without one, only the day is written. Layouts,
-Markdown and the generated files have these filters:
-
-| Filter | `2026-12-23 23:19+01:00` | `2026-12-23` | `July 9, 2026` |
-|---|---|---|---|
-| `readable_date`, for text | `2026-12-23 23:19` | `2026-12-23` | `July 9, 2026` |
-| `iso_moment`, for `datetime=""` and meta tags | `2026-12-23T23:19+01:00` | `2026-12-23` | `2026-07-09` |
-| `iso_date`, only the day | `2026-12-23` | `2026-12-23` | `2026-07-09` |
-
-A blog made before 3.7.0 has `{{ post.date }}` in its `blog/index.md`, which shows the date as it is written. Change it to
-`{{ post.date | readable_date }}` when a post has a time.
 
 ## Colours, sizes and fonts
 

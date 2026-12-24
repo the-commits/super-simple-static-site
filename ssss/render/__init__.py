@@ -2,6 +2,7 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 from .contract import Engine, Route, Rule, Specification, Value
+from .dates import AutomaticDates
 from .engine import JinjaEngine
 from .listing import posts
 from .page import find_template

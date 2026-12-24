@@ -18,7 +18,7 @@ class Scaffolded(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.ssss(*self.SCAFFOLD)
-        self.settings(site={"url": "https://example.com", "title": "It's: \"mine\""})
+        self.settings(site={"url": "https://example.com", "title": "It's: \"mine\""}, dates={})
 
     def ssss(self, *args):
         return subprocess.run([sys.executable, "-m", "ssss", *args], cwd=self.root, capture_output=True, text=True)

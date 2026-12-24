@@ -135,6 +135,7 @@ def application_starter_config_data(seo=True) -> dict:
         | {"description": "Site Description", "author": "developer", "email": "developer@localhost", "language": "en"}
         | {"image": "", "image_alt": "", "twitter": "", "fediverse": "", "breadcrumbs": False}
         | ({} if seo else {"seo": False}),
+        "dates": {"published": True, "updated": True},
     }
 
 
