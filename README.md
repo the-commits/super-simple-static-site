@@ -108,7 +108,7 @@ ssss --config path/to/custom.yml
 
 ## Configuration
 
-Configure your site via `ssss.yml`. The `site` section defines site-wide variables accessible in all templates and content files:
+Configure your site via `ssss.yml`, see [all settings](https://github.com/the-commits/super-simple-static-site/blob/main/docs/settings.md). The `site` section defines site-wide variables accessible in all templates and content files:
 
 ```yaml
 site:
@@ -248,6 +248,7 @@ ssss --help
 | `--init` | Create config and directories only |
 | `--config`, `-c` | Path to a configuration file |
 | `--read-only` | Build without writing dates in the pages, for a server that builds what others commit |
+| `--agent-ready` | (beta) Also write [files for AI agents](https://github.com/the-commits/super-simple-static-site/blob/main/docs/agent-ready.md) |
 | `--convert-dates` | Move the dates that ssss 3.7.0 kept in `ssss.dates.yml` to the pages, without building |
 | `--customize [FILE]` | Copy one of ssss's templates to the site, to change it. Without a name: list them |
 | `--no-seo` | Omit SEO meta tags ([older sites](https://github.com/the-commits/super-simple-static-site/blob/main/docs/templates.md#sites-made-before-360) need a change). With `--scaffold`, also from later builds (`seo: false` in `ssss.yml`) |
