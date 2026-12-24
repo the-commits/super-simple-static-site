@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - develop
+      - beta
     paths:
       - ".browserslistrc"
       - ".github/actions/new-site/**"

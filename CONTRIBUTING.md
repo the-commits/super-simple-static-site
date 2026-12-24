@@ -162,19 +162,27 @@ We work with [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/
 | Branch | What it is for | From | To |
 |---|---|---|---|
 | `main` | What is released. Every version is tagged here, e.g. `v3.8.0`, and nowhere else | | |
-| `develop` | What is collected for the next release | `main` | |
-| `feature/short-name` | One change: a feature, a fix or documentation | `develop` | `develop` |
+| `develop` | What is ready for the next release | `main` | |
+| `beta` | New features, while they are tested on a real site | `develop` | `develop` |
+| `feature/short-name` | One change: a feature | `beta` | `beta` |
+| `feature/short-name` | One change: a fix that can wait, or documentation | `develop` | `develop` |
 | `release/v3.8.0` | The next release. The workflow makes it, don't push to it | `develop` | `main` |
 | `hotfix/short-name` | A fix that can't wait for the next release | `main` | `main` |
 | `hotfix/v3.7.1` | The release of a hotfix. The workflow makes it, don't push to it | `main` | `main` |
 
 - **A feature:** one branch for one change, in small letters with hyphens, e.g. `feature/dates-in-the-header`. It is short-lived,
   and deleted when it is merged.
+- **A beta:** every feature is first merged to `beta`, and tested on [the-commits.com](https://the-commits.com). Try it on your
+  site with `uvx --from git+https://github.com/the-commits/super-simple-static-site@beta ssss`. What is found is fixed in
+  `beta`. When nothing is left to fix or make faster, `beta` is merged to `develop`.
+- **A version a week:** at most one release every seven days. Only hotfixes come in between. Each week starts with putting the
+  waiting work in order: urgent bugs, other bugs, then the features that matter most. What doesn't fit waits for the next week.
 - **A release:** every push to `develop` opens or updates one pull request to `main`, with the version and changelog that the
   commits ask for. Merging it tags the version in `main` and publishes it to PyPI.
 - **A hotfix:** merging it to `main` opens a pull request that releases only the hotfix, without what is collected in `develop`.
-- **`main` supersedes `develop`:** after each push to `main`, the workflow puts `develop` on top of it, so that `develop` is
-  `main` and what isn't released yet. Then update your own branch with `git fetch && git rebase origin/develop`.
+- **`main` supersedes `develop`, and `develop` supersedes `beta`:** after each push, the workflow puts the later branch on top
+  of the earlier one, so that `develop` is `main` and what isn't released yet, and `beta` is `develop` and what is tested.
+  Then update your own branch with `git fetch && git rebase origin/develop`, or `origin/beta`.
 
 ## Pull Requests
 
