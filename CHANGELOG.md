@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v3.6.1 (2026-12-24)
+
+### Fix
+
+- link to the address of the page with clean_urls
+- refuse encodings that are not for text
+- never empty a directory with files from somewhere else
+
+### Refactor
+
+- write down the rules for the code, and follow them
+
 ## v3.6.0 (2026-12-23)
 
 ### Feat
