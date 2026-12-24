@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v3.7.2 (2026-12-24)
+
+### Fix
+
+- list only the file that a page is built from, always with a title
+- name the page whose front matter can't be decoded
+- keep the time of a post when its offset is in whole hours
+- say when the settings are given as a directory, or below a file
+- list posts with every extension that the setting data allows
+- skip an old build in the source instead of publishing it
+- build older sites as before, and say what is wrong where it is found
+
 ## v3.7.1 (2026-12-24)
 
 ### Fix
