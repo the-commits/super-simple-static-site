@@ -36,7 +36,7 @@ class Site:
         self.__meta = {}
         self.__posts = {}
         self.__posts_by_topic = {}
-        self.__places_without_sources = (self.outpath, config["settings_file"])
+        self.__places_without_sources = (self.outpath, config["settings_file"], config["older_dates_file"])
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__topic_rule = TopicRule()
         self.__engine = engine
