@@ -388,7 +388,7 @@ class UnusableSettings(Refusing):
         self.refused("ssss.yml", "utf-8")
 
     def test_paths_that_are_no_files_or_directories(self):
-        self.refused("Is a directory", args=("-c", "site"))
+        self.refused("is a directory. Name a file in it", args=("-c", "site"))
         self.page("../notes.txt", "x")
         self.settings(output="site/notes.txt")
         self.refused("site/notes.txt")

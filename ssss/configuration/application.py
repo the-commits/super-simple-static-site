@@ -58,4 +58,7 @@ class Application:
 def _chosen_file(path) -> Path | None:
     if path is None:
         return None
+    path = path or "."
+    if path.endswith("/") or os.path.isdir(path):
+        raise IsADirectoryError(path + " is a directory. Name a file in it, such as " + os.path.join(path, "ssss.yml"))
     return Path(os.path.abspath(path) if os.path.isfile(path) else os.path.join(os.getcwd(), path))
