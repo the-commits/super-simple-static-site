@@ -155,26 +155,30 @@ at a new scaffold in a browser.
 `ssss.css` corrects one rule of Blades, about inline code. A test fails when Blades no longer needs it, see
 [#87](https://github.com/the-commits/super-simple-static-site/issues/87).
 
+## Branches
+
+We work with [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/).
+
+| Branch | What it is for | From | To |
+|---|---|---|---|
+| `main` | What is released. Every version is tagged here, e.g. `v3.8.0`, and nowhere else | | |
+| `develop` | What is collected for the next release | `main` | |
+| `feature/short-name` | One change: a feature, a fix or documentation | `develop` | `develop` |
+| `release/v3.8.0` | The next release. The workflow makes it, don't push to it | `develop` | `main` |
+| `hotfix/short-name` | A fix that can't wait for the next release | `main` | `main` |
+| `hotfix/v3.7.1` | The release of a hotfix. The workflow makes it, don't push to it | `main` | `main` |
+
+- **A feature:** one branch for one change, in small letters with hyphens, e.g. `feature/dates-in-the-header`. It is short-lived,
+  and deleted when it is merged.
+- **A release:** every push to `develop` opens or updates one pull request to `main`, with the version and changelog that the
+  commits ask for. Merging it tags the version in `main` and publishes it to PyPI.
+- **A hotfix:** merging it to `main` opens a pull request that releases only the hotfix, without what is collected in `develop`.
+- **`main` supersedes `develop`:** after each push to `main`, the workflow puts `develop` on top of it, so that `develop` is
+  `main` and what isn't released yet. Then update your own branch with `git fetch && git rebase origin/develop`.
+
 ## Pull Requests
 
-Branch from `develop`, open a PR back to `develop`. Use the pull request template provided. All checklist items must be addressed before requesting review.
-
-## Releases
-
-The branches are named as in [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/).
-
-| Branch | What it has |
-|---|---|
-| `main` | What is released, and nothing else |
-| `develop` | What is collected for the next release |
-| `release/v3.8.0`, `hotfix/v3.7.1` | Made by the release workflow: the same, with the new version and changelog. Don't push to them |
-
-- **A release:** every push to `develop` opens or updates one pull request to `main`, with the version that the commits
-  ask for. Merging it tags the version and publishes it to PyPI.
-- **A hotfix:** branch from `main` and open a pull request to `main`. Merging it opens the pull request for the hotfix, without
-  what is collected in `develop`.
-- After each push to `main`, the workflow rebases `develop` on it. If your branch is older than that, run
-  `git fetch && git rebase origin/develop`.
+Open a pull request to the branch that you started from. Use the pull request template provided. All checklist items must be addressed before requesting review.
 
 ## Commit Messages — Conventional Commits
 
