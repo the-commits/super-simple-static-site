@@ -3,6 +3,9 @@
 
 from .contract import Engine, Route, Rule, Specification, Value
 from .dates import AutomaticDates
+from .dates import Change
+from .dates import is_automatic
+from .dates import is_on_a_later_day
 from .engine import JinjaEngine
 from .listing import posts
 from .page import find_template
