@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NEXT: develop
+  NEXT: ${{ github.ref_name == 'main' && 'develop' || 'beta' }}
   PREPARED: ${{ github.ref_name == 'main' && 'hotfix/v' || 'release/v' }}
 
 jobs:
@@ -107,8 +107,7 @@ jobs:
                 echo "::warning::Close #${older} by hand: ${REPLACED_BY} replaces it"
             done
 
-      - name: Put what is collected for the next release on top of main
-        if: github.ref_name == 'main'
+      - name: Put develop on top of main, and beta on top of develop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -118,14 +117,18 @@ jobs:
           fi
           git fetch origin "+refs/heads/${NEXT}:refs/remotes/origin/${NEXT}"
           if git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${NEXT}"; then
-            echo "${NEXT} already has all of main"
+            echo "${NEXT} already has all of ${GITHUB_REF_NAME}"
             exit 0
           fi
           collected="$(git rev-parse "origin/${NEXT}")"
           git checkout --detach "${collected}"
           if ! git rebase "${GITHUB_SHA}"; then
-            echo "::error::Rebase ${NEXT} on main by hand: they change the same lines"
+            echo "::error::Rebase ${NEXT} on ${GITHUB_REF_NAME} by hand: they change the same lines"
             exit 1
           fi
           git push --force-with-lease="refs/heads/${NEXT}:${collected}" origin "HEAD:refs/heads/${NEXT}"
-          gh workflow run release.yml --ref "${NEXT}"
+          if [ "${NEXT}" = develop ]; then
+            gh workflow run release.yml --ref "${NEXT}"
+          else
+            gh workflow run python-package.yml --ref "${NEXT}"
+          fi
