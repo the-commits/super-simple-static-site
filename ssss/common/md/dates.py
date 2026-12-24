@@ -2,12 +2,13 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import re
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from email.utils import format_datetime, parsedate_to_datetime
 
 ISO_DAY = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
-CLOCK = re.compile(r"([01]?\d|2[0-3])[:.](\d\d)((?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?)")
+CLOCK = re.compile(r"([01]?\d|2[0-3])[:.](\d\d)((?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d(?::?\d\d)?)?)")
 HAS_A_CLOCK = re.compile(r"\d[:.]\d\d")
+OFFSETS = (timedelta(hours=-12), timedelta(hours=14))
 MONTH_NAMES = ("%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y")
 
 
@@ -23,7 +24,8 @@ def parse_moment(value) -> datetime | None:
     if not iso:
         return _attempt(parsedate_to_datetime, text) if HAS_A_CLOCK.search(text) else None
     day, clock = parse_date(text), CLOCK.fullmatch(text[iso.end():].lstrip("T").replace(" ", ""))
-    return _attempt(datetime.fromisoformat, day.isoformat() + "T" + _tidied(clock)) if day and clock else None
+    moment = _attempt(datetime.fromisoformat, day.isoformat() + "T" + _tidied(clock)) if day and clock else None
+    return moment if moment and _has_a_real_offset(moment) else None
 
 
 def sortable_moment(value) -> datetime:
@@ -64,6 +66,11 @@ def _text(value) -> str:
 def _tidied(clock) -> str:
     hour, minute, rest = clock.groups()
     return hour.zfill(2) + ":" + minute + rest
+
+
+def _has_a_real_offset(moment) -> bool:
+    first, last = OFFSETS
+    return moment.tzinfo is None or first <= moment.utcoffset() <= last
 
 
 def _in_utc_unless_told(moment) -> datetime:

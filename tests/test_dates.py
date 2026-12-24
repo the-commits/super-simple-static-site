@@ -49,6 +49,16 @@ class Moments(unittest.TestCase):
     def test_a_feed_takes_a_time_without_an_offset_as_utc(self):
         self.assertEqual(rss_date("2026-12-23 8:05"), "Wed, 23 Dec 2026 08:05:00 +0000")
 
+    def test_an_offset_that_no_place_has_is_no_time(self):
+        for period in ("2026-12-23 18:00-21", "2026-12-23 18:00-21:00", "2026-12-23 08:00+15"):
+            self.assertEqual((iso_moment(period), readable_date(period)), ("2026-12-23", period))
+        for furthest in ("2026-12-23T18:00-12:00", "2026-12-23T18:00+14:00"):
+            self.assertEqual(iso_moment(furthest), furthest)
+
+    def test_an_offset_can_be_in_whole_hours(self):
+        self.assertEqual(rss_date("2026-12-23 8:05+02"), "Wed, 23 Dec 2026 08:05:00 +0200")
+        self.assertEqual(iso_moment("2026-12-23T08:05-08"), "2026-12-23T08:05-08:00")
+
 
 class WithDates(Scaffolded):
     def post(self, name, *lines):

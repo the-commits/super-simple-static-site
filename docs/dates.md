@@ -8,7 +8,7 @@ Date: 2026-12-23 23:19+01:00
 Updated: 2026-12-24
 ```
 
-A post shows both. Lists have the latest day first, as it is written, and the latest time first within a day. `Updated` moves
+A post shows both. Lists have the latest day and time first, as they are written: an offset doesn't count. `Updated` moves
 nothing. It is also `lastmod` in the sitemap, where a time needs an offset; without one, only the day is written. In the
 feed, a time without an offset is UTC.
 
