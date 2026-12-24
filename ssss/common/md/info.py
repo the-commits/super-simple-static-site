@@ -16,7 +16,11 @@ def read_text(path, encoding=application_default_encoding()) -> str:
     try:
         return Path(path).read_text(encoding=encoding).removeprefix(BYTE_ORDER_MARK)
     except UnicodeDecodeError as e:
-        raise UnicodeError("Unable to decode " + str(path) + ": " + str(e)) from e
+        raise _unable_to_decode(path, e) from e
+
+
+def _unable_to_decode(path, reason) -> UnicodeError:
+    return UnicodeError("Unable to decode " + str(path) + ": " + str(reason))
 
 
 def one_line(value) -> str | None:
@@ -24,7 +28,10 @@ def one_line(value) -> str | None:
 
 
 def read_meta(path, encoding=application_default_encoding()) -> dict:
-    return meta_of(_read_header(path, encoding))
+    try:
+        return meta_of(_read_header(path, encoding))
+    except UnicodeDecodeError as e:
+        raise _unable_to_decode(path, e) from e
 
 
 def meta_of(text) -> dict:
