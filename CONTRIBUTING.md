@@ -155,8 +155,7 @@ scripts/vendor-npm-file --package @sveti/blades --version "$version" \
 browsers in `.browserslistrc`, see [Browsers](docs/browsers.md). Add `--dry-run` to write nothing. Run the tests, then look
 at a new scaffold in a browser.
 
-`ssss.css` corrects one rule of Blades, about inline code. A test fails when Blades no longer needs it, see
-[#87](https://github.com/the-commits/super-simple-static-site/issues/87).
+`ssss.css` corrects one rule of Blades, about inline code. A test fails when Blades no longer needs it.
 
 ## Branches
 
@@ -177,6 +176,9 @@ We work with [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/
 - **An epic** is what one stable version is about, one at a time. It gives the version, by
   [semantic versioning](https://semver.org): `v3.8.0` with a feature, `v3.7.2` with fixes only. Start its release branch with
   `git push origin origin/develop:refs/heads/release/v3.8.0-beta`.
+- **The plan** is on GitHub: an epic is a [milestone](https://github.com/the-commits/super-simple-static-site/milestones), its work
+  is issues, and the sprints are in the [project](https://github.com/users/the-commits/projects/6). To help, choose an issue and say
+  so in it. A pull request says `Closes #N`.
 - **A sprint** is a week of work on the epic. It starts with a plan: first bugs, then the features that matter most. What doesn't
   fit waits for the next sprint, or for the next epic.
 - **A beta:** when the work is finished, start the workflow `Beta` on the release branch. It checks the version, tags `v3.8.0b1`
