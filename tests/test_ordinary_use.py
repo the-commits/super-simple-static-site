@@ -38,6 +38,20 @@ class PagesWithAnotherExtension(Scaffolded):
             self.assertIn("Marked", self.text(built, name))
 
 
+class TwoFilesForOnePage(Scaffolded):
+    def test_only_the_file_that_is_built_is_listed(self):
+        self.settings(data=r".*\.(md|markdown)$")
+        self.page("blog/guide.markdown", "Title: Old guide\nDate: 2026-12-02\nTopics: Rust, Legacy\n\nText\n")
+        self.page("blog/guide.md", "Title: New guide\nDate: 2026-12-01\nTopics: Rust\n\nText\n")
+        self.page("list.md", '{% for topic in all_topics() %}[{{ topic.title }} {{ topic.count }}]{% endfor %}')
+        built = self.build()
+        for name in ("blog/index.html", "blog/topics/rust.html", "rss.xml"):
+            self.assertIn("New guide", self.text(built, name))
+            self.assertNotIn("Old guide", self.text(built, name))
+        self.assertIn("[Rust 1]", self.text(built, "list.html"))
+        self.assertNotIn("blog/topics/legacy.html", built)
+
+
 class OnlyBuiltFilesAreDeleted(Refusing):
     def files(self):
         return {path.relative_to(self.root): path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
@@ -647,6 +661,16 @@ class Pages(Scaffolded):
         self.assertEqual(result.returncode, 1)
         self.assertIn("Unable to decode", result.stdout + result.stderr)
         self.assertIn("swedish.md", result.stdout + result.stderr)
+
+    def test_a_page_that_is_not_utf_16_is_named(self):
+        self.settings(encoding="utf-16")
+        result = self.ssss()
+        self.assertEqual(result.returncode, 1)
+        self.assertRegex(result.stdout + result.stderr, r"Unable to decode .*\.(md|j2|css)")
+
+    def test_an_empty_title_leaves_no_empty_link(self):
+        self.page("blog/quiet-day.md", "Title:\nDate: 2026-12-06\n\nText\n")
+        self.assertRegex(self.text(self.build(), "blog/index.html"), r">\s*Quiet Day\s*</a>")
 
     def test_a_byte_order_mark_does_not_hide_the_frontmatter(self):
         self.page("blog/bom.md", "\ufeffTitle: Marked\nDate: 2026-01-01\n\n# {{ title }}\n")

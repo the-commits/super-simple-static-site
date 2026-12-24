@@ -28,7 +28,6 @@ logger = logging.getLogger(__name__)
 
 class Site:
     def __init__(self, config, engine, dates=None):
-        super().__init__()
         self.searchpath = config["searchpath"]
         self.outpath = config["outpath"]
         self.encoding = config["encoding"]
@@ -91,10 +90,13 @@ class Site:
     def posts(self, directory, topic=None):
         if directory not in self.__posts:
             self.__posts[directory] = posts(self.searchpath, directory, route=self.route, encoding=self.encoding,
-                                            names=filter(self.is_page, self.names), describe=self.__meta_of_file)
+                                            names=filter(self.__is_listed, self.names), describe=self.__meta_of_file)
             self.__posts_by_topic[directory] = posts_by_topic(self.__posts[directory])
         chosen = self.__posts[directory] if topic is None else self.__posts_by_topic[directory].get(same_topic(topic), [])
         return [dict(post) for post in chosen]
+
+    def __is_listed(self, name):
+        return self.is_page(name) and self.__built_from_files.get(_page(self, name), name) == name
 
     def topics_of_page(self, name):
         post = self.__post_at.get(Url(self.route.published(name)).value(), {})

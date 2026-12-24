@@ -51,4 +51,4 @@ def _is_listed(file) -> bool:
 def _post(name, route, meta) -> dict:
     published = route.published(name)
     addresses = {"url": Url(published).value(), "page_url": route.page_url(published)}
-    return {"title": title_from_name(Path(name).stem)} | meta | addresses
+    return meta | addresses | {"title": meta.get("title") or title_from_name(Path(name).stem)}
