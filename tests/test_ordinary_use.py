@@ -513,6 +513,19 @@ class UnusableSources(Refusing):
         (self.root / "site/source/_templates/rss.xml.j2").write_bytes(b"one \xe5\n")
         self.refused("Unable to decode", "rss.xml.j2")
 
+    def test_a_heading_that_the_encoding_does_not_have_is_no_title(self):
+        self.settings(encoding="latin-1")
+        self.page("blog/a-dash.md", "# C &mdash; D\n\nText\n")
+        self.page("titles.txt", "{% for post in posts('blog') %}{{ post.title }}\n{% endfor %}")
+        self.assertIn(b"A Dash\n", self.build()["titles.txt"])
+
+    def test_a_listed_page_that_is_not_built_can_have_any_encoding(self):
+        parts = self.root / "site/source/_parts"
+        parts.mkdir()
+        (parts / "a-part.md").write_bytes(b"# Heading\n\n" + b"Words. " * 3000 + b"\xe5\n")
+        self.page("titles.txt", "{% for post in posts('_parts') %}{{ post.title }}\n{% endfor %}")
+        self.assertEqual(self.build()["titles.txt"], b"A Part\n")
+
     def test_text_that_the_encoding_does_not_have(self):
         self.settings(encoding="latin-1", site={"title": "A \u2014 B"})
         self.refused("blog/first-post.md", "can't encode")

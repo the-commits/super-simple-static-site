@@ -204,7 +204,8 @@ The directory must exist inside the source directory; a typo like `posts("blgo")
 
 Each post has its frontmatter keys (lowercased, e.g. `title`, `date`, `description`) plus
 `url` (e.g. `/blog/my-post.html`) and `page_url`, the canonical path. Without a `Title`, `title` is the heading of the
-post, or the name of its file if the text has no heading or uses Jinja2.
+post, or the name of its file if the text has no heading, uses Jinja2, or has a letter in the heading that `encoding`
+lacks.
 
 ```markdown
 {% for post in posts("blog") -%}
