@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import argparse
+import os
+import resource
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from large.check import contents, problems
+from large.content import write_content
+
+PROJECT = Path(__file__).resolve().parent.parent
+KILOBYTES_IN_A_MEGABYTE = 1024
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(
+        description="Build a site with many posts and images twice, and check time, memory and result.")
+    parser.add_argument("--project", type=Path, default=PROJECT, help="the ssss to build with (default: this one)")
+    parser.add_argument("--posts", type=int, default=10000, help="how many posts to write (default: %(default)s)")
+    parser.add_argument("--images", type=int, default=3, help="how many different images each post has (default: %(default)s)")
+    parser.add_argument("--max-seconds", type=float, default=120, help="longest time for one build (default: %(default)s)")
+    parser.add_argument("--max-megabytes", type=float, default=1024, help="most memory for one build (default: %(default)s)")
+    return parser.parse_args()
+
+
+def ssss(project, site, *arguments) -> float:
+    started = time.monotonic()
+    result = subprocess.run([sys.executable, "-m", "ssss", *arguments], cwd=site, capture_output=True, text=True,
+                            env=os.environ | {"PYTHONPATH": str(project)})
+    if result.returncode:
+        sys.exit(result.stdout + result.stderr[-2000:])
+    return time.monotonic() - started
+
+
+def try_site(site, args) -> list[str]:
+    ssss(args.project, site, "--scaffold")
+    write_content(site / "site/source", args.posts, args.images)
+    seconds = [ssss(args.project, site)]
+    first = contents(site / "site/build")
+    seconds.append(ssss(args.project, site))
+    megabytes = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / KILOBYTES_IN_A_MEGABYTE
+    print(args.posts, "posts with", args.images, "images:", *[format(taken, ".1f") + " s" for taken in seconds],
+          format(megabytes, ".0f") + " MB")
+    found = problems(site / "site/build", args.posts, args.images)
+    found += [] if contents(site / "site/build") == first else ["the second build is another than the first"]
+    found += ["a build took more than " + str(args.max_seconds) + " s"] * (max(seconds) > args.max_seconds)
+    return found + ["a build used more than " + str(args.max_megabytes) + " MB"] * (megabytes > args.max_megabytes)
+
+
+def main():
+    args = parse_arguments()
+    with tempfile.TemporaryDirectory() as directory:
+        found = try_site(Path(directory), args)
+    if found:
+        sys.exit("\n".join(found[:20]))
+
+
+if __name__ == "__main__":
+    main()
