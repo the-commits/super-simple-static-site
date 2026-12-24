@@ -23,7 +23,7 @@ poetry run pre-commit install --hook-type commit-msg
 9. **Merge only when every check is green.** Only Safari may be missing.
 10. **Refactoring changes the code, never the result.** Every site is built exactly as before.
 
-`tests/test_rules.py` and flake8 check rules 1 to 3, and tests of the built sites check rules 6 and 7. The limits of 25 and
+`tests/test_rules.py` and flake8 check rules 1 to 3 and the type hints, and tests of the built sites check rules 6 and 7. The limits of 25 and
 200 lines are not for tests.
 
 ## Running Tests
@@ -45,7 +45,7 @@ poetry run pytest tests/test_fs.py::Fullpath::test_empty_full_path
 
 - Integration tests go in `tests/test_ssss.py` as plain `pytest` functions. Run the `ssss` CLI via `subprocess` and assert on exit codes and stdout.
 - Unit tests go in `tests/test_fs.py` (or a new equivalent file) as `unittest.TestCase` classes.
-- Tests must clean up after themselves — remove any files or directories they create.
+- Every test starts in an empty directory with an empty home of its own, see `tests/conftest.py`. Write there, or in a temporary directory.
 - No mocks in new tests. Use subprocess and the real filesystem. Older tests still patch a few functions.
 
 ## Linting
@@ -85,7 +85,7 @@ from ssss.common.application.variables import (
 
 ### Type Hints
 
-Add return type hints to standalone functions only. Do not annotate class methods.
+In `ssss/`, add return type hints to standalone functions only. Do not annotate class methods.
 
 ```python
 def find_config() -> str:
@@ -178,7 +178,7 @@ This project uses [commitizen](https://commitizen-tools.github.io/commitizen/) w
 | `feat` | New feature | minor |
 | `fix` | Bug fix | patch |
 | `docs` | Documentation only | none |
-| `refactor` | Code restructure, no behaviour change | none |
+| `refactor` | Code restructure, no behaviour change | patch |
 | `test` | Adding or fixing tests | none |
 | `chore` | Build, deps, tooling | none |
 | `perf` | Performance improvement | patch |

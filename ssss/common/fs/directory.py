@@ -18,23 +18,23 @@ def make_empty(dir_path, remove=False):
             os.rmdir(dir_path)
 
 
-def have_write_permission(dir_path):
+def have_write_permission(dir_path) -> bool:
     return os.access(dir_path, os.X_OK | os.W_OK)
 
 
-def get_user_home_directory():
+def get_user_home_directory() -> str:
     return os.path.expanduser("~")
 
 
-def get_user_config_directory():
+def get_user_config_directory() -> str:
     return get_user_home_directory() + "/." + application_name()
 
 
-def get_current_directory():
+def get_current_directory() -> str:
     return os.getcwd()
 
 
-def get_full_path(path):
+def get_full_path(path) -> str:
     if path is None or path == "" or path == ".":
         path = get_current_directory()
     return os.path.abspath(path)

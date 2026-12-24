@@ -11,7 +11,7 @@ def build(config):
     SpecialFiles(config.config, site.copies, site.meta_of_built).write()
 
 
-def bake(config):
+def bake(config) -> Site:
     empty_output(config["outpath"])
     engine = JinjaEngine(
         config["searchpath"],

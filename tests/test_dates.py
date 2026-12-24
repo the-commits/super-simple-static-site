@@ -105,8 +105,9 @@ class Updated(WithDates):
         built = self.build()
         listed = self.text(built, "blog/index.html")
         self.assertLess(listed.index("new.html"), listed.index("old.html"))
-        items = {item.findtext("title"): item.findtext("pubDate") for item in ElementTree.fromstring(built["rss.xml"]).iter("item")}
-        self.assertEqual(items["old"], "Thu, 01 Jan 2026 00:00:00 +0000")
+        items = ElementTree.fromstring(built["rss.xml"]).iter("item")
+        dates = {item.findtext("title"): item.findtext("pubDate") for item in items}
+        self.assertEqual(dates["old"], "Thu, 01 Jan 2026 00:00:00 +0000")
 
     def test_a_template_can_list_it(self):
         self.post("a", "Date: 2026-01-01", "Updated: 2026-12-24")

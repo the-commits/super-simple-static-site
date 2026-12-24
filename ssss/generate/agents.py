@@ -31,7 +31,7 @@ def check_agent_settings(site):
     content_signal(site.get("content_signal"))
 
 
-def _host(url):
+def _host(url) -> str | None:
     try:
         parts = urlsplit(str(url))
     except ValueError:
