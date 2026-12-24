@@ -91,7 +91,7 @@ ssss --init
 
 Once a configuration file exists, run ssss without any flags to build. The output directory, `site/build`, is emptied first,
 also of files that you have added to it. Put such files in `site/source` instead, for example `CNAME`. Only `.git` is kept.
-ssss marks what it builds with the file `.ssss`, and never empties a directory with files that it didn't build:
+ssss lists what it built in the file `.ssss` there, and never empties a directory with files that aren't from a build:
 
 ```bash
 ssss

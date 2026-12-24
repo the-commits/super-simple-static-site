@@ -97,12 +97,60 @@ class OnlyBuiltFilesAreDeleted(Refusing):
         locked.chmod(0o700)
         self.assertEqual(self.ssss().returncode, 0)
 
+    def emptied_by_hand(self):
+        self.settings(output="public")
+        self.assertEqual(self.ssss().returncode, 0)
+        for path in (self.root / "public").iterdir():
+            if path.name != ".ssss":
+                shutil.rmtree(path) if path.is_dir() else path.unlink()
+
+    def test_the_mark_of_a_build_does_not_give_away_what_came_after_it(self):
+        self.emptied_by_hand()
+        for name in ("index.html", "robots.txt", "thesis.txt", "photos/one.jpg"):
+            (self.root / "public" / name).parent.mkdir(exist_ok=True)
+            (self.root / "public" / name).write_text("Mine", encoding="utf-8")
+        before = self.files()
+        self.refused("holds files that ssss did not build")
+        self.assertEqual(self.files(), before)
+
+    def test_a_build_that_is_emptied_by_hand_can_be_built_again(self):
+        self.emptied_by_hand()
+        self.assertEqual(self.ssss().returncode, 0)
+        self.assertTrue((self.root / "public/index.html").is_file())
+
+    def test_a_build_with_some_files_removed_or_added_is_still_a_build(self):
+        (self.root / "site/build/llms.txt").unlink()
+        (self.root / "site/build/index.html.gz").write_bytes(b"old")
+        self.assertNotIn("index.html.gz", self.build())
+
+    def test_a_build_that_was_killed_can_be_built_again(self):
+        self.settings(output="public")
+        self.assertEqual(self.ssss().returncode, 0)
+        shutil.rmtree(self.root / "public")
+        (self.root / "public").mkdir()
+        (self.root / "public/half.html").write_text("Half", encoding="utf-8")
+        (self.root / "public/.ssss").write_text("unfinished\n", encoding="utf-8")
+        self.assertEqual(self.ssss().returncode, 0)
+        self.assertFalse((self.root / "public/half.html").exists())
+
+    def test_a_mark_that_is_no_file_is_refused(self):
+        self.settings(output="public")
+        (self.root / "public/.ssss").mkdir(parents=True)
+        self.refused(".ssss", "is no file")
+
+    def test_a_page_among_the_files_of_the_repository_is_not_read(self):
+        name = ".git/logs/refs/heads/fix-index.html"
+        (self.root / "site/build" / name).parent.mkdir(parents=True)
+        (self.root / "site/build" / name).write_text('<link rel="stylesheet" href="/static/css/ssss.css">', encoding="utf-8")
+        self.assertNotIn(name, self.text(self.build(), "sitemap.xml"))
+
     def test_what_only_looks_like_a_build_is_refused(self):
         robots = "User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml"
         for files in ({"robots.txt": robots, "sitemap.xml": "<urlset/>"},
                       {"robots.txt": robots, "llms.txt": "# Mine\n"},
                       {"robots.txt": robots, "rss.xml": "<rss>1</rss>", "feed.xml": "<rss>2</rss>"},
                       {"robots.txt": robots, "rss.xml": "", "feed.xml": ""},
+                      {"robots.txt": "User-agent: *\nDisallow: /wp-admin/\n", "rss.xml": "<rss/>", "feed.xml": "<rss/>"},
                       {"rss.xml": "<rss/>", "feed.xml": "<rss/>"}):
             with self.subTest(files=sorted(files)):
                 shutil.rmtree(self.root / "public", ignore_errors=True)

@@ -2,20 +2,20 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 from ssss.generate.dates import keep_dates, read_dates
-from ssss.generate.output import empty_output
+from ssss.generate.output import emptied_output
 from ssss.generate.special_files import SpecialFiles
 from ssss.render import AutomaticDates, JinjaEngine, Site
 
 
 def build(config):
-    site = bake(config)
-    SpecialFiles(config.config, site.copies, site.meta_of_built).write()
+    dates = AutomaticDates(read_dates(config["dates_file"]), config["automatic_dates"], config["searchpath"])
+    with emptied_output(config["outpath"], config["searchpath"]):
+        site = bake(config, dates)
+        SpecialFiles(config.config, site.copies, site.meta_of_built).write()
     keep_dates(config["dates_file"], site.dates.kept())
 
 
-def bake(config) -> Site:
-    dates = AutomaticDates(read_dates(config["dates_file"]), config["automatic_dates"], config["searchpath"])
-    empty_output(config["outpath"])
+def bake(config, dates) -> Site:
     engine = JinjaEngine(
         config["searchpath"],
         encoding=config["encoding"],

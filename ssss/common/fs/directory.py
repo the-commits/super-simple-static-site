@@ -6,6 +6,8 @@ from pathlib import Path
 
 from ssss.common.application import application_name
 
+NEVER_BUILT = (".git", ".ssss")
+
 
 def make_empty(dir_path, keep=()):
     if os.path.isdir(dir_path):
@@ -17,6 +19,11 @@ def make_empty(dir_path, keep=()):
                 entry.rmdir()
             else:
                 entry.unlink()
+
+
+def files_of_build(directory, pattern="*") -> list[Path]:
+    return [path for path in Path(directory).rglob(pattern)
+            if path.is_file() and path.relative_to(directory).parts[0] not in NEVER_BUILT]
 
 
 def have_write_permission(dir_path) -> bool:
