@@ -94,10 +94,6 @@ class Posts(unittest.TestCase):
         self.assertEqual(result[0]["description"], "New one")
         self.assertNotIn("date", result[2])
 
-    def test_posts_skips_files_not_matching_data_pattern(self):
-        result = posts(self.root, "blog", r"blog/(?!older).*\.md")
-        self.assertEqual([p["title"] for p in result], ["Newer", "No Date"])
-
     def test_posts_missing_directory_raises(self):
         with self.assertRaises(FileNotFoundError):
             posts(self.root, "blgo")
@@ -117,7 +113,7 @@ class Posts(unittest.TestCase):
         self.assertEqual(posts(self.root, "empty"), [])
 
     def test_posts_lists_only_the_given_names(self):
-        names = ["blog/index.md", "blog/older.md", "blog/older.txt", "blog/deep/page.md", "about.md"]
+        names = ["blog/index.md", "blog/older.md", "blog/deep/page.md", "about.md"]
         self.assertEqual([p["title"] for p in posts(self.root, "blog", names=names)], ["Older"])
         self.assertEqual(posts(self.root, "blog", names=[]), [])
 

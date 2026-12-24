@@ -24,6 +24,20 @@ class Refusing(Scaffolded):
         (self.root / "ssss.yml").write_text(content, encoding="utf-8")
 
 
+class PagesWithAnotherExtension(Scaffolded):
+    def test_a_post_is_the_same_in_every_list(self):
+        self.settings(data=r".*\.(md|markdown)$")
+        self.page("blog/mark.markdown", "Title: Marked\nDate: 2026-05-05\nTopics: Odd\n\nText\n")
+        self.page("blog/index.markdown", "Title: Not a post\n\nText\n")
+        (self.root / "site/source/blog/index.md").unlink()
+        self.page("list.md", '{% for post in posts("blog") %}[{{ post.title }}]{% endfor %}')
+        built = self.build()
+        self.assertIn("[Marked]", self.text(built, "list.html"))
+        self.assertNotIn("[Not a post]", self.text(built, "list.html"))
+        for name in ("rss.xml", "blog/topics/odd.html"):
+            self.assertIn("Marked", self.text(built, name))
+
+
 class OnlyBuiltFilesAreDeleted(Refusing):
     def files(self):
         return {path.relative_to(self.root): path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
@@ -618,7 +632,8 @@ class SpecialFiles(Scaffolded):
 class Pages(Scaffolded):
     def test_a_tag_that_trims_after_the_header_takes_no_text_with_it(self):
         for name, header in (("plain", "Title: Trim\nDate: 2026-12-10\n\n"), ("fenced", "---\nTitle: Trim\n---\n"),
-                             ("none", ""), ("tag", "Title: Trim\nNote: {% set who = 'Ann' %}\n\n")):
+                             ("none", ""), ("blank", "Title: Trim\n\n\n\n"),
+                                 ("tag", "Title: Trim\nNote: {% set who = 'Ann' %}\n\n")):
             with self.subTest(name=name):
                 tag = "{%- set name = who | default('Ann') -%}"
                 self.page(name + ".md", header + tag + "\n\nFirst by {{ name }}.\n\nSecond.\n")

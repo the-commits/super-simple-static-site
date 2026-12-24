@@ -191,7 +191,7 @@ and `page_url`.
 ### Listing pages with `posts()`
 
 Markdown files are rendered through Jinja2 before Markdown conversion, and have access to
-`posts("<directory>")`. It reads the frontmatter of every `.md` file in that directory
+`posts("<directory>")`. It reads the frontmatter of every page in that directory
 (relative to the source directory) and returns them sorted newest first by `Date`.
 Dates are compared as dates, not text: ISO (`2026-07-29`, `2026-7-1 10:30+02:00`), RFC 2822 and English month names
 (`July 29, 2026`) are understood; posts without a parseable date are listed last.
