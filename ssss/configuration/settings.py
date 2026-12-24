@@ -39,7 +39,7 @@ def read_settings(file) -> dict:
         except (yaml.YAMLError, ValueError) as e:
             raise ValueError(str(file) + ": " + str(e)) from e
     if settings is None:
-        raise NotImplementedError
+        raise ValueError("Configuration file is empty. It is " + str(file))
     return _names_and_values(settings, os.path.basename(file))
 
 

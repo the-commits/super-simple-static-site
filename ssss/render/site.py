@@ -127,7 +127,11 @@ class Site:
         return self.__meta[name]
 
     def meta_of_built(self, built):
-        return self.meta(self.built[built])
+        meta = self.meta(self.built[built])
+        return meta | {"topics": [self.__spelled(title) for title in topic_titles(meta.get("topics"))]}
+
+    def __spelled(self, title):
+        return self.__topic_called.get(same_topic(title), {"title": title})["title"]
 
     def render(self):
         for name in self.__visible():

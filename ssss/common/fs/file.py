@@ -12,7 +12,7 @@ def find_config() -> str:
     if found is not None:
         return found
     else:
-        raise FileNotFoundError
+        raise FileNotFoundError("No configuration file found. Make one with ssss --init, or a whole site with ssss --scaffold")
 
 
 def application_config_file_extension() -> list[str]:

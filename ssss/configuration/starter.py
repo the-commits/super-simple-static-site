@@ -20,8 +20,9 @@ from ssss.common.io import confirm_overwrite
 
 
 def write_starter_settings(file, seo):
+    create_directory_if_not_exists(file.parent)
     if not have_write_permission(file.parent):
-        raise PermissionError
+        raise PermissionError("No write permission for configuration directory " + str(file.parent))
     if not file.exists() or confirm_overwrite(str(file)):
         with open(file, "w", encoding="utf-8") as text:
             yaml.dump(application_starter_config_data(seo=seo), text)

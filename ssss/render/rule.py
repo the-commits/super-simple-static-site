@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+from pathlib import Path
+
 from ssss.common.application.variables import application_default_template_path
-from ssss.common.md import front_matter, iso_moment, meta_of, read_meta, read_text
+from ssss.common.md import front_matter, iso_moment, meta_of, read_meta, read_text, title_from_name, without_front_matter
 from ssss.render.breadcrumbs import breadcrumbs
 from ssss.render.contract import Rule
-from ssss.render.heading import heading_apart
-from ssss.render.page import find_template, markdown_text, to_html, without_front_matter
+from ssss.render.heading import heading_apart, heading_text
+from ssss.render.page import find_template, markdown_text, to_html
 from ssss.render.specification import Binary, Matching
 from ssss.render.value import MarkdownName, MarkdownUrl, Name, OutputName
 
@@ -25,7 +27,8 @@ class _PageRule(Rule):
         context["breadcrumbs"] = breadcrumbs(site, name, context)
         if site.agent_ready and not self.__is_taken(MarkdownName(published), site, name):
             context["markdown_url"] = MarkdownUrl(published).value()
-            site.write_copy(MarkdownName(published), _described(context, site.variables) + "\n" + without_front_matter(text))
+            copy = _described(published, context, site.variables) + "\n" + without_front_matter(text)
+            site.write_copy(MarkdownName(published), copy)
         site.write(self.output(published), site.get_template(find_template(site, name)), context)
 
     def __is_taken(self, copy, site, name):
@@ -63,9 +66,9 @@ def _without(taken, offered) -> dict:
     return {name: value for name, value in offered.items() if name not in taken}
 
 
-def _described(page, site) -> str:
+def _described(name, page, site) -> str:
     return front_matter({
-        "title": page.get("title", site.get("title")),
+        "title": page.get("title") or heading_text(page["content"]) or title_from_name(Path(name).stem),
         "description": page.get("description", site.get("description")),
         "date": iso_moment(page.get("date")),
         "updated": iso_moment(page.get("updated")),

@@ -190,6 +190,14 @@ class OtherFiles(WithTopics):
         self.assertEqual(items["https://example.com/blog/first-post.html"], [])
         self.assertEqual([link for link in items if "topics" in link], [])
 
+    def test_a_topic_is_spelled_the_same_in_the_feed(self):
+        self.post("a", "rust, The Web", date="2026-01-01")
+        self.post("b", "RUST", date="2026-01-02")
+        self.post("c", "Rust", date="2026-01-03")
+        self.page("other.md", "Title: Other\nDate: 2026-01-04\nTopics: rust, Other\n\nText\n")
+        categories = re.findall("<category>(.*?)</category>", self.text(self.build(), "rss.xml"))
+        self.assertEqual(sorted(categories), ["Other", "Rust", "Rust", "Rust", "Rust", "The Web"])
+
     def test_sitemap_and_llms_have_the_pages(self):
         self.post("one", "Rust")
         built = self.build()

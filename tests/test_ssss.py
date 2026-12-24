@@ -3,6 +3,7 @@
 
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -160,6 +161,13 @@ def test_ssss_init_no_write_permission():
     finally:
         os.chmod(locked_dir, stat.S_IRWXU)
         os.rmdir(locked_dir)
+
+
+def test_ssss_init_creates_the_directory_of_the_settings():
+    output, returncode = run_ssss("--init", "-c", "missing/deep/ssss.yml")
+    assert returncode == 0
+    assert os.path.exists("missing/deep/ssss.yml")
+    shutil.rmtree("missing")
 
 
 def test_ssss_init_twice_does_not_overwrite_config():

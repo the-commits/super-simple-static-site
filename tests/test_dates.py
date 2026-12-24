@@ -76,6 +76,13 @@ class TimeOfDay(WithDates):
         self.post("e", "Date: 2026-12-24 00:10+14:00")
         self.assertIn("e b c a d undated", self.text(self.build(), "blog/index.html"))
 
+    def test_the_order_within_a_day_is_the_one_that_the_reader_sees(self):
+        self.page("blog/index.md", '{% for post in posts("blog") %}{{ post.title }} {% endfor %}')
+        self.post("early", "Date: 2026-12-20 09:30")
+        self.post("late", "Date: 2026-12-20 10:00+01:00")
+        self.post("latest", "Date: 2026-12-20 10:30-08:00")
+        self.assertIn("latest late early", self.text(self.build(), "blog/index.html"))
+
 
 class Filters(WithDates):
     def test_every_kind_of_file_has_them(self):

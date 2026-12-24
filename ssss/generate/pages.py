@@ -1,20 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
-import re
-from html import unescape
 from pathlib import PurePosixPath
 
 from ssss.common.fs.directory import files_of_build
 from ssss.common.md import iso_moment_with_offset, one_line, title_from_name
 from ssss.render import MarkdownName, MarkdownUrl, Url
+from ssss.render.heading import heading_text
 from ssss.render.topics import topic_titles
 
 INDEX = "index.html"
-HEADING_FROM_MARKDOWN = re.compile(r"<h1>(.*?)</h1>", re.DOTALL)
-ANY_HEADING = re.compile(r"<h1\s[^>]*>(.*?)</h1>", re.DOTALL)
-TAG = re.compile(r"<[^>]+>")
-LINE_BREAK = re.compile(r"\s*\n\s*")
 
 
 def built_pages(outpath, route, encoding, copies, site_description, meta_of_built) -> list[dict]:
@@ -45,7 +40,7 @@ def _about(own_meta, file, content, site_description) -> dict:
     meta = {key: one_line(value) for key, value in own_meta.items()}
     return {
         "topics": topic_titles(own_meta.get("topics")),
-        "title": meta.get("title") or _heading(content) or title_from_name(file.stem),
+        "title": meta.get("title") or heading_text(content) or title_from_name(file.stem),
         "description": meta.get("description", site_description),
         "date": meta.get("date"),
         "updated": meta.get("updated"),
@@ -53,8 +48,3 @@ def _about(own_meta, file, content, site_description) -> dict:
         "changefreq": meta.get("changefreq") or "monthly",
         "priority": meta.get("priority") or ("1.0" if file.as_posix() == INDEX else "0.5"),
     }
-
-
-def _heading(content) -> str:
-    found = HEADING_FROM_MARKDOWN.search(content) or ANY_HEADING.search(content)
-    return unescape(LINE_BREAK.sub(" ", TAG.sub("", found.group(1))).strip()) if found else ""

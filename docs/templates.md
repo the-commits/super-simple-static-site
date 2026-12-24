@@ -103,9 +103,16 @@ contains `{{`, `{%` or `{#`.
 
 ## Sites made before 3.6.0
 
-They have copies of all the templates, and keep using them. One thing changes for them too: the `page_url` of an `index.md`
-ends with a slash, so the blog is `/blog/`, where it was `/blog`. A template that compares it, for example to mark the
-current page in a menu, needs `page_url == "/docs/"`, or `page_url == blog_url | urlencode + "/"`.
+They have copies of all the templates, and keep using them. These things change for them too:
+
+- **Since 3.7.0, the feed only has posts**: the pages directly in `blog/`, and others with a `Date`. To have every page in it,
+  as before, copy `rss.xml.j2` with `ssss --customize` and change `for post in posts` to `for post in pages`.
+- **Since 3.6.0, the `page_url` of an `index.md` ends with a slash**, so the blog is `/blog/`, where it was `/blog`.
+- **Since 3.4.1, the `page_url` of other pages ends with `.html`**, as the files do. It is the address in canonical links, the
+  sitemap and the feed. With `clean_urls: true` in `ssss.yml` it is `/about`, as before.
+
+A template that compares `page_url`, for example to mark the current page in a menu, needs `page_url == "/docs/"`,
+`page_url == "/about.html"`, or `page_url == blog_url | urlencode + "/"`.
 
 To get the templates from ssss, delete the copies you haven't changed, all of them in `site/source/_templates/` and
 `site/source/static/css/blades.min.css`. Then build, and look at the site.
