@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import re
+from datetime import date, datetime, time, timezone
+from email.utils import format_datetime, parsedate_to_datetime
+
+ISO_DAY = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
+ONE_DIGIT_HOUR = re.compile(r"^(?=\d:)")
+MONTH_NAMES = ("%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y")
+
+
+def parse_date(value) -> date | None:
+    text = _text(value)
+    iso = ISO_DAY.match(text)
+    return _attempt(date, *map(int, iso.groups())) if iso else _parse_text_date(text)
+
+
+def parse_moment(value) -> datetime | None:
+    text = _text(value)
+    iso = ISO_DAY.match(text)
+    if not iso:
+        return _attempt(parsedate_to_datetime, text) if ":" in text else None
+    day, written = parse_date(text), text[iso.end():].lstrip("T ")
+    return _attempt(datetime.fromisoformat, day.isoformat() + "T" + _tidied(written)) if day and written else None
+
+
+def sortable_moment(value) -> tuple:
+    day = parse_date(value)
+    return day, _in_utc_unless_told(parse_moment(value) or datetime.combine(day, time.min))
+
+
+def iso_date(value) -> str:
+    day = parse_date(value)
+    return day.isoformat() if day else ""
+
+
+def iso_moment(value) -> str:
+    moment = parse_moment(value)
+    return moment.isoformat(timespec="seconds" if moment.second else "minutes") if moment else iso_date(value)
+
+
+def iso_moment_with_offset(value) -> str:
+    moment = parse_moment(value)
+    return iso_moment(value) if moment and moment.tzinfo else iso_date(value)
+
+
+def readable_date(value) -> str:
+    text = _text(value)
+    moment = parse_moment(text) if ISO_DAY.match(text) else None
+    return moment.replace(tzinfo=None).isoformat(" ", "minutes") if moment else text
+
+
+def rss_date(value) -> str:
+    return format_datetime(sortable_moment(value)[1]) if parse_date(value) else ""
+
+
+def _text(value) -> str:
+    first = value[0] if isinstance(value, list) and value else value
+    return str(first or "").strip()
+
+
+def _tidied(written) -> str:
+    return ONE_DIGIT_HOUR.sub("0", written).replace(" ", "")
+
+
+def _in_utc_unless_told(moment) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def _parse_text_date(text) -> date | None:
+    moment = _attempt(parsedate_to_datetime, text)
+    readings = (_attempt(datetime.strptime, text, names) for names in MONTH_NAMES)
+    found = moment or next(filter(None, readings), None)
+    return found.date() if found else None
+
+
+def _attempt(read, *written):
+    try:
+        return read(*written)
+    except (TypeError, ValueError):
+        return None

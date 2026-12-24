@@ -156,8 +156,8 @@ class Engines(SourceDirectory):
         self.assertEqual(JinjaEngine(str(self.source), encoding="latin-1").get("latin.txt").render(), "å")
 
     def test_parse_uses_filters_and_variables(self):
-        engine = JinjaEngine(filters={"loud": str.upper}, variables={"title": "home"})
-        self.assertEqual(engine.parse("{{ title | loud }}").render(), "HOME")
+        engine = JinjaEngine(variables={"title": "a*b"})
+        self.assertEqual(engine.parse("{{ title | markdown_escape }}").render(), "a\\*b")
 
     def test_parse_escapes_only_when_asked(self):
         self.assertEqual(JinjaEngine().parse("{{ '<a>' }}").render(), "<a>")

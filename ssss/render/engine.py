@@ -7,11 +7,13 @@ from contextlib import contextmanager
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound, TemplateSyntaxError
 
 from ssss.common.application.variables import application_default_encoding, application_default_followlinks, shared_directory
+from ssss.common.md import iso_date, iso_moment, markdown_escape, readable_date
 from ssss.render.contract import Engine
 
 
 SHARED = FileSystemLoader(shared_directory())
 SHARED_PREFIX = "ssss/"
+FILTERS = {read.__name__: read for read in (iso_date, iso_moment, markdown_escape, readable_date)}
 
 
 @contextmanager
@@ -56,12 +58,12 @@ class _Loader(FileSystemLoader):
 
 class JinjaEngine(Engine):
     def __init__(self, searchpath=(), encoding=application_default_encoding(), followlinks=application_default_followlinks(),
-                 filters=None, variables=None, autoescape=False):
+                 variables=None, autoescape=False):
         super().__init__()
         self.__environment = Environment(
             loader=_Loader(searchpath, encoding=encoding, followlinks=followlinks), autoescape=autoescape
         )
-        self.__environment.filters.update(filters or {})
+        self.__environment.filters.update(FILTERS)
         self.__environment.globals.update(variables or {})
 
     def names(self):

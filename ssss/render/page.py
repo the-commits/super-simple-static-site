@@ -13,14 +13,14 @@ from ssss.common.application.variables import (
     application_default_template_path,
     shared_directory,
 )
-from ssss.common.md.info import markdown_escape, read_meta, read_text
+from ssss.common.md import read_meta, read_text
 from ssss.render.engine import JinjaEngine
 
 logger = logging.getLogger(__name__)
 
 
 def markdown_text(path, encoding, site_variables, helpers) -> str:
-    engine = JinjaEngine(filters={"markdown_escape": markdown_escape}, variables=site_variables)
+    engine = JinjaEngine(variables=site_variables)
     return engine.parse(read_text(path, encoding)).render(read_meta(path, encoding) | helpers)
 
 

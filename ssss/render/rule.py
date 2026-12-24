@@ -2,7 +2,7 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 from ssss.common.application.variables import application_default_template_path
-from ssss.common.md import front_matter, iso_date, meta_of, read_meta
+from ssss.common.md import front_matter, iso_moment, meta_of, read_meta
 from ssss.render.breadcrumbs import breadcrumbs
 from ssss.render.contract import Rule
 from ssss.render.heading import heading_apart
@@ -59,7 +59,8 @@ def _described(page, site) -> str:
     return front_matter({
         "title": page.get("title", site.get("title")),
         "description": page.get("description", site.get("description")),
-        "date": iso_date(page.get("date")),
+        "date": iso_moment(page.get("date")),
+        "updated": iso_moment(page.get("updated")),
         "url": site["url"].rstrip("/") + page["page_url"],
     })
 

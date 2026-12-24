@@ -1,9 +1,12 @@
-{%- if date or page_topics %}
+{%- if date or page_topics or updated | iso_date %}
 <p class="post-meta">
   {%- if date | iso_date %}
-  <time datetime="{{ date | iso_date }}">{{ date | e }}</time>
+  <time datetime="{{ date | iso_moment }}">{{ date | readable_date | e }}</time>
   {%- elif date %}
   <span>{{ date | e }}</span>
+  {%- endif %}
+  {%- if updated | iso_date %}
+  <span>updated <time datetime="{{ updated | iso_moment }}">{{ updated | readable_date | e }}</time></span>
   {%- endif %}
   {%- for topic in page_topics %}
   <a class="topic" rel="tag" href="{{ topic.url }}">{{ topic.title | e }}</a>

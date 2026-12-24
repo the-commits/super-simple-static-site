@@ -12,7 +12,7 @@ from ssss.common.application.variables import (
     application_default_template_path,
     read_shared_file,
 )
-from ssss.common.md.info import read_text, rss_date
+from ssss.common.md import read_text, rss_date
 from ssss.generate.agents import CATALOG, content_signal, generate_agent_files
 from ssss.generate.pages import built_pages
 from ssss.render import BlogRoute, JinjaEngine

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import markdown
 
-from ssss.common.md.info import iso_date, markdown_escape, parse_date, read_meta
+from ssss.common.md import iso_date, markdown_escape, parse_date, read_meta
 from ssss.render.listing import posts
 from ssss.render.page import markdown_text, to_html
 
