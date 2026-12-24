@@ -27,8 +27,6 @@ def front_matter(values) -> str:
 def header_and_body(text) -> tuple[str, str]:
     lines = text.splitlines(keepends=True)
     length = _length_of_header([line.rstrip("\r\n") for line in lines])
-    while length < len(lines) and length and not lines[length].strip():
-        length += 1
     return "".join(lines[:length]), "".join(lines[length:])
 
 

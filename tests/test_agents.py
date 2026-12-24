@@ -106,7 +106,8 @@ class On(Scaffolded):
     def test_a_page_without_front_matter_uses_its_heading(self):
         self.page("plain.md", "# Plain\n")
         _, matter, body = self.text(self.build("--agent-ready"), "plain.md").split("---\n", 2)
-        self.assertEqual(yaml.safe_load(matter), {"title": "Plain", "description": "Site Description", "url": "https://example.com/plain.html"})
+        self.assertEqual(yaml.safe_load(matter), {"title": "Plain", "description": "Site Description",
+                                                  "url": "https://example.com/plain.html"})
         self.assertEqual(body, "\n# Plain\n")
 
     def test_pages_and_llms_txt_link_to_the_copies(self):

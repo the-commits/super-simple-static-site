@@ -635,7 +635,7 @@ def test_ssss_build_gives_the_same_address_to_listings_and_special_files(scaffol
     for addresses, post in zip(found, ("/blog/first-post.html", "/blog/first-post")):
         assert addresses.pop("blog/index.html") == {post}
         for name, listed in addresses.items():
-            assert listed == ({post} if name in ("rss.xml", "feed.xml") else {"/", "/blog/", post}), name
+            assert listed == {"/", "/blog/", post}, name
 
 
 def built_file(address):
