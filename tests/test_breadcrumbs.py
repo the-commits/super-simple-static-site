@@ -87,12 +87,28 @@ class On(Breadcrumbs):
         self.page("docs/empty/user-guide/first-steps.md", "# First\n")
         self.page("docs/empty/user-guide/index/deep.md", "# Deep\n")
         built = self.build()
-        docs, guide = ("Docs", "/docs/"), ("Guide", "/docs/empty/user-guide/")
-        self.assertEqual(self.trail(built, "docs/index.html"), [HOME, ("Docs", None)])
+        docs, guide = ("The docs", "/docs/"), ("Guide", "/docs/empty/user-guide/")
+        self.assertEqual(self.trail(built, "docs/index.html"), [HOME, ("The docs", None)])
         self.assertEqual(self.trail(built, "docs/empty/user-guide/index.html"), [HOME, docs, ("Guide", None)])
         self.assertEqual(self.trail(built, "docs/empty/user-guide/first-steps.html"),
-                         [HOME, docs, guide, ("First Steps", None)])
+                         [HOME, docs, guide, ("First", None)])
         self.assertEqual(self.trail(built, "docs/empty/user-guide/index/deep.html"), [HOME, docs, guide, ("Deep", None)])
+
+    def test_call_a_page_without_a_title_what_its_heading_says(self):
+        self.page("docs/index.md", "# All *documents*\n")
+        self.page("docs/a-file.md", "Date: 2026-01-01\n\n# My real heading\n\nText\n")
+        self.page("docs/no-heading.md", "Text\n")
+        self.page("docs/with-jinja.md", "# {{ site.title }}\n")
+        built, docs = self.build(), ("All documents", "/docs/")
+        self.assertEqual(self.trail(built, "docs/a-file.html"), [HOME, docs, ("My real heading", None)])
+        self.assertEqual(self.described(built, "docs/a-file.html")[0]["itemListElement"][-1]["name"], "My real heading")
+        self.assertEqual(self.trail(built, "docs/no-heading.html"), [HOME, docs, ("No Heading", None)])
+        self.assertEqual(self.trail(built, "docs/with-jinja.html"), [HOME, docs, ("With Jinja", None)])
+
+    def test_call_a_topic_without_a_title_what_its_address_says(self):
+        self.page("_templates/topic.md", "# Posts\n")
+        self.page("blog/a.md", "Title: A\nTopics: The web\n\nText\n")
+        self.assertEqual(self.trail(self.build(), "blog/topics/the-web.html")[-1], ("The Web", None))
 
     def test_know_an_index_that_is_not_markdown(self):
         self.page("old-pages/index.html", "Title: not front matter\n\n<h1>Old</h1>")
@@ -149,7 +165,7 @@ class On(Breadcrumbs):
         source = self.root / "site/source/docs"
         source.mkdir()
         (source / "index.md").write_bytes("Title: Åäö\n\n# Docs\n".encode("latin-1"))
-        (source / "日本-page.md").write_bytes(b"# Page\n")
+        (source / "日本-page.md").write_bytes(b"Text\n")
         page = self.build()["docs/日本-page.html"].decode("latin-1")
         self.assertIn('<a href="/docs/">Åäö</a>', page)
         self.assertIn('<span aria-current="page">?? Page</span>', page)
