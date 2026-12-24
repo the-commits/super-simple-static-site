@@ -164,28 +164,32 @@ We work with [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/
 
 | Branch | What it is for | From | To |
 |---|---|---|---|
-| `main` | What is released. Every version is tagged here, e.g. `v3.8.0`, and nowhere else | | |
-| `develop` | What is ready for the next release | `main` | |
-| `beta` | New features, while they are tested on a real site | `develop` | `develop` |
-| `feature/short-name` | One change: a feature | `beta` | `beta` |
-| `feature/short-name` | One change: a fix that can wait, or documentation | `develop` | `develop` |
-| `release/v3.8.0` | The next release. The workflow makes it, don't push to it | `develop` | `main` |
+| `main` | What is released. Every version is tagged here, e.g. `v3.8.0` | | |
+| `develop` | What the next release branch starts from: `main`, and new dependencies and documentation | `main` | |
+| `release/v3.8.0-beta` | The work on one epic, and the test of it. Its betas are tagged, e.g. `v3.8.0b1` | `develop` | |
+| `feature/short-name` | One change: a feature or a fix in the sprint | `release/v3.8.0-beta` | `release/v3.8.0-beta` |
+| `release/v3.8.0` | The release. The workflow makes it, don't push to it | `release/v3.8.0-beta` | `main` |
 | `hotfix/short-name` | A fix that can't wait for the next release | `main` | `main` |
 | `hotfix/v3.7.1` | The release of a hotfix. The workflow makes it, don't push to it | `main` | `main` |
 
 - **A feature:** one branch for one change, in small letters with hyphens, e.g. `feature/dates-in-the-header`. It is short-lived,
   and deleted when it is merged.
-- **A beta:** every feature is first merged to `beta`, and tested on [the-commits.com](https://the-commits.com). Try it on your
-  site with `uvx --from git+https://github.com/the-commits/super-simple-static-site@beta ssss`. What is found is fixed in
-  `beta`. When nothing is left to fix or make faster, `beta` is merged to `develop`.
-- **A version a week:** at most one release every seven days. Only hotfixes come in between. Each week starts with putting the
-  waiting work in order: urgent bugs, other bugs, then the features that matter most. What doesn't fit waits for the next week.
-- **A release:** every push to `develop` opens or updates one pull request to `main`, with the version and changelog that the
-  commits ask for. Merging it tags the version in `main` and publishes it to PyPI.
+- **An epic** is what one stable version is about, one at a time. It gives the version, by
+  [semantic versioning](https://semver.org): `v3.8.0` with a feature, `v3.7.2` with fixes only. Start its release branch with
+  `git push origin origin/develop:refs/heads/release/v3.8.0-beta`.
+- **A sprint** is a week of work on the epic. It starts with a plan: first bugs, then the features that matter most. What doesn't
+  fit waits for the next sprint, or for the next epic.
+- **A beta:** when the work is finished, start the workflow `Beta` on the release branch. It checks the version, tags `v3.8.0b1`
+  and publishes it to PyPI as a pre-release, which nobody gets without asking for it: `uvx ssss@3.8.0b1`.
+- **Two weeks of testing:** the beta runs on [the-commits.com](https://the-commits.com). What is found is fixed in the release
+  branch, and `Beta` is started again for `v3.8.0b2`.
+- **A stable release:** after the first beta, the workflow keeps a pull request to `main` with the version and changelog. It can
+  be merged after the two weeks, when nothing is left to fix or make faster. That tags the version in `main` and publishes it
+  to PyPI. Then the next epic starts.
 - **A hotfix:** merging it to `main` opens a pull request that releases only the hotfix, without what is collected in `develop`.
-- **`main` supersedes `develop`, and `develop` supersedes `beta`:** after each push, the workflow puts the later branch on top
-  of the earlier one, so that `develop` is `main` and what isn't released yet, and `beta` is `develop` and what is tested.
-  Then update your own branch with `git fetch && git rebase origin/develop`, or `origin/beta`.
+- **`main` supersedes `develop`:** after each push to `main`, the workflow puts `develop` and the release branch on top of it, so
+  that they are `main` and what isn't released yet. Then update your own branch with `git fetch`, and `git rebase` on the
+  branch that you started from.
 
 ## Pull Requests
 

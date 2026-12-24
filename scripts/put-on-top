@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import argparse
+import subprocess
+import sys
+
+
+def git(*arguments, check=True):
+    return subprocess.run(["git", *arguments], check=check, stdout=subprocess.PIPE, text=True)
+
+
+def commit_of(name):
+    return git("rev-parse", name + "^{commit}").stdout.strip()
+
+
+def put_on_top(branch, base, remote):
+    here = "refs/remotes/" + remote + "/" + branch
+    there = "refs/heads/" + branch
+    git("fetch", "--quiet", remote, "+" + there + ":" + here)
+    if git("merge-base", "--is-ancestor", base, here, check=False).returncode == 0:
+        return False
+    before = commit_of(here)
+    git("checkout", "--quiet", "--detach", before)
+    if git("rebase", "--quiet", base, check=False).returncode:
+        git("rebase", "--abort")
+        raise ValueError("Rebase " + branch + " on " + base + " by hand: they change the same lines")
+    git("push", "--quiet", "--force-with-lease=" + there + ":" + before, remote, "HEAD:" + there)
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Rebase branches of a remote on a commit, and print those that moved.")
+    parser.add_argument("--base", required=True, help="the commit that the branches are put on top of")
+    parser.add_argument("--remote", default="origin", help="where the branches are (default: origin)")
+    parser.add_argument("branches", nargs="*", metavar="BRANCH")
+    options = parser.parse_args()
+    base = commit_of(options.base)
+    clashes = 0
+    for branch in options.branches:
+        try:
+            if put_on_top(branch, base, options.remote):
+                print(branch, flush=True)
+        except ValueError as clash:
+            print("::error::" + str(clash), file=sys.stderr)
+            clashes = 1
+    return clashes
+
+
+if __name__ == "__main__":
+    sys.exit(main())
