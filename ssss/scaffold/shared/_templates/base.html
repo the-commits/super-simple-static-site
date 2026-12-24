@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
 
-    {%- set root = (url | default('')).rstrip('/') %}
+    {%- set root = (site.url | default('')).rstrip('/') %}
     {%- set in_parts = description is iterable and description is not string %}
     {%- set summary = description | join(' ') if in_parts else description | default('') %}
     <title>{% block title %}{{ title | default('') | e }}{% if site.title and title != site.title %} &mdash; {{ site.title | e }}{% endif %}{% endblock %}</title>
@@ -56,7 +56,7 @@
     {%- endif %}
     <meta property="og:site_name" content="{{ site.title | default('') | e }}">
     {%- if locale or language | default('en') == 'en' %}
-    <meta property="og:locale" content="{{ locale | default('en_US') | e }}">
+    <meta property="og:locale" content="{{ locale | default('en_US', true) | e }}">
     {%- endif %}
     {%- if image %}
     <meta property="og:image" content="{{ image_url | e }}">
