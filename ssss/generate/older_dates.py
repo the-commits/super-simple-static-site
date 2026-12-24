@@ -30,7 +30,8 @@ def moving_dates(config, chosen) -> tuple[dict, dict]:
     older = OlderDates(known, chosen, names)
     changes = {name: older.taken_by(name, read_text(Path(config["searchpath"], name), config["encoding"]))
                for name in names if Visible().is_satisfied_by(name) and config["rules"][0].is_satisfied_by(name)}
-    return {name: dates for name, dates in changes.items() if dates}, older.left
+    left = {name: entry for name, entry in older.left.items() if any(field in entry for field in KEYS)}
+    return {name: dates for name, dates in changes.items() if dates}, left
 
 
 def convert_older_dates(config, chosen) -> bool:
@@ -42,6 +43,8 @@ def convert_older_dates(config, chosen) -> bool:
     if changes:
         logger.info("Moved the dates of %s from %s to their front matter%s", _pages(changes), file.name,
                     ". Commit them" if left else ", and removed the file. Commit both changes together")
+    elif not left:
+        logger.info("Removed %s, because no page needs it. Commit the removal", file.name)
     _keep(file, left)
     return True
 
