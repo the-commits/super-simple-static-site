@@ -28,7 +28,7 @@ the feed. Nothing is built when no post has a topic. Topics belong to the posts 
 ## A page of your own
 
 A file such as `site/source/blog/topics/rust.md` is used instead of the generated page, for example to add an
-introduction. `posts()` can list one topic:
+introduction. Its name must be the one in the address, in lower case. `posts()` can list one topic:
 
 ```markdown
 Title: Rust
