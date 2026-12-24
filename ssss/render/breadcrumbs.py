@@ -15,14 +15,17 @@ def breadcrumbs(site, name, page) -> list[dict]:
     if not _wanted(site, name, page) or built == front:
         return []
     above = [index for index in indexes if index != built and index.as_posix() in site.built]
-    return [_crumb(site, front, site.variables)] \
-        + [_crumb(site, index, site.meta(site.built[index.as_posix()])) for index in above] \
-        + [_crumb(site, built, page)]
+    return [_crumb(site, front, site.variables.get("title"))] \
+        + [_crumb(site, index, _title_of(site, site.built[index.as_posix()])) for index in above] \
+        + [_crumb(site, built, _title_of(site, name))]
 
 
-def _crumb(site, built, meta) -> dict:
-    title = meta.get("title") or _title_from(built, site.encoding)
-    return {"title": str(one_line(title)), "url": site.route.page_url(built)}
+def _title_of(site, name) -> object:
+    return site.meta(name).get("title") or site.heading_of(name)
+
+
+def _crumb(site, built, title) -> dict:
+    return {"title": str(one_line(title or _title_from(built, site.encoding))), "url": site.route.page_url(built)}
 
 
 def _title_from(built, encoding) -> str:
