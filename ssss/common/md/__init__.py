@@ -11,6 +11,7 @@ from .dates import rss_date
 from .dates import sortable_moment
 from .front_matter import front_matter
 from .front_matter import header_and_body
+from .front_matter import with_front_matter
 from .front_matter import without_front_matter
 from .front_matter import yaml_value
 from .front_matter import yes_or_no
@@ -20,3 +21,4 @@ from .info import one_line
 from .info import read_meta
 from .info import read_text
 from .info import title_from_name
+from .info import without_byte_order_mark

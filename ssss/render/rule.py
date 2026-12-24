@@ -39,8 +39,7 @@ class _PageRule(Rule):
 class MarkdownRule(Matching, _PageRule):
     def meta(self, site, name):
         path = site.path(name)
-        return site.dates.dated(name, read_meta(path, site.encoding),
-                                lambda: without_front_matter(read_text(path, site.encoding)))
+        return site.dates.dated(name, read_meta(path, site.encoding), lambda: read_text(path, site.encoding))
 
     def text(self, site, name):
         return markdown_text(site.path(name), site.encoding, site.meta(name), site.variables, site.helpers)
