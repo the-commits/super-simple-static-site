@@ -66,7 +66,7 @@ class Site:
 
     @cached_property
     def topics(self):
-        return topics_of(self.__blog, lambda source: Url(self.route.published(source)).value())
+        return topics_of(self.__blog, lambda source: self.route.page_url(self.route.published(source)))
 
     @cached_property
     def __blog(self):

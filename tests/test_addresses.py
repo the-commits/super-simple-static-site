@@ -41,6 +41,7 @@ class OneAddress(Scaffolded):
             self.assertIn('property="og:url" content="' + address + '"', page)
             for item in re.findall(r'"item": "([^"]+)"', page):
                 self.assertIn(item, addresses)
+        self.assertLessEqual({SITE + link for _, link in self.links(built) if not link.endswith(".xml")}, addresses)
         links = re.findall(r"\]\((" + SITE + r"[^)]*)\)", self.text(built, "llms.txt"))
         self.assertEqual(set(links), addresses)
         feed = ElementTree.fromstring(built["rss.xml"])

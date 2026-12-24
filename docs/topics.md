@@ -38,7 +38,7 @@ Title: Rust
 Everything I know about it.
 
 {% for post in posts("blog", topic="Rust") -%}
-- [{{ post.title | markdown_escape }}]({{ post.url }})
+- [{{ post.title | markdown_escape }}]({{ post.page_url }})
 {% endfor %}
 ```
 

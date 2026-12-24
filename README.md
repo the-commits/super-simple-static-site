@@ -195,7 +195,7 @@ Each post has its frontmatter keys (lowercased, e.g. `title`, `date`, `descripti
 
 ```markdown
 {% for post in posts("blog") -%}
-- [{{ post.title | markdown_escape }}]({{ post.url }}){% if post.date %} — {{ post.date }}{% endif %}
+- [{{ post.title | markdown_escape }}]({{ post.page_url }}){% if post.date %} — {{ post.date }}{% endif %}
 {% endfor %}
 ```
 
