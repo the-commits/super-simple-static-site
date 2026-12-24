@@ -32,6 +32,11 @@ poetry run pre-commit install --hook-type commit-msg
 Rule 5 is also for size: `scripts/build-large-site` builds 10,000 posts with 3 images each, twice, and checks the result, the
 time and the memory. Run it before you open a pull request. CI runs it too.
 
+Rules 10 and 12 are also for upgrades: `scripts/compare-versions` builds seven kinds of sites with the last stable version and with
+your change, and shows every difference. CI runs it too. A difference that you mean goes in `scripts/compare/intended.txt`: the
+name of the file, where `*` stands for anything, and why, such as `*/rss.xml  the newest post is first`. Say it in the
+documentation too, for those who upgrade. Remove the lines after the next stable version.
+
 `tests/test_rules.py` and flake8 check rules 1 to 3 and the type hints, and tests of the built sites check rules 6, 7 and 11. The limits of 25 and
 200 lines are not for tests.
 
