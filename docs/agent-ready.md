@@ -30,9 +30,8 @@ It also adds to files that the site has already:
 - `robots.txt` points to the catalog, and says how the content may be used when `content_signal` is set
 - `base.html` links to the page's Markdown and to the catalog
 
-`url` must be the site's full, public address. Agents look for `robots.txt` and `.well-known` at the root of the host, so
-they don't find them on a site in a subdirectory such as `https://example.com/blog`. Publish the directory `.well-known` too: some tools skip names that start with
-a dot.
+`url` must be the site's full, public address, at the root of its host: that is where agents look for `robots.txt` and
+`.well-known`. Publish the directory `.well-known` too: some tools skip names that start with a dot.
 
 ## Content signals
 

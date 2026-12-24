@@ -112,8 +112,13 @@ site:
   author: Your Name
   url: https://example.com
   email: your@email.com
+  language: en
   blog_url: /blog
 ```
+
+`language` is the language of the pages, as a [code](https://www.w3.org/International/questions/qa-choosing-language-tags)
+such as `sv`, for screen readers and translation. Write `"no"` in quotes: without them, YAML reads it as false.
+`url` is the address of the site. It must be the root of its host: the templates don't work in a subdirectory.
 
 `blog_url` is where the blog is published. With `blog_url: /articles`, `site/source/blog/my-post.md` becomes
 `/articles/my-post.html`; the files stay in `site/source/blog/`. Link to the blog with `{{ blog_url }}/`, not `/blog/`.
@@ -138,7 +143,7 @@ directory: `/blog/`.
 ## Templates
 
 The templates come from ssss and are written in [Jinja2](https://jinja.palletsprojects.com). A file of the same name in
-`site/source/_templates/` is used instead: `ssss --customize blog.j2` copies one there. See [Templates](docs/templates.md).
+`site/source/_templates/` is used instead: `ssss --customize blog.j2` copies one there. See [Templates](https://github.com/the-commits/super-simple-static-site/blob/main/docs/templates.md).
 
 - `base.html` — base HTML layout, extended by Jinja2 templates
 - `default.j2` — default template, applied to all Markdown files without a dedicated template
@@ -155,9 +160,9 @@ Files and directories prefixed with `_` or `.` are skipped. Put code that contai
 Set `followlinks: false` in `ssss.yml` to leave out symlinked directories, also from `posts()`.
 Files are read and pages written in UTF-8, or in the `encoding` in `ssss.yml`, e.g. `latin-1`.
 
-ssss has a local copy of [Blades CSS](https://github.com/open-sveti/blades). It works in all [maintained browsers](docs/browsers.md).
-[Breadcrumbs](docs/breadcrumbs.md) can be turned on for the whole site, and off for single pages.
-Posts with `Topics: Rust, The web` in their front matter get [pages that list each topic](docs/topics.md).
+ssss has a local copy of [Blades CSS](https://github.com/open-sveti/blades). It works in all [maintained browsers](https://github.com/the-commits/super-simple-static-site/blob/main/docs/browsers.md).
+[Breadcrumbs](https://github.com/the-commits/super-simple-static-site/blob/main/docs/breadcrumbs.md) can be turned on for the whole site, and off for single pages.
+Posts with `Topics: Rust, The web` in their front matter get [pages that list each topic](https://github.com/the-commits/super-simple-static-site/blob/main/docs/topics.md).
 
 ### Template variables
 
@@ -168,8 +173,8 @@ Each page receives the following variables during rendering:
 | `content` | Markdown body | Converted HTML content |
 | `title` | Frontmatter `Title` or `site.title` | Page title |
 | `description` | Frontmatter or `site.description` | Meta description |
-| `date`, `updated` | Frontmatter `Date`, `Updated` | When it was published and changed, see [dates](docs/templates.md#dates) |
-| `image` | Frontmatter `Image` or `site.image` | Preview image, see [social media previews](docs/social-media.md) |
+| `date`, `updated` | Frontmatter `Date`, `Updated` | When it was published and changed, see [dates](https://github.com/the-commits/super-simple-static-site/blob/main/docs/templates.md#dates) |
+| `image` | Frontmatter `Image` or `site.image` | Preview image, see [social media previews](https://github.com/the-commits/super-simple-static-site/blob/main/docs/social-media.md) |
 | `page_url` | Auto-generated | Canonical path, URL-encoded (e.g. `/blog/my-post.html`) |
 | `site` | `ssss.yml` → `site` block | Site-wide variables, e.g. `site.title` |
 
@@ -222,7 +227,7 @@ ssss automatically generates the following files during every build:
 | `robots.txt` | Robots directives pointing to the sitemap |
 
 A file of your own with one of these names in `site/source/` is used instead.
-Use `--no-sitemap`, `--no-feed`, or `--no-llm` to omit them. `--agent-ready` (beta) adds [files for AI agents](docs/agent-ready.md).
+Use `--no-sitemap`, `--no-feed`, or `--no-llm` to omit them. `--agent-ready` (beta) adds [files for AI agents](https://github.com/the-commits/super-simple-static-site/blob/main/docs/agent-ready.md).
 
 ## CLI reference
 
@@ -236,7 +241,7 @@ ssss --help
 | `--init` | Create config and directories only |
 | `--config`, `-c` | Path to a configuration file |
 | `--customize [FILE]` | Copy one of ssss's templates to the site, to change it. Without a name: list them |
-| `--no-seo` | Omit SEO meta tags ([older sites](docs/templates.md#sites-made-before-360) need a change). With `--scaffold`, also from later builds (`seo: false` in `ssss.yml`) |
+| `--no-seo` | Omit SEO meta tags ([older sites](https://github.com/the-commits/super-simple-static-site/blob/main/docs/templates.md#sites-made-before-360) need a change). With `--scaffold`, also from later builds (`seo: false` in `ssss.yml`) |
 | `--no-llm` | Omit `llms.txt` |
 | `--no-feed` | Omit the RSS feed |
 | `--no-sitemap` | Omit `sitemap.xml` |
@@ -245,5 +250,5 @@ ssss --help
 
 ## License
 
-[AGPL-3.0-or-later](LICENSE) © Magnus "The Commits" Åberg (himself@magnusaberg.me)
+[AGPL-3.0-or-later](https://github.com/the-commits/super-simple-static-site/blob/main/LICENSE) © Magnus "The Commits" Åberg (himself@magnusaberg.me)
 
