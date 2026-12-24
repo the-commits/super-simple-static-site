@@ -90,7 +90,8 @@ ssss --init
 ### Build an existing site
 
 Once a configuration file exists, run ssss without any flags to build. The output directory, `site/build`, is emptied first,
-unless it holds files that ssss didn't build:
+also of files that you have added to it. Put such files in `site/source` instead, for example `CNAME`. Only `.git` is kept.
+ssss marks what it builds with the file `.ssss`, and never empties a directory with files that it didn't build:
 
 ```bash
 ssss
