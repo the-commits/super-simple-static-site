@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
-import codecs
 import os
 import re
 from pathlib import Path, PurePosixPath
@@ -29,7 +28,7 @@ def refuse_invalid_pattern(pattern):
 
 def refuse_unknown_encoding(encoding):
     try:
-        codecs.lookup(encoding)
+        "".encode(encoding)
     except LookupError as e:
         raise ValueError("encoding is unknown: " + encoding) from e
 
