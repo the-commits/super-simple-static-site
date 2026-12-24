@@ -57,8 +57,9 @@ class SpecialFiles:
             "rss.xml", "rss.xml.j2", finish=_with_rss_dates, pages=self.__posts, posts=self.__posts,
             title=self.__texts["title"], description=self.__texts["description"],
             language=self.__site.get("language") or "en")
-        if not self.__is_your_own("feed.xml"):
-            shutil.copyfile(self.__outpath / "rss.xml", self.__outpath / "feed.xml")
+        feed = self.__outpath / "rss.xml"
+        if feed.is_file() and not self.__is_your_own("feed.xml"):
+            shutil.copyfile(feed, self.__outpath / "feed.xml")
 
     def __write_llms(self):
         self.__write_from_template(

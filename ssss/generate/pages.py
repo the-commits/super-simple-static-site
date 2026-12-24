@@ -10,7 +10,8 @@ from ssss.render import MarkdownName, MarkdownUrl, Url
 from ssss.render.topics import topic_titles
 
 INDEX = "index.html"
-HEADING = re.compile(r"<h1(?:\s[^>]*)?>(.*?)</h1>", re.DOTALL)
+HEADING_FROM_MARKDOWN = re.compile(r"<h1>(.*?)</h1>", re.DOTALL)
+ANY_HEADING = re.compile(r"<h1\s[^>]*>(.*?)</h1>", re.DOTALL)
 TAG = re.compile(r"<[^>]+>")
 LINE_BREAK = re.compile(r"\s*\n\s*")
 
@@ -54,5 +55,5 @@ def _about(own_meta, file, content, site_description) -> dict:
 
 
 def _heading(content) -> str:
-    found = HEADING.search(content)
+    found = HEADING_FROM_MARKDOWN.search(content) or ANY_HEADING.search(content)
     return unescape(LINE_BREAK.sub(" ", TAG.sub("", found.group(1))).strip()) if found else ""

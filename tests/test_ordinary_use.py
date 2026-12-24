@@ -366,6 +366,13 @@ class SpecialFiles(Scaffolded):
             built = self.build(*flags)
             self.assertEqual((built["rss.xml"], built["feed.xml"]), (b"<rss>https://example.com</rss>",) * 2)
 
+    def test_an_rss_of_your_own_that_becomes_a_page_is_no_feed(self):
+        self.settings(data=r".*\.(md|xml)")
+        self.page("rss.xml", "Text")
+        built = self.build()
+        self.assertIn("rss.html", built)
+        self.assertNotIn("feed.xml", built)
+
     def test_a_file_of_your_own_is_linked_to_also_when_ssss_writes_none(self):
         for name in ("sitemap.xml", "rss.xml", "llms.txt"):
             self.page(name, "Mine")

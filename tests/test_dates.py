@@ -17,6 +17,9 @@ class Moments(unittest.TestCase):
                 ("2026-12-23T23:19:45Z", "2026-12-23T23:19:45+00:00", "2026-12-23 23:19"),
                 ("2026-12-23 12:30", "2026-12-23T12:30", "2026-12-23 12:30"),
                 ("2026-7-9 8:05", "2026-07-09T08:05", "2026-07-09 08:05"),
+                ("2026-11-05 23.19", "2026-11-05T23:19", "2026-11-05 23:19"),
+                ("2026-11-05 8:05:07.5 +0100", "2026-11-05T08:05:07+01:00", "2026-11-05 08:05"),
+                ("5 Nov 2026 10.30", "2026-11-05T10:30", "5 Nov 2026 10.30"),
                 (["2026-12-23 12:30", "again"], "2026-12-23T12:30", "2026-12-23 12:30"),
                 ("Wed, 29 Jul 2026 10:00:00 +0200", "2026-07-29T10:00+02:00", "Wed, 29 Jul 2026 10:00:00 +0200")):
             with self.subTest(written=written):
@@ -24,9 +27,14 @@ class Moments(unittest.TestCase):
 
     def test_a_date_without_a_time_is_as_before(self):
         for written, machine in (("2026-12-23", "2026-12-23"), ("2026-7-9", "2026-07-09"), ("July 29, 2026", "2026-07-29"),
-                                 ("29 Jul 2026", "2026-07-29"), ("2026-12-23 in the evening", "2026-12-23"), ("soon", "")):
+                                 ("29 Jul 2026", "2026-07-29"), ("soon", "")):
             with self.subTest(written=written):
                 self.assertEqual((iso_moment(written), readable_date(written)), (machine, written))
+
+    def test_a_time_that_does_not_exist_is_left_as_text(self):
+        for written in ("2026-12-23 in the evening", "2026-12-23 24:00", "2026-12-23 23", "2026-12-23 10:75"):
+            with self.subTest(written=written):
+                self.assertEqual((iso_moment(written), readable_date(written)), ("2026-12-23", written))
 
     def test_no_date_is_no_text(self):
         for nothing in (None, "", []):

@@ -222,7 +222,7 @@ ssss automatically generates the following files during every build:
 | File | Purpose |
 |---|---|
 | `sitemap.xml` | XML sitemap with per-page `changefreq` and `priority` |
-| `rss.xml` / `feed.xml` | RSS feed of the posts: the pages in `blog/`, and others with a `Date`. The two files are the same |
+| `rss.xml` / `feed.xml` | RSS feed of the posts: the pages directly in `blog/`, and others with a `Date`. The two files are the same |
 | `llms.txt` | LLM-friendly site summary (UTF-8 BOM included) |
 | `robots.txt` | Robots directives pointing to the sitemap |
 
