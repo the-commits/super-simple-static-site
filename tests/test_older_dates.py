@@ -94,6 +94,25 @@ class InABuild(WithDatesFrom370):
         self.assertIn("Date: " + PUBLISHED, self.source("blog/two.md"))
         self.assertFalse(self.file.exists())
 
+    def test_a_page_without_dates_leaves_nothing_in_the_file(self):
+        self.older({"blog/one.md": {"published": PUBLISHED, "text": MARK_OF_ONE}, "blog/gone.md": {"text": MARK_OF_TWO}})
+        self.assertNotIn("still has the dates", self.output_of())
+        self.assertFalse(self.file.exists())
+
+    def test_it_says_that_a_file_without_dates_is_removed(self):
+        self.older({"blog/gone.md": {"text": MARK_OF_TWO}})
+        said = self.output_of("--convert-dates")
+        self.assertIn("Removed ssss.dates.yml, because no page needs it. Commit the removal", said)
+        self.assertFalse(self.file.exists())
+
+    def test_two_names_of_one_page_move_its_date_once(self):
+        (self.root / "site/source/blog/two.md").unlink()
+        (self.root / "site/source/blog/two.md").symlink_to("one.md")
+        self.older({"blog/one.md": {"published": PUBLISHED, "text": MARK_OF_ONE},
+                    "blog/two.md": {"published": UPDATED, "text": MARK_OF_ONE}})
+        self.output_of()
+        self.assertEqual(self.source("blog/one.md"), "Date: " + PUBLISHED + "\n" + ONE)
+
     def test_nothing_moves_when_the_site_has_dates_off(self):
         self.settings(dates={"published": False, "updated": False})
         self.assertIn("ssss --convert-dates", self.output_of())
@@ -101,7 +120,7 @@ class InABuild(WithDatesFrom370):
 
     def test_a_date_that_can_not_move_stops_the_build_before_anything_is_emptied(self):
         self.build()
-        self.page("blog/two.md", "{%- set a = 1 %}\nText\n")
+        self.page("blog/two.md", "{# a note -#}\nTitle: Two\n\nText\n")
         self.older({"blog/two.md": {"published": PUBLISHED, "text": MARK_OF_TWO}})
         result = self.ssss()
         self.assertEqual(result.returncode, 1)
@@ -161,6 +180,12 @@ class FromTheCommandLine(WithDatesFrom370):
         self.output_of("--convert-dates")
         self.assertIn("Date: " + PUBLISHED, self.source("blog/two.md"))
         self.assertFalse(self.file.exists())
+
+    def test_it_does_not_convert_when_nothing_may_be_written(self):
+        result = self.ssss("--convert-dates", "--read-only")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--convert-dates writes in the pages", result.stdout + result.stderr)
+        self.assertEqual((self.source("blog/one.md"), self.left()), (ONE, ["blog/one.md", "blog/two.md"]))
 
     def test_it_says_when_there_is_nothing_to_convert(self):
         self.file.unlink()

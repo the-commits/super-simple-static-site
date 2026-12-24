@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import codecs
 import logging
 from pathlib import Path
 
@@ -28,7 +29,7 @@ def warn_about_unsaved_dates(new):
 
 def change_dates(searchpath, encoding, changes):
     failed = []
-    for name, dates in changes.items():
+    for name, dates in _each_page_once(searchpath, changes).items():
         try:
             _write(Path(searchpath, name), encoding, dates)
         except (OSError, ValueError) as e:
@@ -38,14 +39,33 @@ def change_dates(searchpath, encoding, changes):
         raise ValueError("\n".join(failed))
 
 
+def _each_page_once(searchpath, changes) -> dict:
+    names = {}
+    for name in changes:
+        page = Path(searchpath, name).stat()
+        names.setdefault((page.st_dev, page.st_ino), name)
+    return {name: changes[name] for name in names.values()}
+
+
 def _write(path, encoding, dates):
     meta = read_meta(path, encoding)
-    if any(meta.get(key.lower()) != change.before for key, change in dates.items()):
+    unsaved = {key: change for key, change in dates.items() if meta.get(key.lower()) != change.after}
+    if any(meta.get(key.lower()) != change.before for key, change in unsaved.items()):
         raise ValueError("someone wrote another date during the build")
+    if unsaved:
+        _write_lines(path, encoding, unsaved)
+
+
+def _write_lines(path, encoding, dates):
     before = path.read_bytes()
+    encoding = _without_a_mark_of_its_own(encoding) if not before.startswith(codecs.BOM_UTF8) else encoding
     text = before.decode(encoding)
     if text.encode(encoding) != before:
         raise UnicodeError("the page would not stay the same in " + encoding)
     for key, change in dates.items():
         text = with_front_matter(text, key, change.after)
     overwrite_file(path, text.encode(encoding))
+
+
+def _without_a_mark_of_its_own(encoding) -> str:
+    return "utf-8" if codecs.lookup(encoding).name == "utf-8-sig" else encoding
