@@ -155,8 +155,10 @@ class UnusableSettings(Refusing):
         self.refused("site/notes.txt")
 
     def test_unknown_encoding(self):
-        self.settings(encoding="latin-99")
-        self.refused("encoding is unknown: latin-99")
+        for encoding in ("latin-99", "rot13", "hex"):
+            with self.subTest(encoding=encoding):
+                self.settings(encoding=encoding)
+                self.refused("encoding is unknown: " + encoding)
 
     def test_an_encoding_can_be_a_number(self):
         self.settings(encoding=1252)
