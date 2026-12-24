@@ -78,6 +78,12 @@ jobs:
           git tag -d "v${next}"
           git push --force origin "${branch}"
 
+          gh pr list --base main --state open --json number,headRefName,isCrossRepository \
+            --jq ".[] | select(.isCrossRepository | not) | select(.headRefName | startswith(\"release/v\")) | select(.headRefName != \"${branch}\") | .number" |
+            while read -r older; do
+              gh pr close "${older}" --delete-branch --comment "Replaced by v${next}."
+            done
+
           if [ -z "$(gh pr list --head "${branch}" --base main --state open --json number --jq '.[].number')" ]; then
             gh pr create --base main --head "${branch}" \
               --title "bump: version ${current} → ${next}" \
