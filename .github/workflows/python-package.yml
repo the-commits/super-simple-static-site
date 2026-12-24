@@ -10,7 +10,7 @@ on:
     branches:
       - main
       - develop
-      - beta
+      - release/v*-beta
   workflow_dispatch:
 
 jobs:

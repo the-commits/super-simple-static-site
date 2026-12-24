@@ -5,7 +5,7 @@ on:
     branches:
       - main
       - develop
-      - beta
+      - release/v*-beta
 
 jobs:
   commitizen:

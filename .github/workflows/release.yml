@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - develop
+      - release/v*-beta
   workflow_dispatch:
 
 concurrency:
@@ -12,12 +12,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NEXT: ${{ github.ref_name == 'main' && 'develop' || 'beta' }}
   PREPARED: ${{ github.ref_name == 'main' && 'hotfix/v' || 'release/v' }}
 
 jobs:
   release:
-    if: contains(fromJSON('["main", "develop"]'), github.ref_name)
+    if: github.ref_name == 'main' || (startsWith(github.ref_name, 'release/v') && endsWith(github.ref_name, '-beta'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -66,22 +65,31 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set +e
-          next="$(cz bump --get-next 2> /dev/null)"
-          code=$?
-          set -e
-          no_commits_since_last_tag=3
-          no_commits_that_change_the_version=21
-          if [ "$code" -eq "$no_commits_since_last_tag" ] || [ "$code" -eq "$no_commits_that_change_the_version" ]; then
-            echo "Nothing to release"
-            exit 0
+          if [ "${GITHUB_REF_NAME}" = main ]; then
+            set +e
+            next="$(cz bump --get-next 2> /dev/null)"
+            code=$?
+            set -e
+            no_commits_since_last_tag=3
+            no_commits_that_change_the_version=21
+            if [ "$code" -eq "$no_commits_since_last_tag" ] || [ "$code" -eq "$no_commits_that_change_the_version" ]; then
+              echo "Nothing to release"
+              exit 0
+            fi
+            [ "$code" -eq 0 ] || exit "$code"
+          else
+            next="${GITHUB_REF_NAME#release/v}"
+            next="${next%-beta}"
+            if ! git ls-remote --exit-code --tags origin "refs/tags/v${next}b*" > /dev/null; then
+              echo "v${next} has no beta yet"
+              exit 0
+            fi
           fi
-          [ "$code" -eq 0 ] || exit "$code"
 
           current="$(cz version --project)"
           branch="${PREPARED}${next}"
           git checkout -B "${branch}"
-          cz bump --yes
+          cz bump --yes "${next}"
           git tag -d "v${next}"
           git push --force origin "${branch}"
 
@@ -107,28 +115,37 @@ jobs:
                 echo "::warning::Close #${older} by hand: ${REPLACED_BY} replaces it"
             done
 
-      - name: Put develop on top of main, and beta on top of develop
+      - name: Delete the branch that the released version was tested in
+        if: steps.tag.outputs.tagged != ''
+        env:
+          TAGGED: ${{ steps.tag.outputs.tagged }}
+        run: |
+          branch="release/${TAGGED}-beta"
+          if ! git ls-remote --exit-code --heads origin "refs/heads/${branch}" > /dev/null; then
+            exit 0
+          fi
+          git fetch origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
+          if git cherry "${GITHUB_SHA}" "origin/${branch}" | grep "^+"; then
+            echo "::error::${branch} has commits that ${TAGGED} lacks. Move them to develop, and delete the branch"
+            exit 1
+          fi
+          git push --force-with-lease="refs/heads/${branch}:$(git rev-parse "origin/${branch}")" origin ":refs/heads/${branch}"
+
+      - name: Put develop and the release branches on top of main
+        if: github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if ! git ls-remote --exit-code --heads origin "refs/heads/${NEXT}" > /dev/null; then
-            git push origin "${GITHUB_SHA}:refs/heads/${NEXT}"
-            exit 0
+          if ! git ls-remote --exit-code --heads origin refs/heads/develop > /dev/null; then
+            git push origin "${GITHUB_SHA}:refs/heads/develop"
           fi
-          git fetch origin "+refs/heads/${NEXT}:refs/remotes/origin/${NEXT}"
-          if git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${NEXT}"; then
-            echo "${NEXT} already has all of ${GITHUB_REF_NAME}"
-            exit 0
-          fi
-          collected="$(git rev-parse "origin/${NEXT}")"
-          git checkout --detach "${collected}"
-          if ! git rebase "${GITHUB_SHA}"; then
-            echo "::error::Rebase ${NEXT} on ${GITHUB_REF_NAME} by hand: they change the same lines"
-            exit 1
-          fi
-          git push --force-with-lease="refs/heads/${NEXT}:${collected}" origin "HEAD:refs/heads/${NEXT}"
-          if [ "${NEXT}" = develop ]; then
-            gh workflow run release.yml --ref "${NEXT}"
-          else
-            gh workflow run python-package.yml --ref "${NEXT}"
-          fi
+          git checkout --detach "${GITHUB_SHA}"
+          cp scripts/put-on-top "${RUNNER_TEMP}/put-on-top"
+          branches="$(git ls-remote --heads origin refs/heads/develop "refs/heads/release/v*-beta" | sed "s,.*refs/heads/,,")"
+          code=0
+          moved="$(python "${RUNNER_TEMP}/put-on-top" --base "${GITHUB_SHA}" ${branches})" || code=$?
+          for branch in ${moved}; do
+            gh workflow run python-package.yml --ref "${branch}"
+            [ "${branch}" = develop ] || gh workflow run release.yml --ref "${branch}"
+          done
+          exit "${code}"
