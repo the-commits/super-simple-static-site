@@ -20,11 +20,12 @@ class _PageRule(Rule):
     def render(self, site, name):
         published = site.route.published(name)
         text = self.text(site, name)
+        trail = breadcrumbs(site, name, site.meta(name))
         page = site.meta(name) | {"content": site.converter.html(text)}
         offered = site.helpers | heading_apart(page) | {"page_topics": site.topics_of_page(name)}
         context = _without(site.variables, offered) | page
         context["page_url"] = site.route.page_url(published)
-        context["breadcrumbs"] = breadcrumbs(site, name, context)
+        context["breadcrumbs"] = trail
         if site.agent_ready and not self.__is_taken(MarkdownName(published), site, name):
             context["markdown_url"] = MarkdownUrl(published).value()
             copy = _described(published, context, site.variables) + "\n" + without_front_matter(text)

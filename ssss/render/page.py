@@ -38,8 +38,15 @@ def to_html(text) -> str:
 class Converter:
     def __init__(self):
         self.__converted = {}
+        self.__headings = {}
 
     def heading_in_source(self, path, encoding):
+        path = str(path)
+        if path not in self.__headings:
+            self.__headings[path] = self.__heading_that_fits(path, encoding)
+        return self.__headings[path]
+
+    def __heading_that_fits(self, path, encoding):
         with suppress(UnicodeError):
             heading = self.__heading_of(path, encoding)
             heading.encode(encoding)
