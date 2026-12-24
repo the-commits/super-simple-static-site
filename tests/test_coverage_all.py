@@ -4,6 +4,7 @@
 import contextlib
 import io
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -29,7 +30,7 @@ class CoverageTests(unittest.TestCase):
 
     def tearDown(self):
         os.chdir(self.old_cwd)
-        directory.make_empty(str(self.test_dir), remove=True)
+        shutil.rmtree(self.test_dir)
 
     def test_variables_defaults(self):
         self.assertEqual(variables.application_default_template_path(), "_templates/")

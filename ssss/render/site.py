@@ -12,7 +12,7 @@ from ssss.common.application.variables import (
     application_default_output_extension,
     shared_static_files,
 )
-from ssss.common.fs.directory import create_directory_if_not_exists, holds
+from ssss.common.fs.directory import create_directory_if_not_exists, files_of_build, holds
 from ssss.render.dates import AutomaticDates
 from ssss.render.engine import errors_that_name
 from ssss.render.links import is_linked, stylesheets_linked_from_page, stylesheets_linked_from_stylesheet
@@ -163,7 +163,7 @@ class Site:
 
     def __stylesheets_linked_from(self, files, find):
         root = Path(self.outpath)
-        return {link for file in root.rglob(files) if file.is_file()
+        return {link for file in files_of_build(root, files)
                 for link in find(file.read_text(encoding=self.encoding, errors="replace"),
                                  file.relative_to(root).parent.as_posix())}
 

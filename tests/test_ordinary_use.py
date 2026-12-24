@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import gzip
+import os
 import re
 import shutil
 import xml.etree.ElementTree as ElementTree
@@ -57,6 +59,198 @@ class OnlyBuiltFilesAreDeleted(Refusing):
         before = self.files()
         self.refused("holds files that ssss did not build")
         self.assertEqual(self.files(), before)
+
+    def test_a_site_from_another_tool_is_refused(self):
+        self.settings(output="public")
+        (self.root / "public/photos").mkdir(parents=True)
+        for name in ("robots.txt", "index.php", "photos/one.jpg"):
+            (self.root / "public" / name).write_text("Mine", encoding="utf-8")
+        before = self.files()
+        self.refused("holds files that ssss did not build")
+        self.assertEqual(self.files(), before)
+
+    def built_by_an_older_ssss(self, output, *args):
+        self.settings(output=output)
+        self.assertEqual(self.ssss(*args).returncode, 0)
+        (self.root / output / ".ssss").unlink()
+
+    def test_a_build_by_an_older_ssss_is_known(self):
+        for output, args in (("site/build", ()), ("site/build", ("--no-feed", "--no-llm")), ("public", ()),
+                             ("docs", ("--no-llm",)), ("dist", ("--no-feed",)), ("www", ("--no-sitemap", "--agent-ready")),
+                             ("web", ("--no-feed", "--no-sitemap")), ("html", ("--no-feed", "--agent-ready"))):
+            with self.subTest(output=output, args=args):
+                self.built_by_an_older_ssss(output, *args)
+                (self.root / output / "old.html").write_text("Old", encoding="utf-8")
+                self.assertEqual(self.ssss().returncode, 0)
+                self.assertTrue((self.root / output / ".ssss").is_file())
+                self.assertFalse((self.root / output / "old.html").exists())
+
+    def test_a_build_that_failed_in_an_older_ssss_can_be_built_again(self):
+        built = self.root / "site/build"
+        for path in built.iterdir():
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+        (built / "robots.txt").touch()
+        (built / "index.html").write_text("Half", encoding="utf-8")
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_the_usual_place_is_the_same_from_another_directory(self):
+        self.built_by_an_older_ssss("site/build", "--no-feed", "--no-llm")
+        site = self.root / "deep/site"
+        site.parent.mkdir()
+        (self.root / "site").rename(site)
+        self.settings(source="deep/site/source", output="deep/site/build")
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_a_build_with_windows_line_endings_is_known(self):
+        self.built_by_an_older_ssss("public", "--no-feed")
+        robots = self.root / "public/robots.txt"
+        robots.write_bytes(robots.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_the_file_that_is_in_the_way_is_named(self):
+        self.settings(output="public")
+        (self.root / "public/deep").mkdir(parents=True)
+        (self.root / "public/deep/.hidden").write_text("Mine", encoding="utf-8")
+        self.refused("did not build, such as deep/.hidden", "also if an older ssss built it")
+
+    def test_a_build_by_an_older_ssss_with_your_own_robots_is_known(self):
+        self.page("robots.txt", "User-agent: *\nDisallow: /secret/\n")
+        self.built_by_an_older_ssss("public")
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_emptying_that_stopped_halfway_can_go_on(self):
+        self.built_by_an_older_ssss("public")
+        locked = self.root / "public/blog"
+        locked.chmod(0o500)
+        self.addCleanup(locked.chmod, 0o700)
+        self.assertEqual(self.ssss().returncode, 1)
+        self.assertTrue((self.root / "public/robots.txt").is_file())
+        locked.chmod(0o700)
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def emptied_by_hand(self):
+        self.settings(output="public")
+        self.assertEqual(self.ssss().returncode, 0)
+        for path in (self.root / "public").iterdir():
+            if path.name != ".ssss":
+                shutil.rmtree(path) if path.is_dir() else path.unlink()
+
+    def test_the_mark_of_a_build_does_not_give_away_what_came_after_it(self):
+        self.emptied_by_hand()
+        for name in ("index.html", "thesis.txt", "photos/one.jpg"):
+            (self.root / "public" / name).parent.mkdir(exist_ok=True)
+            (self.root / "public" / name).write_text("Mine", encoding="utf-8")
+        before = self.files()
+        self.refused("holds files that ssss did not build")
+        self.assertEqual(self.files(), before)
+
+    def test_a_mark_that_cannot_be_changed_is_kept(self):
+        self.settings(output="public")
+        (self.root / "public").mkdir()
+        os.symlink("/proc/version", self.root / "public/.ssss")
+        (self.root / "public/robots.txt").touch()
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_an_address_with_a_space_is_known(self):
+        self.settings(url="https://example.com/my site")
+        self.built_by_an_older_ssss("public", "--no-feed")
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_a_build_that_is_emptied_by_hand_can_be_built_again(self):
+        self.emptied_by_hand()
+        self.assertEqual(self.ssss().returncode, 0)
+        self.assertTrue((self.root / "public/index.html").is_file())
+
+    def test_a_build_with_some_files_removed_or_added_is_still_a_build(self):
+        (self.root / "site/build/llms.txt").unlink()
+        (self.root / "site/build/index.html.gz").write_bytes(b"old")
+        self.assertNotIn("index.html.gz", self.build())
+
+    def test_a_build_that_failed_or_was_killed_can_be_built_again(self):
+        self.settings(output="public")
+        self.page("wrong.md", "{{ nothing.here }}")
+        self.assertEqual(self.ssss().returncode, 1)
+        self.assertTrue((self.root / "public/index.html").exists())
+        self.assertEqual((self.root / "public/robots.txt").read_bytes(), b"")
+        self.page("wrong.md", "Right")
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_a_build_that_was_changed_in_place_is_still_a_build(self):
+        self.settings(output="public")
+        self.assertEqual(self.ssss("--no-llm", "--no-feed").returncode, 0)
+        for path in (self.root / "public").rglob("*"):
+            if path.is_file():
+                path.write_bytes(gzip.compress(path.read_bytes()))
+        self.assertEqual(self.ssss("--no-llm", "--no-feed").returncode, 0)
+
+    def test_a_link_in_the_output_never_leads_to_your_file(self):
+        self.settings(output="public")
+        self.assertEqual(self.ssss().returncode, 0)
+        (self.root / "mine.txt").write_text("Mine", encoding="utf-8")
+        (self.root / "public/robots.txt").unlink()
+        (self.root / "public/robots.txt").symlink_to(self.root / "mine.txt")
+        self.assertEqual(self.ssss().returncode, 0)
+        self.assertEqual((self.root / "mine.txt").read_text(encoding="utf-8"), "Mine")
+
+    def test_a_file_name_that_is_no_text_can_be_named(self):
+        self.settings(output="public")
+        (self.root / "public").mkdir()
+        (self.root / "public" / os.fsdecode(b"\xff.txt")).write_text("Mine", encoding="utf-8")
+        self.refused("holds files that ssss did not build")
+
+    def test_a_mark_that_is_no_file_is_refused(self):
+        self.settings(output="public")
+        (self.root / "public/.ssss").mkdir(parents=True)
+        self.refused(".ssss", "is no file")
+
+    def test_a_page_among_the_files_of_the_repository_is_not_read(self):
+        name = ".git/logs/refs/heads/fix-index.html"
+        (self.root / "site/build" / name).parent.mkdir(parents=True)
+        (self.root / "site/build" / name).write_text('<link rel="stylesheet" href="/static/css/ssss.css">', encoding="utf-8")
+        self.assertNotIn(name, self.text(self.build(), "sitemap.xml"))
+
+    def test_what_only_looks_like_a_build_is_refused(self):
+        robots = "User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml"
+        for files in ({"robots.txt": robots, "sitemap.xml": "<urlset/>"},
+                      {"robots.txt": robots, "llms.txt": "# Mine\n"},
+                      {"robots.txt": robots, "rss.xml": "<rss>1</rss>", "feed.xml": "<rss>2</rss>"},
+                      {"robots.txt": robots, "rss.xml": "", "feed.xml": ""},
+                      {"robots.txt": "User-agent: *\nDisallow: /wp-admin/\n", "rss.xml": "<rss/>", "feed.xml": "<rss/>"},
+                      {"rss.xml": "<rss/>", "feed.xml": "<rss/>"}):
+            with self.subTest(files=sorted(files)):
+                shutil.rmtree(self.root / "public", ignore_errors=True)
+                (self.root / "public").mkdir()
+                for name, text in files.items():
+                    (self.root / "public" / name).write_text(text, encoding="utf-8")
+                self.settings(output="public")
+                self.refused("holds files that ssss did not build", "empty this one yourself")
+
+    def test_the_repository_in_the_output_is_kept(self):
+        for kind in ("clone", "worktree"):
+            with self.subTest(kind=kind):
+                output = self.root / kind
+                self.settings(output=kind)
+                output.mkdir()
+                if kind == "clone":
+                    (output / ".git").mkdir()
+                    (output / ".git/HEAD").write_text("ref: refs/heads/pages\n", encoding="utf-8")
+                    kept = output / ".git/HEAD"
+                else:
+                    kept = output / ".git"
+                    kept.write_text("gitdir: /somewhere/else\n", encoding="utf-8")
+                before = kept.read_bytes()
+                for _ in range(2):
+                    self.assertEqual(self.ssss().returncode, 0)
+                    self.assertEqual(kept.read_bytes(), before)
+                self.assertTrue((output / "index.html").is_file())
+
+    def test_a_repository_with_files_of_its_own_is_refused(self):
+        self.settings(output="public")
+        (self.root / "public/.git").mkdir(parents=True)
+        (self.root / "public/.git/HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+        (self.root / "public/thesis.txt").write_text("Mine", encoding="utf-8")
+        self.refused("holds files that ssss did not build")
+        self.assertEqual((self.root / "public/thesis.txt").read_text(encoding="utf-8"), "Mine")
 
     def test_output_with_only_empty_files_is_used(self):
         self.settings(output="public")

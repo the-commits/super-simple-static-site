@@ -367,6 +367,7 @@ def test_ssss_build_skips_partial_and_hidden_files():
 
     assert returncode == 0
     assert built == [
+        "site/build/.ssss",
         "site/build/blog/first-post.html",
         "site/build/blog/index.html",
         "site/build/feed.xml",
