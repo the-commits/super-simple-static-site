@@ -271,13 +271,27 @@ class TheHeader(WithAutomaticDates):
                 self.assertEqual(meta_of(read_after), meta_of(read_before) | {"date": "x"})
                 self.assertEqual(without_front_matter(read_after), without_front_matter(read_before))
 
-    def test_a_page_that_the_header_would_change_is_left_alone(self):
-        for page in ('{%- set who = "Ann" -%}\nHello {{ who }}\n\nMore\n', "{# a note -#}\nTitle: Seen\n\nText\n",
-                     "\n{%- if true %}Hello{% endif %}\n\nMore\n"):
+    def test_a_header_below_a_tag_is_left_alone(self):
+        for page in ("{# a note -#}\nTitle: Seen\n\nText\n", "{# a note #}Title: Seen\n\nText\n",
+                     "\n{%- set a = 1 -%}\n\nTitle: Seen\n\nText\n", "{% set a = 1 -%}\n---\nTitle: Seen\n---\n\nText\n",
+                     "{% set a = 1 -%}\n{% set b = 2 -%}\nTitle: Seen\n\nText\n", "{# a #}{# b #}Title: Seen\n\nText\n",
+                     "{{ 'Bus' -}}\nstop: here\n\nText\n"):
             with self.subTest(page=page):
                 self.page("blog/a.md", page)
-                self.assertRegex(self.ssss().stderr, "Date is not saved in blog/a.md.*header")
+                self.assertRegex(self.ssss().stderr, "Date is not saved in blog/a.md.*it starts with a tag or a comment")
                 self.assertEqual((self.source / "blog/a.md").read_text(encoding="utf-8"), page)
+
+    def test_a_text_that_starts_with_a_tag_is_the_same_with_a_date(self):
+        self.page("_templates/default.j2", "{{ content }}")
+        self.page("_templates/blog.j2", "{{ content }}")
+        for page in ('{%- set who = "Ann" -%}\nHello {{ who }}\n\nMore\n', "\n{%- if true %}Hello{% endif %}\n\nMore\n",
+                     "{#- c -#}\n# Hello\n\nMore\n", "{% set a = 1 %}\nHello: you\n", "{{- 'Hello' }}\n\nMore\n"):
+            with self.subTest(page=page):
+                self.page("blog/a.md", page)
+                before = self.build()["blog/a.html"]
+                self.assertIn(b"Hello", before)
+                self.assertRegex((self.source / "blog/a.md").read_text(encoding="utf-8"), "^Date: ")
+                self.assertEqual(self.build()["blog/a.html"], before)
 
     def test_a_date_that_someone_writes_during_the_build_wins(self):
         self.page("blog/a.md", "Date: 2021-05-05\n\nText\n")
@@ -295,6 +309,22 @@ class TheHeader(WithAutomaticDates):
         self.assertEqual(file.read_bytes(), ("\ufeffDate: " + published + "\r\nTitle: Å\r\n\r\nText\r\n").encode("utf-8"))
         self.assertEqual(file.stat().st_mode & 0o777, 0o640)
         self.assertTrue(file.samefile(self.root / "same.md"))
+
+    def test_a_page_is_replaced_whole_so_that_a_kill_never_cuts_it(self):
+        self.page("blog/a.md", "Text\n")
+        with open(self.source / "blog/a.md", encoding="utf-8") as before:
+            overwrite_file(self.source / "blog/a.md", b"Date: x\n\nText\n")
+            self.assertEqual(before.read(), "Text\n")
+        self.assertEqual((self.source / "blog/a.md").read_bytes(), b"Date: x\n\nText\n")
+        self.assertEqual(list((self.source / "blog").glob(".*")), [])
+
+    def test_a_page_in_a_directory_that_is_not_writable_is_still_saved(self):
+        self.page("blog/deep/a.md", "Date: yes\n\nText\n")
+        directory = self.source / "blog/deep"
+        directory.chmod(0o500)
+        self.addCleanup(directory.chmod, 0o700)
+        self.build()
+        self.assertRegex((directory / "a.md").read_text(encoding="utf-8"), r"^Date: \d{4}-")
 
     def test_a_link_is_still_a_link(self):
         (self.root / "words.md").write_text("Text\n", encoding="utf-8")
@@ -318,10 +348,27 @@ class TheHeader(WithAutomaticDates):
         self.assertEqual((self.source / "blog/a.md").read_text(encoding="utf-8"), "Text\n")
 
     def test_bytes_that_would_not_stay_the_same_are_left_alone(self):
+        big_endian = "\ufeffText\n".encode("utf-16-be")
+        (self.source / "blog/a.md").write_bytes(big_endian)
+        with self.assertLogs("ssss.generate.dates", "WARNING") as logs:
+            write_dates(self.source, "utf-16", {"blog/a.md": {"Date": Change(None, EARLIER)}})
+        self.assertIn("Date is not saved in blog/a.md", logs.output[0])
+        self.assertEqual((self.source / "blog/a.md").read_bytes(), big_endian)
+
+    def test_a_byte_order_mark_is_neither_added_nor_removed(self):
         self.settings(encoding="utf-8-sig")
+        for mark in (b"", b"\xef\xbb\xbf"):
+            with self.subTest(mark=mark):
+                (self.source / "blog/a.md").write_bytes(mark + b"Text\n")
+                self.build()
+                self.assertRegex((self.source / "blog/a.md").read_bytes(), b"^" + mark + b"Date: [^\n]+\n\nText\n$")
+
+    def test_two_names_of_one_page_get_one_date(self):
         self.page("blog/a.md", "Text\n")
-        self.assertRegex(self.ssss().stderr, "Date is not saved in blog/a.md")
-        self.assertEqual((self.source / "blog/a.md").read_bytes(), b"Text\n")
+        (self.source / "blog/b.md").symlink_to("a.md")
+        result = self.ssss()
+        self.assertNotIn("not saved", result.stdout + result.stderr)
+        self.assertEqual((self.source / "blog/a.md").read_text(encoding="utf-8").count("Date: "), 1)
 
     def test_a_save_that_stops_halfway_leaves_the_old_page(self):
         file = self.source / "blog/a.md"
