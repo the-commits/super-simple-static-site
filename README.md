@@ -88,7 +88,8 @@ ssss --init
 
 ### Build an existing site
 
-Once a configuration file exists, run ssss without any flags to build. The output directory, `site/build`, is emptied first:
+Once a configuration file exists, run ssss without any flags to build. The output directory, `site/build`, is emptied first,
+unless it holds files that ssss didn't build:
 
 ```bash
 ssss

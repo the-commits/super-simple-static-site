@@ -44,10 +44,6 @@ def refuse_output_that_holds_sources(output, searchpath, settings_file):
         raise ValueError("output " + output + " is emptied before every build, but holds the source files or "
                          + os.path.basename(settings_file) + ". Give it a directory of its own.")
 
-    if holds(searchpath, output) and _has_files(output) and not _is_built_by_ssss(output):
-        raise ValueError("output " + output + " is emptied before every build, but is inside the source directory and "
-                         "holds files that ssss did not build. Empty it yourself, or give it a directory of its own.")
-
 
 def refuse_taken_blog_url(url, searchpath):
     directory = os.path.join(searchpath, url.lstrip("/"))
@@ -57,14 +53,6 @@ def refuse_taken_blog_url(url, searchpath):
     for part in (path, *path.parents[:-1]):
         if _is_built_as_a_file(part, searchpath):
             raise ValueError("blog_url " + url + " is taken by the file " + part.as_posix())
-
-
-def _has_files(directory) -> bool:
-    return any(files for _, _, files in os.walk(directory))
-
-
-def _is_built_by_ssss(directory) -> bool:
-    return os.path.isfile(os.path.join(directory, "robots.txt"))
 
 
 def _is_built_as_a_file(path, searchpath) -> bool:
