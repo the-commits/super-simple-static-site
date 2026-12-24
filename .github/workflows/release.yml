@@ -28,13 +28,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: ./.github/actions/tools
         with:
-          python-version-file: .python-version
-
-      - name: Install commitizen
-        run: pip install "commitizen==4.13.9"
+          groups: --only dev
 
       - name: Configure git
         run: |
@@ -47,7 +43,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          version="$(cz version --project)"
+          version="$(poetry run cz version --project)"
           tag="v${version}"
           if git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null; then
             echo "${tag} already exists"
@@ -67,7 +63,7 @@ jobs:
         run: |
           if [ "${GITHUB_REF_NAME}" = main ]; then
             set +e
-            next="$(cz bump --get-next 2> /dev/null)"
+            next="$(poetry run cz bump --get-next 2> /dev/null)"
             code=$?
             set -e
             no_commits_since_last_tag=3
@@ -86,10 +82,10 @@ jobs:
             fi
           fi
 
-          current="$(cz version --project)"
+          current="$(poetry run cz version --project)"
           branch="${PREPARED}${next}"
           git checkout -B "${branch}"
-          cz bump --yes "${next}"
+          poetry run cz bump --yes "${next}"
           git tag -d "v${next}"
           git push --force origin "${branch}"
 

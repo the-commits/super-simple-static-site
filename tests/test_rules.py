@@ -11,6 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 LINK = re.compile(r"\]\((?!\w+:|\{)([^)#\s]+)")
 PUBLISHED = re.compile(r"github\.com/the-commits/super-simple-static-site/blob/main/([^)#\s]+)")
+LICENSE = "AGPL-3.0-or-later"
+LICENSE_LINE = "# SPDX-License-Identifier: " + LICENSE
 LONGEST_FUNCTION = 25
 LONGEST_MODULE = 200
 COMMENT_THAT_TOOLS_READ = re.compile(r"#!.*|# SPDX-License-Identifier: \S+|# Copyright \(C\) .*|# noqa(: [A-Z]+\d+)?")
@@ -65,6 +67,12 @@ class Rules(unittest.TestCase):
         self.assertEqual(places(texts, ast.Expr, is_text), [])
         self.assertEqual([name + ":" + str(comment.start[0]) for name, text in texts.items() for comment in comments(text)
                           if not COMMENT_THAT_TOOLS_READ.fullmatch(comment.string)], [])
+
+    def test_every_file_tells_its_license(self):
+        texts = sources("ssss", "scripts", "tests")
+        self.assertEqual([name for name, text in texts.items() if LICENSE_LINE not in text.splitlines()[:3]], [])
+        self.assertIn('license = "' + LICENSE + '"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertIn("GNU AFFERO GENERAL PUBLIC LICENSE", (ROOT / "LICENSE").read_text(encoding="utf-8"))
 
     def test_functions_tell_what_they_return(self):
         silent = [name + ":" + str(node.lineno) for name, text in sources("ssss").items()
