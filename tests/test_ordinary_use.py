@@ -633,12 +633,20 @@ class Pages(Scaffolded):
     def test_a_tag_that_trims_after_the_header_takes_no_text_with_it(self):
         for name, header in (("plain", "Title: Trim\nDate: 2026-12-10\n\n"), ("fenced", "---\nTitle: Trim\n---\n"),
                              ("none", ""), ("blank", "Title: Trim\n\n\n\n"),
-                                 ("tag", "Title: Trim\nNote: {% set who = 'Ann' %}\n\n")):
+                             ("tag", "Title: Trim\nNote: {% set who = 'Ann' %}\n\n")):
             with self.subTest(name=name):
                 tag = "{%- set name = who | default('Ann') -%}"
                 self.page(name + ".md", header + tag + "\n\nFirst by {{ name }}.\n\nSecond.\n")
                 page = self.text(self.build(), name + ".html")
                 self.assertIn("<p>First by Ann.</p>\n<p>Second.</p>", page)
+
+    def test_a_header_that_cannot_be_read_names_its_page(self):
+        page = self.root / "site/source/blog/swedish.md"
+        page.write_bytes("Title: Åäö\n\nText\n".encode("latin-1"))
+        result = self.ssss()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Unable to decode", result.stdout + result.stderr)
+        self.assertIn("swedish.md", result.stdout + result.stderr)
 
     def test_a_byte_order_mark_does_not_hide_the_frontmatter(self):
         self.page("blog/bom.md", "\ufeffTitle: Marked\nDate: 2026-01-01\n\n# {{ title }}\n")
