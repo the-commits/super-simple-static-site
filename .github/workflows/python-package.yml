@@ -13,6 +13,23 @@ on:
   workflow_dispatch:
 
 jobs:
+  large-site:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - name: Install dependencies
+        run: |
+          python -m pip install poetry
+          poetry install
+      - name: Build 10,000 posts with 3 images each
+        run: poetry run python scripts/build-large-site --posts 10000 --images 3 --max-seconds 300
+
   build:
 
     runs-on: ubuntu-latest
