@@ -157,7 +157,24 @@ at a new scaffold in a browser.
 
 ## Pull Requests
 
-Branch from `main`, open a PR back to `main`. Use the pull request template provided. All checklist items must be addressed before requesting review.
+Branch from `develop`, open a PR back to `develop`. Use the pull request template provided. All checklist items must be addressed before requesting review.
+
+## Releases
+
+The branches are named as in [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/).
+
+| Branch | What it has |
+|---|---|
+| `main` | What is released, and nothing else |
+| `develop` | What is collected for the next release |
+| `release/v3.8.0`, `hotfix/v3.7.1` | Made by the release workflow: the same, with the new version and changelog. Don't push to them |
+
+- **A release:** every push to `develop` opens or updates one pull request to `main`, with the version that the commits
+  ask for. Merging it tags the version and publishes it to PyPI.
+- **A hotfix:** branch from `main` and open a pull request to `main`. Merging it opens the pull request for the hotfix, without
+  what is collected in `develop`.
+- After each push to `main`, the workflow rebases `develop` on it. If your branch is older than that, run
+  `git fetch && git rebase origin/develop`.
 
 ## Commit Messages — Conventional Commits
 

@@ -2,6 +2,7 @@ version: 2
 updates:
   - package-ecosystem: "pip"
     directory: "/"
+    target-branch: "develop"
     schedule:
       interval: "daily"
     commit-message:
@@ -11,6 +12,7 @@ updates:
     directories:
       - "/"
       - "/.github/actions/*"
+    target-branch: "develop"
     schedule:
       interval: "daily"
     commit-message:
