@@ -25,12 +25,11 @@ jobs:
         run: |
           others() {
             gh pr checks "$PR_URL" --json bucket,workflow \
-              --jq "[.[] | select(.workflow != \"${GITHUB_WORKFLOW}\") | select(.bucket == \"$1\")] | length" || true
+              --jq "[.[] | select(.workflow != \"${GITHUB_WORKFLOW}\") | select(.bucket | test(\"$1\"))] | length" || true
           }
           sleep 60
-          until [ "$(others pass)" -gt 0 ] && [ "$(others pending)" -eq 0 ]; do sleep 30; done
-          [ "$(others fail)" -eq 0 ]
-          [ "$(others cancel)" -eq 0 ]
+          until [ "$(others 'pass|fail|cancel')" -gt 0 ] && [ "$(others pending)" -eq 0 ]; do sleep 30; done
+          [ "$(others 'fail|cancel')" -eq 0 ]
           gh pr review --approve "$PR_URL"
           gh pr merge --auto --rebase "$PR_URL"
         env:

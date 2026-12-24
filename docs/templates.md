@@ -62,6 +62,8 @@ A layout has everything that is in the page's front matter and in `site`, and:
 | `posts("blog")` | The posts in a directory, newest first |
 | `page_topics`, `all_topics()` | The [topics](topics.md) of the page, and of the blog |
 
+`base.html` has the blocks `content`, `breadcrumbs`, `footer`, `main_class`, `stylesheets` and `head_end`.
+
 ## Dates
 
 `Date` is when a page was published, and `Updated` when it was changed, with or without a time of day and an offset:
@@ -71,9 +73,9 @@ Date: 2026-12-23 23:19+01:00
 Updated: 2026-12-24
 ```
 
-A post shows both. The newest `Date` comes first in lists, also within a day, and `Updated` moves nothing. `Updated` is also
-`lastmod` in the sitemap, where a time needs an offset; without one, only the day is written. Layouts, Markdown and the
-generated files have these filters:
+A post shows both. Lists have the latest day first, as it is written, and the latest time first within a day. `Updated` moves
+nothing. It is also `lastmod` in the sitemap, where a time needs an offset; without one, only the day is written. Layouts,
+Markdown and the generated files have these filters:
 
 | Filter | `2026-12-23 23:19+01:00` | `2026-12-23` | `July 9, 2026` |
 |---|---|---|---|
@@ -83,8 +85,6 @@ generated files have these filters:
 
 A blog made before 3.7.0 has `{{ post.date }}` in its `blog/index.md`, which shows the date as it is written. Change it to
 `{{ post.date | readable_date }}` when a post has a time.
-
-`base.html` has the blocks `content`, `breadcrumbs`, `footer`, `main_class`, `stylesheets` and `head_end`.
 
 ## Colours, sizes and fonts
 

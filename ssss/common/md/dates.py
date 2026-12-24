@@ -6,7 +6,8 @@ from datetime import date, datetime, time, timezone
 from email.utils import format_datetime, parsedate_to_datetime
 
 ISO_DAY = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
-ONE_DIGIT_HOUR = re.compile(r"^(?=\d:)")
+CLOCK = re.compile(r"([01]?\d|2[0-3])[:.](\d\d)((?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?)")
+HAS_A_CLOCK = re.compile(r"\d[:.]\d\d")
 MONTH_NAMES = ("%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y")
 
 
@@ -20,9 +21,9 @@ def parse_moment(value) -> datetime | None:
     text = _text(value)
     iso = ISO_DAY.match(text)
     if not iso:
-        return _attempt(parsedate_to_datetime, text) if ":" in text else None
-    day, written = parse_date(text), text[iso.end():].lstrip("T ")
-    return _attempt(datetime.fromisoformat, day.isoformat() + "T" + _tidied(written)) if day and written else None
+        return _attempt(parsedate_to_datetime, text) if HAS_A_CLOCK.search(text) else None
+    day, clock = parse_date(text), CLOCK.fullmatch(text[iso.end():].lstrip("T").replace(" ", ""))
+    return _attempt(datetime.fromisoformat, day.isoformat() + "T" + _tidied(clock)) if day and clock else None
 
 
 def sortable_moment(value) -> tuple:
@@ -60,8 +61,9 @@ def _text(value) -> str:
     return str(first or "").strip()
 
 
-def _tidied(written) -> str:
-    return ONE_DIGIT_HOUR.sub("0", written).replace(" ", "")
+def _tidied(clock) -> str:
+    hour, minute, rest = clock.groups()
+    return hour.zfill(2) + ":" + minute + rest
 
 
 def _in_utc_unless_told(moment) -> datetime:

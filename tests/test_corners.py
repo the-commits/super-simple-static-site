@@ -28,6 +28,11 @@ class Headings(Scaffolded):
         self.assertIn("[About us](https://example.com/foo-page.html)", self.text(built, "llms.txt"))
         self.assertIn("[Two lines](https://example.com/other.html)", self.text(built, "llms.txt"))
 
+    def test_the_name_of_the_site_in_a_layout_is_not_the_name_of_the_page(self):
+        self.page("_templates/default.j2", '<h1 class="logo">My site</h1>{{ content }}')
+        self.page("about.md", "# About us\n")
+        self.assertIn("[About us](https://example.com/about.html)", self.text(self.build(), "llms.txt"))
+
 
 class Places(Scaffolded):
     def test_neither_the_output_nor_the_settings_are_built_as_pages(self):
@@ -71,6 +76,10 @@ class Texts(Refusing):
         self.assertIn('<link rel="canonical" href="https://example.com/blog/link.html">', page)
         self.assertIn('<meta property="og:url" content="https://example.com/blog/link.html">', page)
         self.assertEqual(page.count("other.example"), 1)
+
+    def test_a_word_called_site_does_not_move_the_page(self):
+        self.page("h.md", "Site: mine\n\nText\n")
+        self.assertIn('<link rel="canonical" href="https://example.com/h.html">', self.text(self.build(), "h.html"))
 
     def test_a_blank_locale_is_the_usual_one(self):
         self.settings(site={"locale": None})
