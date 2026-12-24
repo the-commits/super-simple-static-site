@@ -25,6 +25,9 @@ poetry run pre-commit install --hook-type commit-msg
 10. **Refactoring changes the code, never the result.** Every site is built exactly as before.
 11. **`ssss.yml` is for the whole site, and the only YAML file.** What is about one page is said in the front matter of that
     page, never in `ssss.yml` or in a file beside it.
+12. **Tests are not enough: try it yourself.** Run the change on real sites before you merge it: a new one, one from each
+    older version that people use, and one with many pages. A site must never lose files, dates or addresses in an update. If
+    the update can't do it for them, stop and say what to do.
 
 Rule 5 is also for size: `scripts/build-large-site` builds 10,000 posts with 3 images each, twice, and checks the result, the
 time and the memory. Run it before you open a pull request. CI runs it too.

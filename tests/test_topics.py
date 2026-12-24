@@ -167,6 +167,7 @@ class OwnPages(WithTopics):
         source = self.root / "site/source"
         site = Site({"searchpath": str(source), "outpath": str(self.root), "encoding": "utf-8", "env_globals": {},
                      "route": BlogRoute(), "agent_ready": False, "settings_file": "ssss.yml",
+                     "older_dates_file": "ssss.dates.yml",
                      "rules": [MarkdownRule(r".*\.md")]}, JinjaEngine(str(source)))
         self.assertEqual(len(site.posts("blog")), 1)
         (source / "blog/first-post.md").unlink()

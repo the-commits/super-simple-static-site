@@ -14,6 +14,7 @@ BUILDING_A_SITE = {
     "--no-llm": "Omit llms.txt from the build",
     "--no-feed": "Omit RSS feed from the build",
     "--no-sitemap": "Omit sitemap.xml from the build",
+    "--read-only": "Build without writing dates in the pages, for a server that builds what others commit",
     "--agent-ready": "(beta) Also write what AI agents look for: Markdown copies of the pages and a skill",
 }
 
@@ -26,6 +27,8 @@ def read_arguments(given=None) -> argparse.Namespace:
     parser.add_argument(
         "--customize", nargs="?", const="", metavar="FILE",
         help="Copy one of the shared templates or stylesheets to the site, to change it. Without a name: list them")
+    parser.add_argument("--convert-dates", action="store_true",
+                        help="Move the dates that ssss 3.7.0 kept in ssss.dates.yml to the pages, without building")
     parser.add_argument("-v", "--version", action="version", version=application_version())
     _add_switches(parser, BUILDING_A_SITE)
     return parser.parse_args(given)
