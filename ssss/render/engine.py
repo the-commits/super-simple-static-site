@@ -50,7 +50,7 @@ class _Loader(FileSystemLoader):
             raise ValueError("only layouts can include " + template)
         try:
             return super().get_source(environment, template)
-        except UnicodeDecodeError as e:
+        except UnicodeError as e:
             raise UnicodeError("Unable to decode " + template + ": " + str(e)) from e
         except TemplateNotFound:
             return SHARED.get_source(environment, template.removeprefix(SHARED_PREFIX))

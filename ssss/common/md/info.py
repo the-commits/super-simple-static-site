@@ -15,7 +15,7 @@ BYTE_ORDER_MARK = "\ufeff"
 def read_text(path, encoding=application_default_encoding()) -> str:
     try:
         return Path(path).read_text(encoding=encoding).removeprefix(BYTE_ORDER_MARK)
-    except UnicodeDecodeError as e:
+    except UnicodeError as e:
         raise _unable_to_decode(path, e) from e
 
 
@@ -30,7 +30,7 @@ def one_line(value) -> str | None:
 def read_meta(path, encoding=application_default_encoding()) -> dict:
     try:
         return meta_of(_read_header(path, encoding))
-    except UnicodeDecodeError as e:
+    except UnicodeError as e:
         raise _unable_to_decode(path, e) from e
 
 
