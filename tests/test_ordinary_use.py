@@ -151,6 +151,23 @@ class OnlyBuiltFilesAreDeleted(Refusing):
         (self.root / "public/robots.txt").touch()
         self.assertEqual(self.ssss().returncode, 0)
 
+    def test_an_old_build_in_the_source_is_not_published(self):
+        self.settings(output="site/source/old")
+        self.assertEqual(self.ssss().returncode, 0)
+        self.settings(output="site/build")
+        result = self.ssss()
+        self.assertIn("Skipping old in the source, because ssss built it", result.stdout + result.stderr)
+        self.assertEqual([name for name in self.build() if name.startswith("old/")], [])
+
+    def test_a_directory_with_only_one_of_the_two_files_is_published(self):
+        for name in ("one/.ssss", "two/robots.txt", ".ssss", "robots.txt"):
+            self.page(name, "")
+        self.page("one/page.md", "One")
+        self.page("two/page.md", "Two")
+        built = self.build()
+        for name in ("index.html", "one/page.html", "two/page.html"):
+            self.assertIn(name, built)
+
     def test_an_address_with_a_space_is_known(self):
         self.settings(url="https://example.com/my site")
         self.built_by_an_older_ssss("public", "--no-feed")

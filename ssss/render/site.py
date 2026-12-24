@@ -12,12 +12,13 @@ from ssss.common.application.variables import (
     application_default_output_extension,
     shared_static_files,
 )
-from ssss.common.fs.directory import create_directory_if_not_exists, files_of_build, holds
+from ssss.common.fs.directory import create_directory_if_not_exists, files_of_build
 from ssss.render.dates import AutomaticDates
 from ssss.render.engine import errors_that_name
 from ssss.render.links import is_linked, stylesheets_linked_from_page, stylesheets_linked_from_stylesheet
 from ssss.render.listing import posts
 from ssss.render.rule import CopyRule, MarkdownRule, PlainRule, TopicRule
+from ssss.render.sources import names_outside
 from ssss.render.specification import Visible
 from ssss.render.topics import pages_of, posts_by_topic, same_topic, topic_titles, topics_of
 from ssss.render.value import Name, OutputName, Url
@@ -39,16 +40,14 @@ class Site:
         self.__meta = {}
         self.__posts = {}
         self.__posts_by_topic = {}
-        self.__places_without_sources = [place for place in (self.outpath, *config["files_of_ssss"])
-                                         if holds(self.searchpath, place)]
+        self.__places_without_sources = (self.outpath, *config["files_of_ssss"])
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__topic_rule = TopicRule()
         self.__engine = engine
 
     @cached_property
     def names(self):
-        return [name for name in self.__engine.names()
-                if not any(holds(place, self.path(name)) for place in self.__places_without_sources)]
+        return names_outside(self.__engine.names(), self.searchpath, self.__places_without_sources)
 
     @cached_property
     def sources(self):

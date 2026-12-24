@@ -6,7 +6,9 @@ from pathlib import Path
 
 from ssss.common.application import application_name
 
-NEVER_BUILT = (".git", ".ssss")
+MARK_OF_BUILD = ".ssss"
+IN_EVERY_BUILD = "robots.txt"
+NEVER_BUILT = (".git", MARK_OF_BUILD)
 
 
 def make_empty(dir_path, keep=()):
@@ -19,6 +21,10 @@ def make_empty(dir_path, keep=()):
                 entry.rmdir()
             else:
                 entry.unlink()
+
+
+def is_marked_as_build(directory) -> bool:
+    return all(Path(directory, name).is_file() for name in (MARK_OF_BUILD, IN_EVERY_BUILD))
 
 
 def files_of_build(directory, pattern="*") -> list[Path]:
