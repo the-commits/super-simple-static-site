@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import logging
 import os
 import re
 from pathlib import Path, PurePosixPath
@@ -12,11 +13,18 @@ from ssss.common.application.variables import (
 )
 from ssss.common.fs.directory import holds
 
+logger = logging.getLogger(__name__)
+
+ADDRESS_WITH_A_PATH = re.compile(r"[^/]*//[^/]+/+[^/]")
+
 
 def refuse_wrong_kinds(settings):
     for name in ("source", "output", "data"):
         if not isinstance(settings.get(name) or "", str):
             raise ValueError(name + " must be text, not " + str(settings[name]))
+    language = settings["site"].get("language")
+    if language is not None and not isinstance(language, str):
+        raise ValueError('language must be text. Norwegian needs quotes: "no"')
 
 
 def refuse_invalid_pattern(pattern):
@@ -31,6 +39,11 @@ def refuse_unknown_encoding(encoding):
         "".encode(encoding)
     except LookupError as e:
         raise ValueError("encoding is unknown: " + encoding) from e
+
+
+def warn_about_subdirectory(url):
+    if ADDRESS_WITH_A_PATH.match(str(url)):
+        logger.warning("url %s is not the root of its host. The links and stylesheets of the templates only work there.", url)
 
 
 def refuse_missing_source(searchpath):

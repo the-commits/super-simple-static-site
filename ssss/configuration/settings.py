@@ -22,6 +22,7 @@ from ssss.configuration.checks import (
     refuse_taken_blog_url,
     refuse_unknown_encoding,
     refuse_wrong_kinds,
+    warn_about_subdirectory,
 )
 from ssss.generate.agents import check_agent_settings
 from ssss.render import BlogRoute, MarkdownRule
@@ -53,12 +54,14 @@ def build_config(settings, arguments, settings_file) -> dict:
     route = BlogRoute(site.get("blog_url") or application_default_blog_url(), clean_urls=settings.get("clean_urls") is True)
     site |= {"blog_url": route.url()} | ({"seo": False} if arguments.no_seo else {})
     refuse_taken_blog_url(route.url(), places["searchpath"])
+    warn_about_subdirectory(site["url"])
     agent_ready = arguments.agent_ready or settings.get("agent_ready") is True
     if agent_ready:
         check_agent_settings(site)
     left_out = _left_out(arguments, places["searchpath"])
     variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out
-    return places | reading | left_out | {"route": route, "env_globals": variables, "agent_ready": agent_ready}
+    return places | reading | left_out | {"route": route, "env_globals": variables, "agent_ready": agent_ready,
+                                          "settings_file": settings_file}
 
 
 def _names_and_values(settings, name) -> dict:
@@ -88,8 +91,8 @@ def _reading(settings) -> dict:
 
 
 def _with_empty_text_for_blanks(site) -> dict:
-    read_by_the_scaffold = (*application_starter_config_data()["site"], "language")
-    return site | {name: "" for name in read_by_the_scaffold if name in site and site[name] is None}
+    read_by_the_templates = (*application_starter_config_data()["site"], "locale")
+    return site | {name: "" for name in read_by_the_templates if name in site and site[name] is None}
 
 
 def _left_out(arguments, searchpath) -> dict:
