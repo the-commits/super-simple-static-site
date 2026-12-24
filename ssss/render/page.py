@@ -4,6 +4,7 @@
 import logging
 import os
 import re
+from contextlib import suppress
 from pathlib import Path
 
 import markdown
@@ -39,6 +40,13 @@ class Converter:
         self.__converted = {}
 
     def heading_in_source(self, path, encoding):
+        with suppress(UnicodeError):
+            heading = self.__heading_of(path, encoding)
+            heading.encode(encoding)
+            return heading
+        return ""
+
+    def __heading_of(self, path, encoding):
         text = read_text(path, encoding).removesuffix("\n")
         if HAS_A_TAG.search(text):
             return ""
