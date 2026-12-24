@@ -79,6 +79,19 @@ class Rules(unittest.TestCase):
             files = [path.parent / link for link in LINK.findall(text)] + [ROOT / file for file in PUBLISHED.findall(text)]
             self.assertEqual([str(file) for file in files if not file.exists()], [])
 
+    def test_everything_that_people_can_use_is_documented(self):
+        blocks = re.findall(r"{%-? block (\w+)", self.text("ssss/scaffold/shared/_templates/base.html"))
+        settings = re.findall(r'settings\.get\("(\w+)"', self.text("ssss/configuration/settings.py"))
+        flags = re.findall(r'"(--[\w-]+)"', self.text("ssss/configuration/arguments.py"))
+        for document, names in (("docs/templates.md", blocks), ("docs/settings.md", settings), ("README.md", flags)):
+            text = self.text(document)
+            self.assertGreater(len(names), 5)
+            missing = [name for name in names if not re.search(r"^\|.*`" + name + r"\b.*`.*\|", text, re.MULTILINE)]
+            self.assertEqual(missing, [], document)
+
+    def text(self, name) -> str:
+        return (ROOT / name).read_text(encoding="utf-8")
+
     def test_the_readme_has_full_addresses_because_pypi_shows_it_too(self):
         self.assertEqual(LINK.findall((ROOT / "README.md").read_text(encoding="utf-8")), [])
 
