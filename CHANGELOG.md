@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v3.7.0 (2026-12-24)
+
+### Feat
+
+- fill in when a post was published and updated
+- only list posts in the feed, and let a site choose its stylesheets
+- keep the time of day of a post, and tell when a page was updated
+
+### Fix
+
+- read a time with a dot, and keep the names of pages below a logo
+- print long lines of code to the end
+- only publish settings that someone has written, and refuse a language that isn't text
+- leave the output and ssss.yml out of the source, and list many topics faster
+- keep names, descriptions and addresses of pages right
+- link to the address of the page with clean_urls
+- refuse encodings that are not for text
+- never empty a directory with files from somewhere else
+
+### Refactor
+
+- tell what every function returns, and test the links in the documents
+- write down the rules for the code, and follow them
+
 ## v3.6.0 (2026-12-23)
 
 ### Feat
