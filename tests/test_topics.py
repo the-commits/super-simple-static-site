@@ -169,9 +169,9 @@ class OwnPages(WithTopics):
                      "route": BlogRoute(), "agent_ready": False, "settings_file": "ssss.yml",
                      "older_dates_file": "ssss.dates.yml",
                      "rules": [MarkdownRule(r".*\.md")]}, JinjaEngine(str(source)))
-        self.assertEqual(len(site.posts("blog")), 1)
+        self.assertEqual(len(site.blog.posts("blog")), 1)
         (source / "blog/first-post.md").unlink()
-        self.assertEqual(len(site.posts("blog", topic="none")) + len(site.posts("blog")), 1)
+        self.assertEqual(len(site.blog.posts("blog", topic="none")) + len(site.blog.posts("blog")), 1)
 
     def test_topics_are_for_posts(self):
         self.page("about.md", "Title: About\nTopics: Rust\n\nText\n")
