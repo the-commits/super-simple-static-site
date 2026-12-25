@@ -56,7 +56,7 @@ def warn_about_yes_and_no_in_quotes(settings):
 
 def refuse_unusable_dates(chosen):
     if set(chosen) - {"published", "updated"} or not all(isinstance(value, bool | None) for value in chosen.values()):
-        raise ValueError("dates must say yes or no to published and updated, not " + str(chosen))
+        raise ValueError("dates must say yes or no to published and updated, without quotes, not " + str(chosen))
 
 
 def refuse_missing_source(searchpath):
