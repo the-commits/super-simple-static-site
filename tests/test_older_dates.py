@@ -57,7 +57,7 @@ class WithDatesFrom370(Scaffolded):
 class InABuild(WithDatesFrom370):
     def test_the_dates_move_to_the_pages_and_the_file_goes_away(self):
         said = self.output_of()
-        self.assertEqual(self.source("blog/one.md"), "Date: " + PUBLISHED + "\nUpdated: " + UPDATED + "\n" + ONE)
+        self.assertEqual(self.source("blog/one.md"), "Updated: " + UPDATED + "\nDate: " + PUBLISHED + "\n" + ONE)
         self.assertEqual(self.source("blog/two.md"), "Date: " + PUBLISHED + "\n\n" + TWO)
         self.assertFalse(self.file.exists())
         self.assertIn("Moved the dates of 2 pages from ssss.dates.yml to their front matter. Commit them", said)
@@ -68,7 +68,7 @@ class InABuild(WithDatesFrom370):
     def test_a_text_that_changed_after_the_last_build_is_an_update(self):
         self.page("blog/two.md", TWO + "More\n")
         self.build()
-        self.assertRegex(self.source("blog/two.md"), "^Date: " + re.escape(PUBLISHED) + "\nUpdated: " + NOW + "\n")
+        self.assertRegex(self.source("blog/two.md"), "^Updated: " + NOW + "\nDate: " + re.escape(PUBLISHED) + "\n")
         self.assertNotIn(UPDATED, self.source("blog/two.md"))
 
     def test_a_renamed_page_keeps_its_dates(self):
@@ -138,7 +138,7 @@ class InABuild(WithDatesFrom370):
         for _ in range(2):
             said = self.output_of()
             self.assertIn("blog/two.md keeps its dates in ssss.dates.yml", said)
-            self.assertIn("Write this in its front matter yourself:\nDate: " + PUBLISHED + "\n", said)
+            self.assertIn("Write this first in the page, or second if its first line is ---:\nDate: " + PUBLISHED + "\n", said)
             self.assertNotIn("still has the dates", said)
             self.assertEqual((self.root / "site/build/blog/two.html").read_text(encoding="utf-8"), PUBLISHED)
             self.assertEqual(self.left(), ["blog/two.md"])
@@ -163,7 +163,7 @@ class InABuild(WithDatesFrom370):
         self.page("blog/two.md", "{# a note -#}\nTitle: Two\n\nText\n")
         self.settings(dates={"published": True, "updated": False})
         self.older({"blog/two.md": {"updated": UPDATED, "text": MARK_OF_TWO}})
-        self.assertRegex(self.output_of(), "Write this in its front matter yourself:\nDate: " + NOW)
+        self.assertRegex(self.output_of(), "Write this first in the page, or second if its first line is ---:\nDate: " + NOW)
         self.assertRegex(yaml.safe_load(self.file.read_text(encoding="utf-8"))["blog/two.md"]["published"], NOW)
 
     def test_what_does_not_move_follows_the_name_of_the_page(self):
@@ -182,6 +182,12 @@ class InABuild(WithDatesFrom370):
         self.older({"blog/gone.md": {"published": PUBLISHED, "updated": UPDATED, "text": MARK_OF_TWO}})
         self.output_of()
         self.assertEqual((self.source("blog/two.md"), self.left()), ("Date: 2025-05-05\n\n" + TWO, ["blog/gone.md"]))
+
+    def test_an_update_follows_a_renamed_page_that_has_a_date_of_its_own(self):
+        self.page("blog/two.md", "Date: 2025-05-05\n\n" + TWO)
+        self.older({"blog/gone.md": {"updated": UPDATED, "text": MARK_OF_TWO}})
+        self.output_of()
+        self.assertEqual(self.source("blog/two.md"), "Updated: " + UPDATED + "\nDate: 2025-05-05\n\n" + TWO)
 
     def test_an_update_before_a_date_that_is_written_now_is_left_out(self):
         for page in ("Date: yes\n\n" + TWO, TWO):
