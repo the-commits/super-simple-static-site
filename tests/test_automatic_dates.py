@@ -24,6 +24,8 @@ from ssss.render.dates import Change
 
 EARLIER = "2026-01-02 03:04+01:00"
 LATER = "2026-02-03 10:00+01:00"
+RULE_THAT_LETS_NOBODY_READ = bytes.fromhex(
+    "02000000" "01000700ffffffff" "02000600feff0000" "04000000ffffffff" "10000600ffffffff" "20000000ffffffff")
 A_MOMENT = r"\d{4}-\d\d-\d\d \d\d:\d\d[+-]\d\d:\d\d"
 SOMEONE = {"GIT_AUTHOR_NAME": "Someone", "GIT_AUTHOR_EMAIL": "someone@example.com", "GIT_COMMITTER_NAME": "Someone",
            "GIT_COMMITTER_EMAIL": "someone@example.com", "GIT_CONFIG_SYSTEM": os.devnull}
@@ -391,6 +393,14 @@ class TheHeader(WithAutomaticDates):
             overwrite_file(self.source / name, b"Date: x\n\nText\n")
             self.assertEqual(before.read(), "Text\n")
         self.assertEqual((self.source / name).read_bytes(), b"Date: x\n\nText\n")
+
+    def test_a_page_gets_no_readers_from_its_directory(self):
+        file = self.source / "blog/a.md"
+        self.page("blog/a.md", "Text\n")
+        os.setxattr(file.parent, "system.posix_acl_default", RULE_THAT_LETS_NOBODY_READ)
+        overwrite_file(file, b"Date: x\n\nText\n")
+        self.assertEqual((os.listxattr(file), file.read_bytes()), ([], b"Date: x\n\nText\n"))
+        self.assertEqual([path for path in file.parent.glob(".*")], [])
 
     def test_a_hidden_file_beside_a_page_is_left_alone(self):
         self.page("blog/a.md", "Text\n")
