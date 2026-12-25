@@ -28,7 +28,7 @@ It is for posts, the pages directly in `site/source/blog/`. Each page can choose
 |---|---|
 | Nothing | Writes the date, if the page is a post and `ssss.yml` says `yes` |
 | `Date: yes`, `Updated: yes` | Replaces `yes` with the date, also on other pages and when `ssss.yml` says `no` |
-| `Date: no`, `Updated: no` | Nothing. The page has no date |
+| `Date: no`, `Updated: no` | Nothing. The page doesn't have that date. Write both lines for a page without dates |
 | `Date: 2026-12-23` | Nothing. The page has that date |
 | `Updated: 2026-12-24` | Keeps the date until the text of the post changes again |
 
@@ -53,15 +53,23 @@ When you turn this on for an older site, posts without a `Date` are published no
 
 ### From 3.7.0
 
-ssss 3.7.0 kept these dates in `ssss.dates.yml`. The next build moves them to the pages if `ssss.yml` says `yes`, and removes
-the file. The dates stay the same. Commit the pages and the removal together.
+ssss 3.7.0 kept these dates in `ssss.dates.yml`, or in `live.dates.yml` when the settings are in `live.yml`. The next build
+moves them to the pages if `ssss.yml` says `yes`, and removes the file. The dates stay the same.
+
+1. **Commit what you have changed,** and stop servers that build by themselves, or let them stay on the older version. A plain
+   `ssss` there changes the pages, and the next `git pull` stops. It is mended with `git checkout .` on the server.
+2. **Build where you write,** with the same `--config` as always. Commit the pages and the removal of the file together.
+3. **Upgrade the server,** and use `ssss --read-only` there from now on. If the older version has left an `ssss.dates.yml`
+   there, remove it.
 
 ```bash
 ssss --convert-dates
 ```
 
-does the same without building, also when `ssss.yml` says `no`. The file keeps dates of pages that are gone or are drafts, and
-ssss tells you so. When a date can't be written in a page, the build stops and says which line to write yourself.
+moves the dates without building, also when `ssss.yml` says `no`. Dates of pages that are gone or are drafts stay in the file,
+and ssss tells you so. When a date can't be written in a page, it stays in the file and is used from there, and ssss says which
+lines to write yourself, first in the page. If a page already has another date than the file, the page decides, and ssss says
+which date the file had.
 
 ## In templates
 
