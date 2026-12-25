@@ -159,6 +159,8 @@ class YesAndNo(WithAutomaticDates):
                 result = self.ssss()
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("dates must", result.stdout)
+        self.settings(dates={"published": "yes"})
+        self.assertIn("without quotes", self.ssss().stdout)
 
 
 class Updated(WithAutomaticDates):
@@ -187,6 +189,37 @@ class Updated(WithAutomaticDates):
         self.assert_now(self.changed(header + "\nText\n", header + "\nOther text\n")[1])
         self.settings(dates={})
         self.assertEqual(self.changed(header + "\nText\n", header + "\nOther text\n"), [EARLIER, LATER])
+
+    def test_yes_that_is_new_asks_for_the_date_of_today(self):
+        for before in ("", "Updated: " + LATER + "\n"):
+            with self.subTest(before=before):
+                self.assert_now(self.changed(self.HEADER + before + "\nText\n", self.HEADER + "Updated: yes\n\nText\n")[1])
+
+    def test_a_change_that_was_committed_without_a_build_is_noticed(self):
+        for updated in ("", "Updated: " + LATER + "\n"):
+            with self.subTest(updated=updated):
+                self.page("blog/a.md", self.HEADER + updated + "\nText\n")
+                self.commit()
+                self.page("blog/a.md", self.HEADER + updated + "\nOther text\n")
+                self.commit()
+                said = self.ssss().stderr
+                self.assertIn("blog/a.md was changed in the last commit without a new Updated", said)
+                self.assert_now(re.search("Updated: (" + A_MOMENT + ")", said).group(1))
+                self.page("blog/a.md", self.HEADER + "Updated: yes\n\nOther text\n")
+                self.assertNotIn("without a new Updated", self.ssss().stderr)
+
+    def test_a_commit_that_needs_no_update_is_not_mentioned(self):
+        today = "Date: " + datetime.now().astimezone().isoformat(" ", "minutes") + "\n"
+        for before, after in ((self.HEADER + "\nText\n", self.HEADER + "Topics: A\n\nText\n"),
+                              (today + "\nText\n", today + "\nOther\n"),
+                              (self.HEADER + "\nText\n", self.HEADER + "Updated: " + LATER + "\n\nOther\n"),
+                              (self.HEADER + "Updated: no\n\nText\n", self.HEADER + "Updated: no\n\nOther\n")):
+            with self.subTest(after=after):
+                self.page("blog/a.md", before)
+                self.commit()
+                self.page("blog/a.md", after)
+                self.commit()
+                self.assertNotIn("without a new Updated", self.ssss().stderr)
 
     def test_a_date_that_someone_writes_with_the_change_wins(self):
         mine = self.HEADER + "Updated: " + LATER + "\n\nOther text\n"
@@ -248,7 +281,7 @@ class Updated(WithAutomaticDates):
                 self.commit()
         self.build()
         written = (self.source / "blog/å.md").read_bytes().decode("latin-1")
-        self.assertRegex(written, "^Updated: " + A_MOMENT + "\n" + re.escape(self.HEADER) + "\nÖ\n$")
+        self.assertRegex(written, "^" + re.escape(self.HEADER) + "Updated: " + A_MOMENT + "\n\nÖ\n$")
 
 
 class TheHeader(WithAutomaticDates):
@@ -271,11 +304,20 @@ class TheHeader(WithAutomaticDates):
                 self.assertEqual(meta_of(read_after), meta_of(read_before) | {"date": "x"})
                 self.assertEqual(without_front_matter(read_after), without_front_matter(read_before))
 
+    def test_updated_is_written_below_the_date(self):
+        for before, after in (("Title: A\nDate: 1\n\nText\n", "Title: A\nDate: 1\nUpdated: x\n\nText\n"),
+                              ("Date: 1\n    2\nTitle: A\n", "Date: 1\n    2\nUpdated: x\nTitle: A\n"),
+                              ("---\ndate: 1\n---\n", "---\ndate: 1\nUpdated: x\n---\n"),
+                              ("Title: A\r\nDate: 1", "Title: A\r\nDate: 1\r\nUpdated: x"),
+                              ("Date: 1", "Date: 1\nUpdated: x"), ("Title: A\n", "Updated: x\nTitle: A\n")):
+            with self.subTest(before=before):
+                self.assertEqual(with_front_matter(before, "Updated", "x"), after)
+
     def test_a_header_below_a_tag_is_left_alone(self):
         for page in ("{# a note -#}\nTitle: Seen\n\nText\n", "{# a note #}Title: Seen\n\nText\n",
                      "\n{%- set a = 1 -%}\n\nTitle: Seen\n\nText\n", "{% set a = 1 -%}\n---\nTitle: Seen\n---\n\nText\n",
                      "{% set a = 1 -%}\n{% set b = 2 -%}\nTitle: Seen\n\nText\n", "{# a #}{# b #}Title: Seen\n\nText\n",
-                     "{{ 'Bus' -}}\nstop: here\n\nText\n"):
+                     "{{ 'Bus' -}}\nstop: here\n\nText\n", "---\n{# a note -#}\nTitle: Seen\n---\n\nText\n"):
             with self.subTest(page=page):
                 self.page("blog/a.md", page)
                 self.assertRegex(self.ssss().stderr, "Date is not saved in blog/a.md.*it starts with a tag or a comment")

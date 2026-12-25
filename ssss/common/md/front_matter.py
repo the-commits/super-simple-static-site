@@ -10,6 +10,7 @@ import yaml
 
 from ssss.common.md.info import one_line, without_byte_order_mark
 
+BELOW = {"Updated": "Date"}
 INSIDE_A_TAG = r"(?:(?!-?[%#}]\}).)*"
 LEADING_TAG = re.compile(r"(?:\s*\{[%#{]-|\{[%#{])" + INSIDE_A_TAG + r"(?:-[%#}]\}\s*|[%#}]\})", re.DOTALL)
 
@@ -54,16 +55,34 @@ def with_front_matter(page, key, value) -> str:
     text = without_byte_order_mark(page)
     lines = list(io.StringIO(text, newline=""))
     header = _length_of_header([line.rstrip("\r\n") for line in lines])
-    if not any(line.strip() for line in lines[:header]) and _has_a_header_below_tags(text):
+    if not any(line.strip(" -\r\n") for line in lines[:header]) and _has_a_header_below_tags("".join(lines[header:])):
         raise ValueError("it starts with a tag or a comment, and a new line could change its text. "
                          "Have the header at the top, with an empty line after it")
-    said = next((at for at in range(header) if re.match(" {0,3}" + key + ":", lines[at], re.IGNORECASE)), None)
+    said = _line_of(key, lines, header)
     if said is not None:
         lines[said] = re.sub(r":[^\r\n]*", lambda found: ": " + value, lines[said], count=1)
     else:
-        first = 1 if header > 1 and lines[0].startswith("---") else 0
-        lines.insert(first, key + ": " + value + _line_ending(lines) * (1 if header else 2))
+        _insert(lines, _place_for(key, lines, header), key + ": " + value, 1 if header else 2)
     return page[:len(page) - len(text)] + "".join(lines)
+
+
+def _line_of(key, lines, header) -> int | None:
+    return next((at for at in range(header) if re.match(" {0,3}" + key + ":", lines[at], re.IGNORECASE)), None)
+
+
+def _place_for(key, lines, header) -> int:
+    above = _line_of(BELOW[key], lines, header) if key in BELOW else None
+    if above is None:
+        return 1 if header > 1 and lines[0].startswith("---") else 0
+    return next((at for at in range(above + 1, header) if not lines[at].startswith((" " * 4, "\t"))), header)
+
+
+def _insert(lines, at, line, endings):
+    ending = _line_ending(lines)
+    if at and not lines[at - 1].endswith(("\r", "\n")):
+        lines[at - 1] += ending
+        ending = ""
+    lines.insert(at, line + ending * endings)
 
 
 def _has_a_header_below_tags(text) -> bool:
