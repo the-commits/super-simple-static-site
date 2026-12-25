@@ -615,6 +615,18 @@ class Feed(Scaffolded):
         self.assertEqual(self.items(built)[1]["tips.html"].findtext("title"), "Tips & Tricks with ssss, fast")
         self.assertIn("- [Tips & Tricks with ssss, fast](", self.text(built, "llms.txt"))
 
+    def test_a_line_break_in_a_heading_becomes_a_space_in_a_title(self):
+        for number, line_break in enumerate(("<br>", " <BR/> ", "  \n", '<br class="wide" />')):
+            heading = "<h1>Fast" + line_break + "and<wbr>simple</h1>"
+            self.page("blog/break-" + str(number) + ".md", "Date: 2026-01-01\n\n" + heading + "\n\nText\n")
+        self.page("blog/only-a-space.md", "# &nbsp;\n\nText\n")
+        built = self.build("--agent-ready")
+        for name in ("blog/index.html", "llms.txt"):
+            self.assertEqual(self.text(built, name).count("Fast andsimple"), 4)
+            self.assertIn("Only A Space", self.text(built, name))
+        self.assertIn("title: Fast andsimple\n", self.text(built, "blog/break-0.md"))
+        self.assertEqual(self.items(built)[1]["break-0.html"].findtext("title"), "Fast andsimple")
+
     def test_texts_on_several_lines_are_joined(self):
         texts = "Title: A long\n    title\nAuthor: One\n    Two\nDescription: First\n    second\nDate: 2026-01-01\n    again\n"
         self.page("long.md", texts + "Image: a.png\nImage_alt: Three\n    horses\n\n# A\n")
