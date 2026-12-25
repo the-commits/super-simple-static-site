@@ -70,7 +70,8 @@ def save_moved_dates(config, moving) -> tuple[dict, bool]:
 def _tell(file, changes, failed):
     for name, reason in failed.items():
         lines = "".join("\n" + key + ": " + change.after for key, change in changes[name].items())
-        logger.warning("%s keeps its dates in %s: %s. Write this in its front matter yourself:%s", name, file, reason, lines)
+        logger.warning("%s keeps its dates in %s: %s. Write this first in the page, or second if its first line is ---:%s",
+                       name, file, reason, lines)
     moved = len(changes) - len(failed)
     if moved:
         logger.info("Moved the dates of %s from %s to their front matter. Commit them", _pages(moved), file)
@@ -91,8 +92,7 @@ class OlderDates:
         meta, mark = meta_of(page), _mark(page)
         said = {field: meta.get(key.lower()) for field, key in KEYS.items()}
         automatic = [field for field in KEYS if is_automatic(self.__chosen, field, name, said[field])]
-        may_have_moved = automatic and not parse_date(said["published"])
-        source = name if name in self.left else self.__moved_from(mark) if may_have_moved else None
+        source = name if name in self.left else self.__moved_from(mark, parse_date(said["published"])) if automatic else None
         if source is None:
             return {}
         entry = self.left.pop(source)
@@ -106,8 +106,9 @@ class OlderDates:
         self.entries[name] = kept | moving | {"text": mark if "updated" in automatic else entry["text"]}
         return {KEYS[field]: Change(said[field], date) for field, date in moving.items()}
 
-    def __moved_from(self, mark) -> str | None:
-        return next((name for name, entry in self.left.items() if entry["text"] == mark and name not in self.__names), None)
+    def __moved_from(self, mark, has_a_date) -> str | None:
+        return next((name for name, entry in self.left.items() if entry["text"] == mark and name not in self.__names
+                     and not (has_a_date and "published" in entry)), None)
 
     def __warn_about_other_dates(self, name, entry, said):
         for field, written in said.items():

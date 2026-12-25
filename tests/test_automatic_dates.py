@@ -209,10 +209,12 @@ class Updated(WithAutomaticDates):
                 self.assertNotIn("without a new Updated", self.ssss().stderr)
 
     def test_a_commit_that_needs_no_update_is_not_mentioned(self):
-        today = "Date: " + datetime.now().astimezone().isoformat(" ", "minutes") + "\n"
+        now = datetime.now().astimezone().isoformat(" ", "minutes")
+        today, updated = "Date: " + now + "\n", self.HEADER + "Updated: " + now + "\n"
         for before, after in ((self.HEADER + "\nText\n", self.HEADER + "Topics: A\n\nText\n"),
                               (today + "\nText\n", today + "\nOther\n"),
                               (self.HEADER + "\nText\n", self.HEADER + "Updated: " + LATER + "\n\nOther\n"),
+                              (updated + "\nText\n", updated + "\nOther\n"),
                               (self.HEADER + "Updated: no\n\nText\n", self.HEADER + "Updated: no\n\nOther\n")):
             with self.subTest(after=after):
                 self.page("blog/a.md", before)
@@ -220,6 +222,14 @@ class Updated(WithAutomaticDates):
                 self.page("blog/a.md", after)
                 self.commit()
                 self.assertNotIn("without a new Updated", self.ssss().stderr)
+
+    def test_a_date_that_is_still_in_the_older_file_is_not_forgotten(self):
+        for text in ("Text\n", "Other\n"):
+            self.page("blog/a.md", text)
+            self.commit()
+        entry = "blog/a.md: {published: 2026-01-01, updated: 2026-01-09, text: x}\n"
+        (self.root / "ssss.dates.yml").write_text(entry, encoding="utf-8")
+        self.assertNotIn("without a new Updated", self.ssss("--read-only").stderr)
 
     def test_a_date_that_someone_writes_with_the_change_wins(self):
         mine = self.HEADER + "Updated: " + LATER + "\n\nOther text\n"
@@ -234,6 +244,15 @@ class Updated(WithAutomaticDates):
                 dates = AutomaticDates({"updated": True}, lambda name: "Text\n", parse_moment(changed))
                 shown = dates.dated("blog/a.md", {"date": published}, lambda: "Date: " + published + "\n\nOther\n")
                 self.assertEqual(shown.get("updated"), changed if is_update else None)
+
+    def test_a_directory_whose_name_starts_with_a_space(self):
+        self.page("blog/a.md", self.HEADER + "\nText\n")
+        self.source.rename(self.root / " site")
+        self.settings(source=" site")
+        self.commit()
+        (self.root / " site/blog/a.md").write_text(self.HEADER + "\nOther\n", encoding="utf-8")
+        self.build()
+        self.assertRegex((self.root / " site/blog/a.md").read_text(encoding="utf-8"), "^Updated: " + A_MOMENT)
 
     def test_a_post_that_git_does_not_know_is_not_updated(self):
         self.page("blog/a.md", self.HEADER + "\nText\n")
@@ -281,7 +300,7 @@ class Updated(WithAutomaticDates):
                 self.commit()
         self.build()
         written = (self.source / "blog/å.md").read_bytes().decode("latin-1")
-        self.assertRegex(written, "^" + re.escape(self.HEADER) + "Updated: " + A_MOMENT + "\n\nÖ\n$")
+        self.assertRegex(written, "^Updated: " + A_MOMENT + "\n" + re.escape(self.HEADER) + "\nÖ\n$")
 
 
 class TheHeader(WithAutomaticDates):
@@ -304,12 +323,12 @@ class TheHeader(WithAutomaticDates):
                 self.assertEqual(meta_of(read_after), meta_of(read_before) | {"date": "x"})
                 self.assertEqual(without_front_matter(read_after), without_front_matter(read_before))
 
-    def test_updated_is_written_below_the_date(self):
-        for before, after in (("Title: A\nDate: 1\n\nText\n", "Title: A\nDate: 1\nUpdated: x\n\nText\n"),
-                              ("Date: 1\n    2\nTitle: A\n", "Date: 1\n    2\nUpdated: x\nTitle: A\n"),
-                              ("---\ndate: 1\n---\n", "---\ndate: 1\nUpdated: x\n---\n"),
-                              ("Title: A\r\nDate: 1", "Title: A\r\nDate: 1\r\nUpdated: x"),
-                              ("Date: 1", "Date: 1\nUpdated: x"), ("Title: A\n", "Updated: x\nTitle: A\n")):
+    def test_updated_is_written_above_the_date(self):
+        for before, after in (("Title: A\n    B\nDate: 1\n    \nText\n", "Title: A\n    B\nUpdated: x\nDate: 1\n    \nText\n"),
+                              ("Date: 1\n\t\nText\n", "Updated: x\nDate: 1\n\t\nText\n"),
+                              ("---\ndate: 1\n---\n", "---\nUpdated: x\ndate: 1\n---\n"),
+                              ("Title: A\r\nDate: 1", "Title: A\r\nUpdated: x\r\nDate: 1"),
+                              ("Title: A\n\nDate: 1\n", "Updated: x\nTitle: A\n\nDate: 1\n")):
             with self.subTest(before=before):
                 self.assertEqual(with_front_matter(before, "Updated", "x"), after)
 
