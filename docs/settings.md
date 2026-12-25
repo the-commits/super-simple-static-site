@@ -1,7 +1,7 @@
 # Settings
 
 `ssss.yml` is for the whole site, and is the only YAML file. What is about one page is said in the
-[front matter](https://github.com/the-commits/super-simple-static-site/blob/main/README.md#per-page-frontmatter) of that page.
+[front matter](pages.md#front-matter) of that page.
 
 The file can't be empty, but every setting can be left out. `site` holds what the templates show, and the rest says how ssss builds:
 
@@ -36,8 +36,8 @@ site:
 | `title`, `description` | The name of the site and what it is about. A page without its own gets these. Without `title`: *Site Name* |
 | `author`, `email` | Who writes it |
 | `url` | The address of the site, without a directory after the host. Without it: `http://localhost:8000`, so set it before you publish |
-| `language` | The language of the pages, such as `sv`. Norwegian needs quotes: `"no"` |
-| `blog_url` | Where the blog is published, such as `/articles`. Without it: `/blog` |
+| `language` | The language of the pages, as a [code](https://www.w3.org/International/questions/qa-choosing-language-tags) such as `sv`, for screen readers and translation. Norwegian needs quotes: `"no"`. Without them, YAML reads it as false |
+| `blog_url` | Where the blog is published. With `/articles`, `site/source/blog/my-post.md` becomes `/articles/my-post.html`, and the files stay in `blog/`. Link to the blog with `{{ blog_url }}/`. Without it: `/blog` |
 | `breadcrumbs` | `yes` shows [breadcrumbs](breadcrumbs.md) |
 | `seo` | `no` leaves out the tags for search engines and social media, as `--no-seo` does for one build |
 | `image`, `image_alt`, `twitter`, `fediverse`, `icon` and more | [Social media previews](social-media.md) |

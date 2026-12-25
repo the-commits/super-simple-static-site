@@ -1,0 +1,69 @@
+# How ssss works
+
+This is for those who want to change ssss, or build something on it. To make a site, start with [getting started](getting-started.md).
+
+## From settings to a finished site
+
+A build has five parts, and `build` in `ssss/generate/site.py` runs them in this order:
+
+1. **Read the settings.** `ssss.yml`, the flags and the defaults become one dictionary, `config`. Everything that can be wrong in them is checked here.
+   A mistake that is found later would leave the person without a site.
+2. **Empty the output,** but only if ssss built what is in it.
+3. **Render the sources.** Every file in `site/source` becomes a file in `site/build`.
+4. **Write the special files:** the sitemap, the feed, `llms.txt` and `robots.txt`. They are made from the pages that were just built.
+5. **Write dates in the posts,** if the site wants that. It comes last, so that nothing is written when a build fails.
+
+## From a Markdown file to a page
+
+This happens to `site/source/blog/my-post.md`:
+
+| Step | What happens | Where |
+|---|---|---|
+| Choose a rule | A Markdown file becomes a page. A binary file is copied. All other files are templates of their own | `render/rule.py` |
+| Read the front matter | `Title: My Post` becomes `{"title": "My Post"}`. Dates that are missing are filled in | `common/md/`, `render/dates.py` |
+| Render the text | The text is a Jinja template, so `{{ author }}` and `posts("blog")` work in it | `render/page.py` |
+| Make HTML | Markdown becomes HTML | `render/page.py` |
+| Find the layout | The page's own, its directory's, or the default | `render/page.py` |
+| Render the layout | The HTML is `content` in it | `render/engine.py` |
+| Write the file | `site/build/blog/my-post.html` | `render/output.py` |
+
+So a page is rendered twice: first its text, then its layout. Pages and layouts don't escape anything by themselves, so a template must write
+`{{ title | e }}`. Only the XML files are escaped.
+
+A page can list other pages, and a topic page has no file at all. So `render/site.py` first finds out what the site holds, and only as much as
+somebody asks for. `render/blog.py` does the same for posts and topics.
+
+## The names of a page
+
+| Name | For example | With `blog_url: /articles` and `clean_urls: yes` |
+|---|---|---|
+| Source | `blog/my-post.md` | `blog/my-post.md` |
+| Published | `blog/my-post.md` | `articles/my-post.md` |
+| Output | `blog/my-post.html` | `articles/my-post.html` |
+| `page_url` | `/blog/my-post.html` | `/articles/my-post` |
+
+`render/route.py` and `render/value.py` translate between them. Use them, and never put an address together yourself.
+
+## The parts of the code
+
+| Package | What it does | Knows |
+|---|---|---|
+| `ssss/common/` | Files, front matter, dates in text, and defaults | nobody else |
+| `ssss/render/` | Pages, templates, topics and breadcrumbs | `common` |
+| `ssss/configuration/` | Settings and flags, and new sites | the two above, and one check in `generate` |
+| `ssss/generate/` | A whole build, and the special files | `common` and `render` |
+| `ssss/scaffold/` | The templates and stylesheets, and the first pages of a new site | |
+
+Only `render/engine.py` knows Jinja. Only `ssss/__init__.py` prints an error and exits. All other code raises `ValueError` or an `OSError`, with a text that
+says what to do. `tests/test_architecture.py` checks who knows whom.
+
+## What must stay the same
+
+People run new versions on old sites. So these are promises:
+
+- **What a template can use:** variables, functions, filters, blocks and the names of the files. Old sites have copies of the templates.
+- **`ssss/scaffold/shared/`** is used by every site that doesn't have its own file of that name. A change there changes those sites.
+- **The addresses** of pages, and `guid` in the feed. If it changes, feed readers show every old post as new.
+- **What people wrote.** ssss only writes `Date` and `Updated` in a page, and only when it is asked to.
+
+[CONTRIBUTING.md](../CONTRIBUTING.md) has the rules for changing the code, and how to test it.
