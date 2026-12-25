@@ -1,6 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""The sites that versions are compared with. Each is a new site with the same pages, but with settings of its own.
+
+``SITES`` has what is special about each: ``settings`` for ``ssss.yml``, ``site`` for the part with that name, ``templates`` to
+copy to the site, and ``flags`` for every build. All of them can be missing. The pages are written in the ways that people do
+it, with dates in several forms.
+"""
+
 import re
 
 import yaml
@@ -47,6 +54,12 @@ AN_EARLIER_DAY = b"2025-03-04 05:06"
 
 
 def write_settings(site, kind):
+    """Put the settings of a site in its ``ssss.yml``, which must exist.
+
+    Args:
+        site: The directory of the site, as a ``Path``.
+        kind: What is special about it, from ``SITES``.
+    """
     file = site / "ssss.yml"
     settings = yaml.safe_load(file.read_text(encoding="utf-8")) | kind.get("settings", {})
     settings["site"] |= {"url": "https://example.com", "title": "Tea & more"} | kind.get("site", {})
@@ -54,6 +67,12 @@ def write_settings(site, kind):
 
 
 def write_pages(site, kind):
+    """Write the pages, in the encoding of the site.
+
+    Args:
+        site: The directory of the site, as a ``Path``.
+        kind: What is special about it, from ``SITES``.
+    """
     for name, text in PAGES.items():
         file = site / "site/source" / name
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -61,18 +80,53 @@ def write_pages(site, kind):
 
 
 def change_a_page(site, kind):
+    """Add some words to one of the pages, to see what the next build says about when it was updated.
+
+    Args:
+        site: The directory of the site, as a ``Path``. Its pages must be written.
+        kind: What is special about it, from ``SITES``.
+    """
     with open(site / "site/source" / CHANGED_AFTER_THE_FIRST_BUILD, "ab") as file:
         file.write("\nLater words.\n".encode(_encoding(kind)))
 
 
 def move_to_an_earlier_day(site):
+    """Change the dates that ssss has written, so that the site seems to be built on an earlier day.
+
+    Otherwise the next build would be on the day of publishing, when a change is no update. Dates with a time from 2026 on are
+    changed. The pages have older ones, so theirs stay.
+
+    Args:
+        site: The directory of the site, as a ``Path``.
+    """
     for file in [*site.glob("*.dates.yml"), *site.glob("site/source/**/*.md")]:
         file.write_bytes(WRITTEN_BY_SSSS.sub(AN_EARLIER_DAY, file.read_bytes()))
 
 
 def output(site, kind):
+    """Find where a site is built.
+
+    Args:
+        site: The directory of the site, as a ``Path``.
+        kind: What is special about it, from ``SITES``.
+
+    Returns:
+        The path of the built site.
+    """
     return site / kind.get("settings", {}).get("output", "site/build")
 
 
 def _encoding(kind) -> str:
+    """Find the encoding of a site.
+
+    Args:
+        kind: What is special about it, from ``SITES``.
+
+    Returns:
+        The name of the encoding.
+
+    Example:
+        >>> _encoding(SITES["latin"]), _encoding(SITES["plain"])
+        ('latin-1', 'utf-8')
+    """
     return kind.get("settings", {}).get("encoding", "utf-8")

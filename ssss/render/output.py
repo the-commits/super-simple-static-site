@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""The directory that a site is built in."""
+
 import os
 import shutil
 
@@ -8,24 +10,74 @@ from ssss.common.fs.directory import create_directory_if_not_exists
 
 
 class Output:
+    """Writes files in the built site, and makes the directories that they need.
+
+    Attributes:
+        directory: Where the site is built.
+        copies: The paths of the Markdown copies that were written, as text.
+    """
+
     def __init__(self, directory, encoding):
+        """Choose where to write. Nothing is written yet.
+
+        Args:
+            directory: Where the site is built.
+            encoding: The encoding of the files.
+        """
         super().__init__()
         self.directory = directory
         self.copies = set()
         self.__encoding = encoding
 
     def write(self, name, text):
+        """Write a text in a file. A file that is already there is replaced.
+
+        Args:
+            name: The path in the built site, as a ``Value``.
+            text: The text. Its line endings stay as they are.
+
+        Raises:
+            OSError: If the file can't be written.
+            UnicodeEncodeError: If the encoding of the site lacks a letter.
+        """
         with open(self.__path(name), "w", encoding=self.__encoding, newline="") as file:
             file.write(text)
 
     def write_copy(self, name, text):
+        """Write the Markdown copy of a page, and remember that the page has one.
+
+        Args:
+            name: The path of the copy in the built site, as a ``Value``.
+            text: The text of the copy.
+
+        Raises:
+            OSError: If the file can't be written.
+            UnicodeEncodeError: If the encoding of the site lacks a letter.
+        """
         self.copies.add(name.value())
         self.write(name, text)
 
     def copy(self, file, name):
+        """Copy a file, such as an image, without changing its content.
+
+        Args:
+            file: The full path of the source file.
+            name: The path in the built site, as a ``Value``.
+
+        Raises:
+            OSError: If the file can't be read or written.
+        """
         shutil.copyfile(file, self.__path(name))
 
     def __path(self, name):
+        """Find the full path of a file, and make its directory.
+
+        Args:
+            name: The path in the built site, as a ``Value``.
+
+        Returns:
+            The full path.
+        """
         path = os.path.join(self.directory, name.value())
         create_directory_if_not_exists(os.path.dirname(path))
         return path

@@ -2,6 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Build the same sites with two versions of ssss, and show every difference.
+
+People run new versions on old sites. So each site is first built with the older version, some of it is changed, and then the
+newer version builds it in the same directory.
+"""
+
 import argparse
 import os
 import shutil
@@ -20,6 +26,14 @@ LAST_STABLE_TAG = ("describe", "--tags", "--abbrev=0", "--match", "v*", "--exclu
 
 
 def parse_arguments():
+    """Read the command line.
+
+    Returns:
+        The choices: ``before``, ``after``, ``sites`` and ``intended``. ``before`` is ``None`` for the last stable tag.
+
+    Raises:
+        SystemExit: If the command line asks for help, or is wrong.
+    """
     parser = argparse.ArgumentParser(description="Build the same sites with two versions of ssss, and show every difference.")
     parser.add_argument("--before", help="a tag, or a directory with ssss in it (default: the last stable tag)")
     parser.add_argument("--after", type=Path, default=PROJECT, help="a directory with ssss in it (default: this one)")
@@ -30,6 +44,11 @@ def parse_arguments():
 
 
 def main():
+    """Compare the sites, several at the same time, and print what is different.
+
+    Raises:
+        SystemExit: If there is a difference that isn't intended, or if a version can't be found or can't build a site.
+    """
     args = parse_arguments()
     with tempfile.TemporaryDirectory() as directory:
         try:
@@ -47,6 +66,18 @@ def main():
 
 
 def code_of(version, directory) -> Path:
+    """Find the code of a version.
+
+    Args:
+        version: A directory with ``ssss`` in it, or else a tag or anything else that git knows as a commit.
+        directory: Where to unpack the code of a commit, as a ``Path``.
+
+    Returns:
+        The full path of the directory that has ``ssss`` in it.
+
+    Raises:
+        subprocess.CalledProcessError: If git doesn't know the version.
+    """
     if Path(version, "ssss").is_dir():
         return Path(version).resolve()
     code = directory / "code"
@@ -56,10 +87,37 @@ def code_of(version, directory) -> Path:
 
 
 def git(*arguments) -> bytes:
+    """Run git in this project.
+
+    Args:
+        *arguments: What git shall do.
+
+    Returns:
+        What git prints, as bytes.
+
+    Raises:
+        subprocess.CalledProcessError: If git fails.
+    """
     return subprocess.run(["git", "-C", str(PROJECT), *arguments], check=True, capture_output=True).stdout
 
 
 def compare(name, before, after, directory) -> dict:
+    """Build one of the sites with both versions.
+
+    Args:
+        name: The name of the site in ``SITES``.
+        before: The directory with the older code, as a full path.
+        after: The directory with the newer code, as a full path. Python doesn't find a relative one, since ssss runs in the
+            directory of the site.
+        directory: Where to make the site, as a ``Path``. It must not exist.
+
+    Returns:
+        What is different in each file, by the name of the site and the file. The newer version builds twice, and a file that
+        changes the second time is there too.
+
+    Raises:
+        subprocess.CalledProcessError: If one of the versions can't build the site.
+    """
     kind, old, new = SITES[name], directory / "old", directory / "new"
     make_site(old, kind, before)
     shutil.copytree(old, new)
@@ -70,6 +128,13 @@ def compare(name, before, after, directory) -> dict:
 
 
 def make_site(site, kind, code):
+    """Make a site that has been in use for a while: it was built on an earlier day, and a page has changed since then.
+
+    Args:
+        site: Where to make it, as a ``Path``. It must not exist.
+        kind: What is special about it, from ``SITES``.
+        code: The directory with the code to build it with.
+    """
     site.mkdir(parents=True)
     ssss(site, code, "--scaffold")
     for template in kind.get("templates", ()):
@@ -82,11 +147,31 @@ def make_site(site, kind, code):
 
 
 def build(site, kind, code) -> dict:
+    """Build a site.
+
+    Args:
+        site: The directory of the site.
+        kind: What is special about it, from ``SITES``. Its flags are used.
+        code: The directory with the code of ssss.
+
+    Returns:
+        The content of each built file, by its path.
+    """
     ssss(site, code, *kind.get("flags", ()))
     return contents(output(site, kind))
 
 
 def ssss(site, code, *arguments):
+    """Run ssss from its code, without installing it.
+
+    Args:
+        site: The directory to run it in.
+        code: The directory with the code of ssss, as a full path.
+        *arguments: The flags for ssss.
+
+    Raises:
+        subprocess.CalledProcessError: If ssss fails. It has what ssss printed.
+    """
     subprocess.run([sys.executable, "-m", "ssss", *arguments], cwd=site, check=True, capture_output=True,
                    env=os.environ | {"PYTHONPATH": str(code)})
 

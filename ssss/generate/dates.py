@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Write automatic dates in the front matter of the pages.
+
+These are files that people have written, so everything else in them must stay the same, byte for byte. A page where that can't
+be done is left alone.
+"""
+
 import codecs
 import logging
 from pathlib import Path
@@ -12,6 +18,15 @@ logger = logging.getLogger(__name__)
 
 
 def write_dates(searchpath, encoding, new):
+    """Write the new dates of a build in the pages, and tell which pages got any.
+
+    A page that can't be written doesn't stop the others. It is told as a warning, since the site is already built.
+
+    Args:
+        searchpath: The source directory.
+        encoding: The encoding of the pages.
+        new: The dates for each source file: a ``Change`` by ``Date`` or ``Updated``, as in ``AutomaticDates.new``.
+    """
     for name, dates in new.items():
         keys = " and ".join(dates)
         try:
@@ -22,12 +37,33 @@ def write_dates(searchpath, encoding, new):
 
 
 def warn_about_unsaved_dates(new):
+    """Warn about posts that got the date of today in a build that may not write it.
+
+    Such a post would be new again in every build. ``Updated`` isn't mentioned, because only a page that differs from its last
+    commit gets it.
+
+    Args:
+        new: The dates for each source file, as in ``AutomaticDates.new``.
+    """
     for name in (name for name, dates in new.items() if "Date" in dates):
         logger.warning("%s has no Date of its own, and is new in every build. "
                        "Build it without --read-only, and commit it", name)
 
 
 def change_dates(searchpath, encoding, changes) -> dict:
+    """Write dates in pages, and tell which pages couldn't be written.
+
+    Two names can lead to the same file, for example with a symbolic link. Then the file is written once, with the dates of the
+    first name.
+
+    Args:
+        searchpath: The source directory.
+        encoding: The encoding of the pages.
+        changes: The dates for each source file: a ``Change`` by ``Date`` or ``Updated``.
+
+    Returns:
+        The error for each source file that wasn't written. Empty if all went well.
+    """
     reasons = {}
     page_called = {name: _page_at(Path(searchpath, name)) for name in changes}
     for name, page in page_called.items():
@@ -37,6 +73,14 @@ def change_dates(searchpath, encoding, changes) -> dict:
 
 
 def _page_at(path) -> object:
+    """Find something that is the same for all names of a file.
+
+    Args:
+        path: The path of the file, as a ``Path``.
+
+    Returns:
+        The disk and the number of the file on it. The path itself if there is no such file.
+    """
     try:
         page = path.stat()
         return page.st_dev, page.st_ino
@@ -45,6 +89,16 @@ def _page_at(path) -> object:
 
 
 def _reason_not_to_write(path, encoding, dates) -> Exception | None:
+    """Write dates in a page, and give the error instead of raising it.
+
+    Args:
+        path: The page, as a ``Path``.
+        encoding: Its encoding.
+        dates: A ``Change`` by ``Date`` or ``Updated``.
+
+    Returns:
+        The error, or ``None`` if the dates are in the page now.
+    """
     try:
         return _write(path, encoding, dates)
     except (OSError, ValueError) as e:
@@ -52,6 +106,17 @@ def _reason_not_to_write(path, encoding, dates) -> Exception | None:
 
 
 def _write(path, encoding, dates):
+    """Write dates in a page, unless someone has written others there during the build.
+
+    Args:
+        path: The page, as a ``Path``.
+        encoding: Its encoding.
+        dates: A ``Change`` by ``Date`` or ``Updated``. Those that the page already has are skipped.
+
+    Raises:
+        ValueError: If the page says something else than before the build, or can't be changed safely.
+        OSError: If the page can't be read or written.
+    """
     meta = read_meta(path, encoding)
     unsaved = {key: change for key, change in dates.items() if meta.get(key.lower()) != change.after}
     if any(meta.get(key.lower()) != change.before for key, change in unsaved.items()):
@@ -61,6 +126,20 @@ def _write(path, encoding, dates):
 
 
 def _write_lines(path, encoding, dates):
+    """Write a line for each date in the front matter of a page.
+
+    The page is only written if it can be read and written back without any other change.
+
+    Args:
+        path: The page, as a ``Path``.
+        encoding: Its encoding.
+        dates: A ``Change`` by ``Date`` or ``Updated``.
+
+    Raises:
+        UnicodeError: If the page has another encoding, or if its bytes would become others.
+        ValueError: If its front matter comes after a Jinja tag, see ``with_front_matter``.
+        OSError: If the page can't be read or written.
+    """
     before = path.read_bytes()
     encoding = _without_a_mark_of_its_own(encoding) if not before.startswith(codecs.BOM_UTF8) else encoding
     text = before.decode(encoding)
@@ -72,4 +151,19 @@ def _write_lines(path, encoding, dates):
 
 
 def _without_a_mark_of_its_own(encoding) -> str:
+    """Find the encoding for a page that has no byte order mark, so that it doesn't get one.
+
+    Args:
+        encoding: The name of the encoding of the site.
+
+    Returns:
+        ``utf-8`` for UTF-8 with a mark. Any other name is given back as it is.
+
+    Raises:
+        LookupError: If Python doesn't know the encoding.
+
+    Example:
+        >>> _without_a_mark_of_its_own("utf-8-sig"), _without_a_mark_of_its_own("latin-1")
+        ('utf-8', 'latin-1')
+    """
     return "utf-8" if codecs.lookup(encoding).name == "utf-8-sig" else encoding

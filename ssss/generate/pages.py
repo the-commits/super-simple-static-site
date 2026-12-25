@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""The pages of a built site, as the sitemap, the feed and ``llms.txt`` need them.
+
+The pages are found by listing the built files. So a page counts whatever it was made from, and drafts can't slip in.
+"""
+
 from pathlib import PurePosixPath
 
 from ssss.common.fs.directory import files_of_build
@@ -13,6 +18,33 @@ INDEX = "index.html"
 
 
 def built_pages(outpath, route, encoding, copies, site_description, meta_of_built) -> list[dict]:
+    """Describe every page of a built site.
+
+    Args:
+        outpath: Where the site is built.
+        route: The ``Route`` that gives the address to link to.
+        encoding: The encoding of the built pages.
+        copies: The paths of the Markdown copies that were written, as text.
+        site_description: What to say about a page that has no description.
+        meta_of_built: A function that takes the path of a built page and gives its front matter, as ``Site.meta_of_built``.
+
+    Returns:
+        A dict for each page, sorted by path, with these names:
+
+        - ``file``: The path in the built site.
+        - ``url``: The address, always with ``.html``.
+        - ``page_url``: The address to link to.
+        - ``markdown_url``: The address of the Markdown copy, or ``None``.
+        - ``title``: From the front matter, or else the heading, or else the name of the file.
+        - ``description``, ``date``, ``updated``, ``topics``: What the page says. A date that it doesn't have is ``None`` or
+          empty.
+        - ``lastmod``, ``changefreq``, ``priority``: What the sitemap says.
+        - ``content``: The whole HTML.
+
+    Raises:
+        OSError: If a page can't be read.
+        UnicodeError: If a page has another encoding.
+    """
     pages = []
     for html_file in sorted(files_of_build(outpath, "*.html")):
         file = html_file.relative_to(outpath)
@@ -23,11 +55,37 @@ def built_pages(outpath, route, encoding, copies, site_description, meta_of_buil
 
 
 def is_post(page, blog_url) -> bool:
+    """Tell if a page belongs in the feed.
+
+    Args:
+        page: The page, with ``file`` and ``date``.
+        blog_url: The address of the blog, with a slash first.
+
+    Returns:
+        True if it has a date, wherever it is, or if it is directly in the blog. The index page of the blog only counts if it
+        has a date.
+
+    Example:
+        >>> [is_post({"file": file, "date": None}, "/blog") for file in ("blog/tea.html", "blog/index.html", "about.html")]
+        [True, False, False]
+        >>> is_post({"file": "about.html", "date": "2026-01-02"}, "/blog")
+        True
+    """
     file = PurePosixPath("/", page["file"])
     return bool(page["date"]) or (file.parent == PurePosixPath(blog_url) and file.name != INDEX)
 
 
 def _addresses(file, route, copies) -> dict:
+    """Find where a page is, and where its Markdown copy is.
+
+    Args:
+        file: The path in the built site, as a ``Path``.
+        route: The ``Route``.
+        copies: The paths of the Markdown copies.
+
+    Returns:
+        ``file``, ``url``, ``markdown_url`` and ``page_url``, as in ``built_pages``.
+    """
     return {
         "file": file.as_posix(),
         "url": Url(file).value(),
@@ -37,6 +95,18 @@ def _addresses(file, route, copies) -> dict:
 
 
 def _about(own_meta, file, content, site_description) -> dict:
+    """Collect what is said about a page.
+
+    Args:
+        own_meta: Its front matter. A value on several lines may be a list.
+        file: The path in the built site, as a ``Path``.
+        content: Its HTML.
+        site_description: What to say if the front matter has no description. One that is there but empty stays empty.
+
+    Returns:
+        The title, the description, the topics, the dates, and what the sitemap says, as in ``built_pages``. Unless the page
+        says something else, ``priority`` is ``1.0`` for the start page and ``0.5`` for all others.
+    """
     meta = {key: one_line(value) for key, value in own_meta.items()}
     return {
         "topics": topic_titles(own_meta.get("topics")),

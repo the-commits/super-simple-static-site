@@ -2,6 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Build a site with many posts and images twice, and check time, memory and result.
+
+Something that is fast enough for ten posts can take minutes for ten thousand, and the tests of small sites don't show it.
+"""
+
 import argparse
 import os
 import resource
@@ -19,6 +24,14 @@ KILOBYTES_IN_A_MEGABYTE = 1024
 
 
 def parse_arguments():
+    """Read the command line.
+
+    Returns:
+        The choices: ``project``, ``posts``, ``images``, ``max_seconds`` and ``max_megabytes``.
+
+    Raises:
+        SystemExit: If the command line asks for help, or is wrong.
+    """
     parser = argparse.ArgumentParser(
         description="Build a site with many posts and images twice, and check time, memory and result.")
     parser.add_argument("--project", type=Path, default=PROJECT, help="the ssss to build with (default: this one)")
@@ -30,6 +43,20 @@ def parse_arguments():
 
 
 def ssss(project, site, *arguments) -> float:
+    """Run ssss in a directory, and take the time.
+
+    Args:
+        project: The directory with the code of ssss, as a full path. Python doesn't find it otherwise, since ssss runs in
+            ``site``.
+        site: The directory to run it in.
+        *arguments: The flags for ssss.
+
+    Returns:
+        How many seconds it took.
+
+    Raises:
+        SystemExit: If ssss fails, with what it printed.
+    """
     started = time.monotonic()
     result = subprocess.run([sys.executable, "-m", "ssss", *arguments], cwd=site, capture_output=True, text=True,
                             env=os.environ | {"PYTHONPATH": str(project)})
@@ -39,6 +66,19 @@ def ssss(project, site, *arguments) -> float:
 
 
 def try_site(site, args) -> list[str]:
+    """Make a site, build it twice, and look for problems. The time and the memory are printed.
+
+    Args:
+        site: The directory to make it in, as a ``Path``.
+        args: The choices from ``parse_arguments``.
+
+    Returns:
+        What is wrong, one text for each problem. Empty if all is well. The time limit is for each of the two builds. The
+        memory is that of the run of ssss that used the most.
+
+    Raises:
+        SystemExit: If ssss fails.
+    """
     ssss(args.project, site, "--scaffold")
     write_content(site / "site/source", args.posts, args.images)
     seconds = [ssss(args.project, site)]
@@ -54,6 +94,11 @@ def try_site(site, args) -> list[str]:
 
 
 def main():
+    """Try a large site in a temporary directory.
+
+    Raises:
+        SystemExit: If something is wrong, with the first 20 problems.
+    """
     args = parse_arguments()
     with tempfile.TemporaryDirectory() as directory:
         found = try_site(Path(directory), args)

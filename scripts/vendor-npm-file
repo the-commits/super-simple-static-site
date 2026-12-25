@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Copy one file from an npm package, checked against the checksum of the package. Neither Node nor npm is needed."""
+
 import argparse
 import sys
 from pathlib import Path
@@ -12,6 +14,14 @@ from npm.registry import fetch, read_distribution
 
 
 def parse_arguments():
+    """Read the command line.
+
+    Returns:
+        The choices: ``package``, ``version``, ``file``, ``to``, ``registry`` and ``dry_run``.
+
+    Raises:
+        SystemExit: If the command line asks for help, or is wrong.
+    """
     parser = argparse.ArgumentParser(description="Copy one file from an npm package, checked against its sha512.")
     parser.add_argument("--package", required=True, help="package name, e.g. @scope/name")
     parser.add_argument("--version", required=True, help="exact version, e.g. 1.2.3")
@@ -23,6 +33,11 @@ def parse_arguments():
 
 
 def main():
+    """Download the package, check it, and write the file.
+
+    Raises:
+        SystemExit: If the package can't be downloaded, has the wrong checksum, or lacks the file. Nothing is written then.
+    """
     args = parse_arguments()
     source = args.package + "@" + args.version
     try:

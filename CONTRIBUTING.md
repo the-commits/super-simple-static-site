@@ -12,9 +12,10 @@ poetry run pre-commit install --hook-type commit-msg
 
 ## Rules
 
-1. **One function, one thing.** At most 25 lines and a complexity of 7.
-2. **One file, one job.** At most 200 lines.
-3. **Names explain the code.** No comments or docstrings, except what tools read, such as the license header and `noqa`.
+1. **One function, one thing.** At most 25 lines and a complexity of 7. Docstrings don't count.
+2. **One file, one job.** At most 200 lines. Docstrings don't count here either.
+3. **Names explain the code, and docstrings document it.** No other comments, except what tools read, such as the license header and
+   `noqa`. See [docstrings](#docstrings).
 4. **Write it once.** Look for a function that does it before you write a new one.
 5. **Test first.** See the test fail, then make it pass. Everything in `ssss/` is covered, every branch too.
 6. **A page has one address**, the same in links, canonical, sitemap and feed.
@@ -113,6 +114,30 @@ def application_config_file_extension() -> list[str]:
 | Default-value helpers | `application_default_` prefix | `application_default_encoding()` |
 | Private instance attributes | double underscore | `self.__config` |
 
+### Docstrings
+
+Every module, class and function has one, the private ones too. They are the reference on the documentation site, and
+`tests/test_docstrings.py` checks them. We write them in
+[Google style](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings), without types when the name says enough:
+
+```python
+def have_write_permission(dir_path) -> bool:
+    """Tell if new files can be made in a directory.
+
+    Args:
+        dir_path: The directory.
+
+    Returns:
+        True if this user may both open the directory and write in it.
+    """
+```
+
+- **The first line is a sentence** that says what it does, seen from the one who calls it.
+- **Then why,** when the name can't say it: what it protects against, or what goes wrong without it. Not how: the code says that.
+- **`Args`, `Returns` or `Yields`, and `Raises`** when there are any. `Raises` also has what comes from the functions it calls, if the caller must
+  know. Say what a value may be when that isn't plain, such as `None` or an empty text.
+- **An `Example`** for a function that takes and gives plain values. It is run as a test.
+
 ### Class Design
 
 Prefer functions, and a class only for state that belongs together. Store internal state in double-underscore private attributes.
@@ -182,7 +207,8 @@ We work with [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/
   and deleted when it is merged.
 - **An epic** is what one stable version is about, one at a time. It gives the version, by
   [semantic versioning](https://semver.org): `v3.8.0` with a feature, `v3.7.2` with fixes only. Start its release branch with
-  `git push origin origin/develop:refs/heads/release/v3.8.0-beta`.
+  `git push origin origin/develop:refs/heads/release/v3.8.0-beta`. While the version before it is still a beta, start from that
+  release branch instead, and `git cherry-pick` its fixes to the new one. Never merge the two: the workflow would lose the merge.
 - **The plan** is on GitHub: an epic is a [milestone](https://github.com/the-commits/super-simple-static-site/milestones), its work
   is issues, and the sprints are in the [project](https://github.com/users/the-commits/projects/6). To help, choose an issue and say
   so in it. A pull request says `Closes #N`.
