@@ -43,8 +43,9 @@ It is for posts, the pages directly in `site/source/blog/`. Each page can choose
 
 **Build before you commit.** ssss tells which pages it wrote in, and changes nothing else in them. If you forget, a new post
 gets its `Date` in the next build. A changed post doesn't get an `Updated`, but ssss warns when the last commit changed the
-text of a page without a new one, and says which line to write. A copy without git, such as one from `git archive`, can't be
-checked.
+text of a page without a new one, and says which line to write. It needs the commit before that one: a copy without git, such
+as one from `git archive`, can't be checked, and neither can a clone with only one commit, which `actions/checkout` makes
+unless you set `fetch-depth: 2`.
 
 This pre-commit hook builds for you. It also adds everything else that you have changed in `site/source` to the commit:
 
