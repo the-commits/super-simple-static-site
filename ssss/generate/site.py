@@ -21,7 +21,7 @@ def build(config):
         save_moved_dates(config, with_new_dates(moving, site.dates.new))
         new = {name: dates for name, dates in site.dates.new.items() if name not in moving.entries}
         write_dates(config["searchpath"], config["encoding"], new)
-    warn_about_forgotten_updates(config, committed, site)
+    warn_about_forgotten_updates(config, committed, site, moving.entries)
 
 
 def bake(config, committed, moving) -> Site:
