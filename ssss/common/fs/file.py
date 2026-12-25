@@ -73,7 +73,13 @@ def _be_like(original, copy):
     owner = original.stat()
     os.chown(copy, owner.st_uid, owner.st_gid)
     shutil.copystat(original, copy)
+    if _marks(copy) != _marks(original):
+        raise PermissionError("Not the same readers as " + str(original))
     os.utime(copy)
+
+
+def _marks(file) -> list[str]:
+    return sorted(os.listxattr(file)) if hasattr(os, "listxattr") else []
 
 
 def _overwrite_in_place(path, content):
