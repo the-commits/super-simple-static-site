@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Rewrite a stylesheet so that older browsers understand it."""
+
 import argparse
 import sys
 from pathlib import Path
@@ -11,6 +13,14 @@ from css.lower import lower
 
 
 def parse_arguments():
+    """Read the command line.
+
+    Returns:
+        The choices: ``source``, ``target``, ``browsers_file`` and ``dry_run``.
+
+    Raises:
+        SystemExit: If the command line asks for help, or is wrong.
+    """
     parser = argparse.ArgumentParser(description="Rewrite a stylesheet so that older browsers understand it.")
     parser.add_argument("--in", required=True, type=Path, dest="source", help="stylesheet to read")
     parser.add_argument("--out", required=True, type=Path, dest="target", help="where to write the result, can be the same")
@@ -21,6 +31,11 @@ def parse_arguments():
 
 
 def main():
+    """Rewrite the stylesheet, and tell for which browsers.
+
+    Raises:
+        SystemExit: If a file can't be read, or its content can't be used. Nothing is written then.
+    """
     args = parse_arguments()
     try:
         browsers = read_browsers(args.browsers_file.read_text(encoding="utf-8"))

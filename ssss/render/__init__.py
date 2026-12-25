@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Turn the source files of a site into pages.
+
+Most of what the rest of ssss needs of the rendering is collected here. ``Site`` renders a whole site. It asks each file which
+``Rule`` it follows, a ``Route`` where it is published, and an ``Engine`` for its template.
+"""
+
 from .contract import Engine, Route, Rule, Specification, Value
 from .dates import AutomaticDates
 from .dates import Change

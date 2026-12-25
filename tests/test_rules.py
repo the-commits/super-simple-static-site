@@ -16,6 +16,7 @@ LICENSE_LINE = "# SPDX-License-Identifier: " + LICENSE
 LONGEST_FUNCTION = 25
 LONGEST_MODULE = 200
 LONGEST_README = 80
+HAVE_DOCSTRINGS = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 COMMENT_THAT_TOOLS_READ = re.compile(r"#!.*|# SPDX-License-Identifier: \S+|# Copyright \(C\) .*|# noqa(: [A-Z]+\d+)?")
 
 
@@ -34,7 +35,26 @@ def places(texts, kinds, is_wrong) -> list[str]:
 
 
 def length(function) -> int:
-    return function.end_lineno - function.lineno + 1
+    return function.end_lineno - function.lineno + 1 - len(lines_of_docstrings(function))
+
+
+def lines_of_docstrings(node) -> set[int]:
+    return {line for inner in ast.walk(node) for text in docstring_of(inner)
+            for line in range(text.lineno, text.end_lineno + 1)}
+
+
+def docstring_of(node) -> list:
+    return node.body[:1] if isinstance(node, HAVE_DOCSTRINGS) and ast.get_docstring(node) else []
+
+
+def lines_of_code(text) -> int:
+    return len(text.splitlines()) - len(lines_of_docstrings(ast.parse(text)))
+
+
+def loose_texts(text) -> list:
+    tree = ast.parse(text)
+    docstrings = [docstring for node in ast.walk(tree) for docstring in docstring_of(node)]
+    return [node for node in ast.walk(tree) if isinstance(node, ast.Expr) and is_text(node) and node not in docstrings]
 
 
 def is_text(expression) -> bool:
@@ -60,14 +80,18 @@ class Rules(unittest.TestCase):
         self.assertEqual(places(sources("ssss", "scripts"), functions, lambda f: length(f) > LONGEST_FUNCTION), [])
 
     def test_a_file_has_one_job(self):
-        long = [name for name, text in sources("ssss", "scripts").items() if len(text.splitlines()) > LONGEST_MODULE]
+        long = [name for name, text in sources("ssss", "scripts").items() if lines_of_code(text) > LONGEST_MODULE]
         self.assertEqual(long, [])
 
     def test_names_explain_the_code(self):
         texts = sources("ssss", "scripts", "tests")
-        self.assertEqual(places(texts, ast.Expr, is_text), [])
+        self.assertEqual([name for name, text in texts.items() if loose_texts(text)], [])
         self.assertEqual([name + ":" + str(comment.start[0]) for name, text in texts.items() for comment in comments(text)
                           if not COMMENT_THAT_TOOLS_READ.fullmatch(comment.string)], [])
+
+    def test_docstrings_are_not_code(self):
+        text = '"""A.\n\nB.\n"""\n\n\ndef f():\n    """C.\n\n    D.\n    """\n    return 1\n    "loose"\n'
+        self.assertEqual((lines_of_code(text), length(ast.parse(text).body[1]), len(loose_texts(text))), (5, 3, 1))
 
     def test_every_file_tells_its_license(self):
         texts = sources("ssss", "scripts", "tests")

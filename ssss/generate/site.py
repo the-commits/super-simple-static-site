@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""A build from start to finish."""
+
 from ssss.generate.committed import Committed
 from ssss.generate.dates import warn_about_unsaved_dates, write_dates
 from ssss.generate.forgotten import warn_about_forgotten_updates
@@ -11,6 +13,18 @@ from ssss.render import AutomaticDates, JinjaEngine, Site
 
 
 def build(config):
+    """Build the whole site: the pages, the special files, and the dates that are new.
+
+    The older file with dates is read before the output is emptied, so that a mistake in it doesn't cost the last build. Dates
+    are written in the source when everything else is done, so a build that fails changes no page.
+
+    Args:
+        config: The settings, from ``Application``. With ``read_only``, nothing in the source is changed.
+
+    Raises:
+        ValueError: If the output holds files that ssss didn't build, or if something in the source has an error.
+        OSError: If a file can't be read or written, or a template is missing.
+    """
     moving = moving_dates(config, config["automatic_dates"])
     committed = Committed(config["searchpath"], config["encoding"], config["rules"][0].is_satisfied_by)
     site = bake(config, committed, moving.changes)
@@ -25,6 +39,21 @@ def build(config):
 
 
 def bake(config, committed, moving) -> Site:
+    """Empty the output and render the pages.
+
+    Args:
+        config: The settings, from ``Application``.
+        committed: The ``Committed`` for the source directory, which shows if a page has changed.
+        moving: Dates from the older file that aren't written in the pages yet, a ``Change`` by ``Date`` or ``Updated`` for
+            each source file. The pages are rendered as if they were.
+
+    Returns:
+        The rendered ``Site``. It knows which dates are new, and what the special files need.
+
+    Raises:
+        ValueError: If the output holds files that ssss didn't build, or if something in the source has an error.
+        OSError: If a file can't be read or written, or a template is missing.
+    """
     dates = AutomaticDates(config["automatic_dates"], committed.before_change, moving=moving)
     empty_output(config["outpath"], config["searchpath"])
     engine = JinjaEngine(

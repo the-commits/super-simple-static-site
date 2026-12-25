@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""The command line of ssss."""
+
 import argparse
 
 from ssss.common.application import application_description, application_name, application_version
@@ -20,6 +22,24 @@ BUILDING_A_SITE = {
 
 
 def read_arguments(given=None) -> argparse.Namespace:
+    """Read the command line.
+
+    Args:
+        given: The arguments as a list of texts, without the name of the program. ``None`` takes them from the command line.
+
+    Returns:
+        What is chosen, with a name for each flag, such as ``no_seo``. A switch that isn't given is False. ``config`` and
+        ``customize`` are ``None`` when they aren't given, and ``customize`` is an empty text when it has no name after it.
+
+    Raises:
+        SystemExit: After ``--help`` and ``--version``, with code 0. With code 2 and a message if an argument is unknown, or if
+            two can't be used together.
+
+    Example:
+        >>> chosen = read_arguments(["--no-feed", "--customize"])
+        >>> chosen.no_feed, chosen.no_sitemap, chosen.customize, chosen.config
+        (True, False, '', None)
+    """
     parser = argparse.ArgumentParser(
         prog=application_name(), description=application_description(), epilog=application_version())
     parser.add_argument("-c", "--config", help="Path to configuration file")
@@ -38,5 +58,11 @@ def read_arguments(given=None) -> argparse.Namespace:
 
 
 def _add_switches(parser, switches):
+    """Add flags that are either given or not.
+
+    Args:
+        parser: The parser that gets them.
+        switches: The name of each flag, and what ``--help`` says about it.
+    """
     for name, purpose in switches.items():
         parser.add_argument(name, action="store_true", help=purpose)

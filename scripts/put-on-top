@@ -2,20 +2,67 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Rebase branches of a remote on a commit, and print those that moved.
+
+When ``main`` has got something new, the branches with the work that comes next need it too. The script needs only git and
+Python, so that it can be copied and run without the project.
+"""
+
 import argparse
 import subprocess
 import sys
 
 
 def git(*arguments, check=True):
+    """Run git in the current directory. Its errors go straight to the terminal.
+
+    Args:
+        check: False if the caller looks at the exit code itself.
+        *arguments: What git shall do.
+
+    Returns:
+        The finished process, with what git printed as ``stdout`` and the exit code as ``returncode``.
+
+    Raises:
+        subprocess.CalledProcessError: If git fails and ``check`` is True.
+    """
     return subprocess.run(["git", *arguments], check=check, stdout=subprocess.PIPE, text=True)
 
 
 def commit_of(name):
+    """Find the commit that a name stands for now.
+
+    Args:
+        name: A branch, a tag, or anything else that git knows as a commit.
+
+    Returns:
+        The id of the commit.
+
+    Raises:
+        subprocess.CalledProcessError: If git doesn't know the name.
+    """
     return git("rev-parse", name + "^{commit}").stdout.strip()
 
 
 def put_on_top(branch, base, remote):
+    """Rebase a branch of the remote and push it, unless it already has the commit.
+
+    The working directory must have no changes. If the branch needs a rebase, the directory is left at another commit, without
+    a branch.
+
+    Args:
+        branch: The name of the branch.
+        base: The commit to put it on top of.
+        remote: The name of the remote.
+
+    Returns:
+        True if the branch was moved, and False if it already had the commit.
+
+    Raises:
+        ValueError: If the rebase stops, because both have changed the same lines. The branch stays as it was.
+        subprocess.CalledProcessError: If git fails with something else. Most likely someone pushed to the branch meanwhile.
+            Their work isn't overwritten.
+    """
     here = "refs/remotes/" + remote + "/" + branch
     there = "refs/heads/" + branch
     git("fetch", "--quiet", remote, "+" + there + ":" + here)
@@ -31,6 +78,13 @@ def put_on_top(branch, base, remote):
 
 
 def main():
+    """Move the branches from the command line, and print the name of each that moved.
+
+    A branch that can't be moved is told as an error, in the form that GitHub shows, and the others are still tried.
+
+    Returns:
+        The exit code: 1 if a branch has to be moved by hand, or else 0.
+    """
     parser = argparse.ArgumentParser(description="Rebase branches of a remote on a commit, and print those that moved.")
     parser.add_argument("--base", required=True, help="the commit that the branches are put on top of")
     parser.add_argument("--remote", default="origin", help="where the branches are (default: origin)")

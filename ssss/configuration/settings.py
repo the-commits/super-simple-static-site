@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Read ``ssss.yml``, and make the settings of a build from it, the command line and the default values."""
+
 import os
 from pathlib import Path
 
@@ -34,6 +36,18 @@ LEFT_OUT = {"no_sitemap": "sitemap.xml", "no_feed": "rss.xml", "no_llm": "llms.t
 
 
 def read_settings(file) -> dict:
+    """Read the file with the settings.
+
+    Args:
+        file: The file. It is always read as UTF-8.
+
+    Returns:
+        The settings as they are written, without default values.
+
+    Raises:
+        OSError: If the file can't be read.
+        ValueError: If the file isn't YAML, is empty, or holds something else than names and values.
+    """
     with open(file, "r", encoding="utf-8") as text:
         try:
             settings = yaml.safe_load(text)
@@ -45,10 +59,53 @@ def read_settings(file) -> dict:
 
 
 def with_defaults(defaults, settings) -> dict:
+    """Fill in what the settings don't say.
+
+    Args:
+        defaults: The default settings, with ``site``.
+        settings: What is written in ``ssss.yml``. It wins, also when a value is blank. ``site`` may be missing or blank.
+
+    Returns:
+        All settings. ``site`` is joined name by name, so that a site with only a title keeps the other default values.
+
+    Raises:
+        ValueError: If ``site`` isn't names and values.
+
+    Example:
+        >>> with_defaults({"site": {"title": "Site Name", "url": "/"}}, {"output": "public", "site": {"title": "Tea"}})
+        {'site': {'title': 'Tea', 'url': '/'}, 'output': 'public'}
+    """
     return defaults | settings | {"site": defaults["site"] | _names_and_values(settings.get("site"), "site")}
 
 
 def build_config(settings, arguments, settings_file) -> dict:
+    """Make all that a build needs to know, and refuse what can't work.
+
+    Args:
+        settings: The settings with their default values, from ``with_defaults``.
+        arguments: The command line, from ``read_arguments``.
+        settings_file: The path of the file with the settings.
+
+    Returns:
+        The settings of the build, by name:
+
+        - ``searchpath``, ``outpath``: The full paths of the source and the output.
+        - ``rules``: A list with the rule for which files are Markdown pages.
+        - ``encoding``: The name of the encoding of the source and the site.
+        - ``followlinks``: Whether symbolic links to directories are followed.
+        - ``no_sitemap``, ``no_feed``, ``no_llm``: Whether these files are left out.
+        - ``route``: Where the blog is published, and what the addresses of pages look like.
+        - ``env_globals``: The variables that every template can use: ``site``, each name in it, ``charset``, and the three
+          above that start with ``no_``.
+        - ``agent_ready``: Whether files for AI agents are written.
+        - ``automatic_dates``: The setting ``dates``, or an empty dict.
+        - ``settings_file``: The same as the argument, so that it isn't published if it is in the source.
+        - ``read_only``: Whether the source must stay as it is.
+        - ``older_dates_file``: Where ssss 3.7.0 kept the dates, beside the settings. It may not exist.
+
+    Raises:
+        ValueError: If a setting can't be used. Nothing is written or deleted here, so the last build is still there.
+    """
     refuse_wrong_kinds(settings)
     warn_about_yes_and_no_in_quotes(settings)
     places = _places(settings)
@@ -71,12 +128,36 @@ def build_config(settings, arguments, settings_file) -> dict:
 
 
 def _names_and_values(settings, name) -> dict:
+    """Refuse a setting that isn't names and values.
+
+    Args:
+        settings: What YAML has read. ``None`` if it is blank or missing.
+        name: What to call it in the message.
+
+    Returns:
+        The names and values. Empty if there are none.
+
+    Raises:
+        ValueError: If it is something else, such as a text or a list.
+
+    Example:
+        >>> _names_and_values({"published": True}, "dates"), _names_and_values(None, "dates")
+        ({'published': True}, {})
+    """
     if settings is not None and not isinstance(settings, dict):
         raise ValueError(name + " must hold names and values, not " + str(settings))
     return settings or {}
 
 
 def _places(settings) -> dict:
+    """Find where the source and the output are.
+
+    Args:
+        settings: All settings. Blank ones get their default values.
+
+    Returns:
+        ``searchpath`` and ``outpath``, as full paths from the directory where ssss is run.
+    """
     return {
         "searchpath": get_full_path(settings.get("source") or application_default_source()),
         "outpath": get_full_path(settings.get("output") or application_default_output()),
@@ -84,6 +165,17 @@ def _places(settings) -> dict:
 
 
 def _reading(settings) -> dict:
+    """Find how the source is read.
+
+    Args:
+        settings: All settings. Blank ones get their default values.
+
+    Returns:
+        ``rules``, ``encoding`` and ``followlinks``, as in ``build_config``.
+
+    Raises:
+        ValueError: If ``data`` isn't a regular expression, or ``encoding`` is unknown.
+    """
     pattern = settings.get("data") or application_default_data()
     refuse_invalid_pattern(pattern)
     encoding = str(settings.get("encoding") or application_default_encoding())
@@ -97,16 +189,49 @@ def _reading(settings) -> dict:
 
 
 def _automatic_dates(settings) -> dict:
+    """Find which dates ssss writes in the pages.
+
+    Args:
+        settings: All settings.
+
+    Returns:
+        What ``dates`` says. Empty if it is missing, and then no dates are written unless a page asks for them.
+
+    Raises:
+        ValueError: If it says something else than yes or no to ``published`` and ``updated``.
+    """
     chosen = _names_and_values(settings.get("dates"), "dates")
     refuse_unusable_dates(chosen)
     return chosen
 
 
 def _with_empty_text_for_blanks(site) -> dict:
+    """Make blank values in ``site`` empty texts, so that no page shows the word ``None``.
+
+    Args:
+        site: The names and values of ``site``.
+
+    Returns:
+        The same, where the names that the templates of ssss use have no ``None``. Names that a site has made up keep theirs.
+
+    Example:
+        >>> _with_empty_text_for_blanks({"title": "Tea", "author": None, "favourite": None})
+        {'title': 'Tea', 'author': '', 'favourite': None}
+    """
     read_by_the_templates = (*application_starter_config_data()["site"], "locale")
     return site | {name: "" for name in read_by_the_templates if name in site and site[name] is None}
 
 
 def _left_out(arguments, searchpath) -> dict:
+    """Find which special files aren't written.
+
+    Args:
+        arguments: The command line, from ``read_arguments``.
+        searchpath: The directory with the source.
+
+    Returns:
+        ``no_sitemap``, ``no_feed`` and ``no_llm``. True if the flag is given, but not if the source has a file of its own with
+        the name: it is published anyway, so the pages must still link to it.
+    """
     return {name: getattr(arguments, name) and not os.path.exists(os.path.join(searchpath, file))
             for name, file in LEFT_OUT.items()}

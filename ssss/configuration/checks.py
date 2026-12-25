@@ -1,6 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Refuse settings that can't work, before the output is emptied.
+
+An error that comes later, when the pages are made, leaves the person without a site. The messages name the setting and what is
+wrong with it. A function that starts with ``refuse`` raises ``ValueError``, and one that starts with ``warn`` lets the build
+go on.
+"""
+
 import logging
 import os
 import re
@@ -20,6 +27,15 @@ ADDRESS_WITH_A_PATH = re.compile(r"[^/]*//[^/]+/+[^/]")
 
 
 def refuse_wrong_kinds(settings):
+    """Refuse settings that YAML has read as something else than text.
+
+    Args:
+        settings: All settings. ``source``, ``output``, ``data`` and the ``language`` of ``site`` are checked. Those that are
+            missing or blank are fine. So is ``no`` for the first three, which then get their default values.
+
+    Raises:
+        ValueError: If one of them isn't text. ``language: no`` is the most likely, since YAML reads it as False.
+    """
     for name in ("source", "output", "data"):
         if not isinstance(settings.get(name) or "", str):
             raise ValueError(name + " must be text, not " + str(settings[name]))
@@ -29,6 +45,14 @@ def refuse_wrong_kinds(settings):
 
 
 def refuse_invalid_pattern(pattern):
+    """Refuse a ``data`` that isn't a regular expression.
+
+    Args:
+        pattern: The setting, as text.
+
+    Raises:
+        ValueError: If Python can't read it.
+    """
     try:
         re.compile(pattern)
     except re.error as e:
@@ -36,6 +60,14 @@ def refuse_invalid_pattern(pattern):
 
 
 def refuse_unknown_encoding(encoding):
+    """Refuse an ``encoding`` that Python can't write text in.
+
+    Args:
+        encoding: The name of the encoding, as text.
+
+    Raises:
+        ValueError: If there is none with that name, or if it isn't for text, such as ``hex``.
+    """
     try:
         "".encode(encoding)
     except LookupError as e:
@@ -43,11 +75,26 @@ def refuse_unknown_encoding(encoding):
 
 
 def warn_about_subdirectory(url):
+    """Warn if the site has a directory after its host, such as ``https://example.com/tea``.
+
+    The templates link from the root of the host, so their links and stylesheets would lead to the wrong place.
+
+    Args:
+        url: The address of the site. A slash after the host is no directory.
+    """
     if ADDRESS_WITH_A_PATH.match(str(url)):
         logger.warning("url %s is not the root of its host. The links and stylesheets of the templates only work there.", url)
 
 
 def warn_about_yes_and_no_in_quotes(settings):
+    """Warn if a yes or no is written in quotes, since it then is text and may mean the opposite.
+
+    The settings are ``followlinks``, ``clean_urls`` and ``agent_ready``, and ``seo`` of ``site``. The warning says what the
+    text counts as. An empty text gives no warning.
+
+    Args:
+        settings: All settings.
+    """
     for name, meaning in TEXT_COUNTS_AS.items():
         written = (settings | {"seo": settings["site"].get("seo")}).get(name)
         if written and isinstance(written, str):
@@ -55,22 +102,58 @@ def warn_about_yes_and_no_in_quotes(settings):
 
 
 def refuse_unusable_dates(chosen):
+    """Refuse ``dates`` that don't say yes or no.
+
+    Args:
+        chosen: The setting: ``published`` and ``updated``, each with True, False or ``None``. Both may be missing.
+
+    Raises:
+        ValueError: If there is another name, or another value, such as ``"yes"`` in quotes.
+    """
     if set(chosen) - {"published", "updated"} or not all(isinstance(value, bool | None) for value in chosen.values()):
         raise ValueError("dates must say yes or no to published and updated, without quotes, not " + str(chosen))
 
 
 def refuse_missing_source(searchpath):
+    """Refuse to build without a source, for example in the wrong directory.
+
+    Args:
+        searchpath: The directory with the source.
+
+    Raises:
+        ValueError: If there is no such directory.
+    """
     if not os.path.isdir(searchpath):
         raise ValueError("source directory not found: " + searchpath)
 
 
 def refuse_output_that_holds_sources(output, searchpath, settings_file):
+    """Refuse an output where the build would delete what the person has written.
+
+    Args:
+        output: The directory to build in. It is emptied before every build.
+        searchpath: The directory with the source.
+        settings_file: The file with the settings.
+
+    Raises:
+        ValueError: If the source or the settings are in the output, or if the source and the output are the same.
+    """
     if holds(output, searchpath) or holds(output, settings_file):
         raise ValueError("output " + output + " is emptied before every build, but holds the source files or "
                          + os.path.basename(settings_file) + ". Give it a directory of its own.")
 
 
 def refuse_taken_blog_url(url, searchpath):
+    """Refuse an address for the blog that something else on the site has.
+
+    Args:
+        url: The address of the blog, with a slash first and none last.
+        searchpath: The directory with the source.
+
+    Raises:
+        ValueError: If the source has a directory there, or if the address or one above it is a file, such as ``/about.html``
+            or ``/rss.xml``. The usual address, ``/blog``, may have a directory, since it is the blog.
+    """
     directory = os.path.join(searchpath, url.lstrip("/"))
     if url != application_default_blog_url() and os.path.exists(directory):
         raise ValueError("blog_url " + url + " is taken by the source directory " + directory)
@@ -81,6 +164,15 @@ def refuse_taken_blog_url(url, searchpath):
 
 
 def _is_built_as_a_file(path, searchpath) -> bool:
+    """Tell if the site gets a file with a certain name.
+
+    Args:
+        path: The name in the built site, as a ``PurePosixPath``.
+        searchpath: The directory with the source.
+
+    Returns:
+        True if it is a page that is made from a ``.md`` file, another file in the source, or a file that ssss writes itself.
+    """
     source = Path(searchpath) / path
     is_page = path.suffix == application_default_output_extension() and source.with_suffix(".md").is_file()
     return is_page or source.is_file() or path.as_posix() in application_special_files()

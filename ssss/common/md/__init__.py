@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Markdown pages as people write them: the front matter, the dates and the text, before anything is made of them."""
+
 from .dates import iso_date
 from .dates import iso_moment
 from .dates import iso_moment_with_offset

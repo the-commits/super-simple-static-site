@@ -2,6 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+"""Open every page of a built site in a browser, and check its colors, layout, heading and files.
+
+``docs/browsers.md`` tells which browsers and why. All of them except Lynx need the packages of
+``poetry install --with browsers``.
+"""
+
 import argparse
 import subprocess
 import sys
@@ -21,6 +27,15 @@ STYLESHEETS = ("blades.min.css", "ssss.css", "theme.css")
 
 
 def parse_arguments():
+    """Read the command line.
+
+    Returns:
+        The choices: ``dir``, ``browser``, ``binary``, ``driver``, ``stylesheet``, ``size``, ``screenshots``, ``log`` and
+        ``dry_run``. What isn't given and has no default value is ``None``.
+
+    Raises:
+        SystemExit: If the command line asks for help, or is wrong.
+    """
     parser = argparse.ArgumentParser(
         description="Open every page of a built site in a browser, and check its colors, layout, heading and files.")
     parser.add_argument("--dir", required=True, type=Path, help="the built site, e.g. site/build")
@@ -38,6 +53,20 @@ def parse_arguments():
 
 
 def check_text(site, args, names):
+    """Check the pages in a browser that only shows text. It must show the heading of each page.
+
+    Args:
+        site: The served site, from ``serve``.
+        args: The choices from ``parse_arguments``.
+        names: The addresses of the pages, from ``pages``.
+
+    Yields:
+        The address of each page, and a list of its problems.
+
+    Raises:
+        OSError: If the browser isn't installed, or a page can't be read.
+        subprocess.CalledProcessError: If the browser fails.
+    """
     for name in names:
         file = unquote(name).lstrip("/") + ("index.html" if name.endswith("/") else "")
         expected = heading((args.dir / file).read_text(encoding="utf-8"))
@@ -46,11 +75,35 @@ def check_text(site, args, names):
 
 
 def stylesheets(args) -> str:
+    """Read the stylesheets that decide the colors of the site.
+
+    Args:
+        args: The choices from ``parse_arguments``.
+
+    Returns:
+        The one that ``--stylesheet`` names, or else those of ssss in the site, joined in the order that pages link to them.
+        Files that are missing are left out, so it can be empty.
+    """
     files = [args.stylesheet] if args.stylesheet else [args.dir / "static/css" / name for name in STYLESHEETS]
     return "\n".join(file.read_text(encoding="utf-8") for file in files if file.exists())
 
 
 def check_graphics(site, args, names):
+    """Check the colors, layout and heading of the pages in a browser that shows graphics.
+
+    Args:
+        site: The served site, from ``serve``.
+        args: The choices from ``parse_arguments``.
+        names: The addresses of the pages, from ``pages``.
+
+    Yields:
+        The address of each page, and a list of its problems. The pictures of the page are saved after that.
+
+    Raises:
+        ValueError: If the stylesheets have no theme colors, or the browser can't be used.
+        OSError: If a program is missing, or a file can't be read or written.
+        subprocess.CalledProcessError: If the Android device can't be used.
+    """
     from browsers.webdriver import session
 
     colors = theme_colors(stylesheets(args))
@@ -68,6 +121,13 @@ def check_graphics(site, args, names):
 
 
 def save_screenshots(browser, directory, name):
+    """Save a picture of the open page in the light and in the dark theme. The page is left with the dark one.
+
+    Args:
+        browser: The browser, from Selenium.
+        directory: Where to save them, as a ``Path``. It is made if it is missing.
+        name: The address of the page. The names of the files are made from it, and the start page is called ``index``.
+    """
     directory.mkdir(parents=True, exist_ok=True)
     for theme in ("light", "dark"):
         browser.execute_script("document.documentElement.dataset.theme = arguments[0]", theme)
@@ -75,6 +135,15 @@ def save_screenshots(browser, directory, name):
 
 
 def main():
+    """Check a site in one browser, and print what is wrong.
+
+    Returns:
+        Nothing.
+
+    Raises:
+        SystemExit: With code 0 if all is well, and 1 if a page has a problem, a file is missing, or the browser can't be used.
+            With ``--dry-run``, the script ends without it.
+    """
     args = parse_arguments()
     names = pages(args.dir)
     if not names:
