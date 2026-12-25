@@ -6,6 +6,8 @@ import re
 import yaml
 
 from scaffolded import Scaffolded
+from ssss.generate.dates import change_dates
+from ssss.render import Change
 
 ONE = "Title: One\nDescription: First words\n\n# One\n\nText\n"
 TWO = "# Two\n\nText\n"
@@ -163,6 +165,12 @@ class InABuild(WithDatesFrom370):
         self.forbid_writing("site/source/blog", "site/source/blog/one.md")
         self.assertNotIn("Moved the dates", self.output_of())
         self.assertEqual(self.left(), ["blog/one.md", "blog/two.md"])
+
+    def test_a_page_that_is_gone_when_its_date_is_written_does_not_stop_the_others(self):
+        date = {"Date": Change(None, PUBLISHED)}
+        failed = change_dates(self.root / "site/source", "utf-8", {"blog/gone.md": date, "blog/two.md": date})
+        self.assertEqual(list(failed), ["blog/gone.md"])
+        self.assertIn("Date: " + PUBLISHED, self.source("blog/two.md"))
 
     def test_the_file_is_replaced_and_never_half_written(self):
         self.older({"blog/one.md": {"published": PUBLISHED, "text": MARK_OF_ONE},
