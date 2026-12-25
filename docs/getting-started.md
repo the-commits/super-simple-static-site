@@ -54,9 +54,18 @@ content.
 
 Set `title`, `description`, `author` and `url` in `ssss.yml` before you publish. See [settings](settings.md).
 
+## Look at it
+
+```bash
+python3 -m http.server --directory site/build
+```
+
+Then open <http://localhost:8000>. A file that is opened directly is shown without colours and layout, since the pages find their
+stylesheets from the root of a web server.
+
 ## Build it
 
-After each change, run ssss without flags in the same directory:
+After each change, run ssss without flags in the same directory, and reload the page:
 
 ```bash
 ssss

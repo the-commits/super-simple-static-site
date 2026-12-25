@@ -138,6 +138,10 @@ def have_write_permission(dir_path) -> bool:
   know. Say what a value may be when that isn't plain, such as `None` or an empty text.
 - **An `Example`** for a function that takes and gives plain values. It is run as a test.
 
+The site is made from `README.md`, `docs/` and the docstrings. `poetry run python scripts/build-project-site` builds it in `website/build`,
+and stops if a link leads nowhere. The workflow `Documentation site` publishes it for each stable version. It needs *Settings > Pages >
+Source: GitHub Actions* to be chosen once.
+
 ### Class Design
 
 Prefer functions, and a class only for state that belongs together. Store internal state in double-underscore private attributes.

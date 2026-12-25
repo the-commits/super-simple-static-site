@@ -1,0 +1,14 @@
+output: build
+source: source
+site:
+  title: ssss
+  description: Super Simple Static Site, a static site generator that uses Jinja2 and Markdown
+  url: https://the-commits.github.io/super-simple-static-site
+  repository: https://github.com/the-commits/super-simple-static-site
+  language: en
+  breadcrumbs: true
+  guides:
+    Start: [getting-started, pages, settings, commands]
+    Your site: [templates, topics, dates, breadcrumbs]
+    Shown by others: [social-media, agent-ready]
+    Build on ssss: [how-it-works, browsers]

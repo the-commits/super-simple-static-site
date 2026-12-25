@@ -1,0 +1,47 @@
+{% extends "ssss/_templates/base.html" %}
+{% set part = page_url.split("/")[1] %}
+{% set has_menu = part in ("docs", "reference") and page_url != "/" ~ part ~ "/" %}
+{% macro entry(page, name) %}
+      <li><a href="{{ page.page_url }}"{% if page.page_url == page_url %} aria-current="page"{% endif %}>{{ name | e }}</a></li>
+{%- endmacro %}
+{% block main_class %}container{% if has_menu %} with-menu{% endif %}{% endblock %}
+{% block breadcrumbs %}
+<nav aria-label="Site">
+  <ul>
+    <li><a href="/"><strong>ssss</strong></a></li>
+  </ul>
+  <ul>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/reference/">Reference</a></li>
+    <li><a href="{{ site.repository }}">GitHub</a></li>
+  </ul>
+</nav>
+{%- if has_menu %}
+<aside>
+  <nav aria-label="{{ part | capitalize }}">
+    {%- if part == "docs" %}
+    {%- for group, names in site.guides.items() %}
+    <strong>{{ group | e }}</strong>
+    <ul>
+      {%- for name in names %}
+      {%- for guide in posts("docs") if guide.url == "/docs/" ~ name ~ ".html" %}
+      {{- entry(guide, guide.title) }}
+      {%- endfor %}
+      {%- endfor %}
+    </ul>
+    {%- endfor %}
+    {%- else %}
+    {%- for package, modules in posts("reference") | groupby("package") %}
+    <strong>{{ package }}</strong>
+    <ul>
+      {%- for module in modules | sort(attribute="title") %}
+      {{- entry(module, module.title.split(".") | last) }}
+      {%- endfor %}
+    </ul>
+    {%- endfor %}
+    {%- endif %}
+  </nav>
+</aside>
+{%- endif %}
+{{ super() }}
+{% endblock %}

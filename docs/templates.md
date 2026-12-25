@@ -48,9 +48,12 @@ A layout of your own can build on one from ssss. This is `_templates/__index.j2`
 {% extends "_templates/base.html" %}
 {% block content %}
 <p>Welcome!</p>
-{{ content }}
+{% include "_templates/title.html" %}
+{{ content_without_heading }}
 {% endblock %}
 ```
+
+With `{{ content }}` instead of the last two lines, a page that has a `Title` but no `#` heading is shown without one.
 
 A layout has everything that is in the page's front matter and in `site`, and:
 
@@ -80,7 +83,8 @@ A block changes only its own place. A new `title` doesn't change `og_title`, for
 
 ## Colours, sizes and fonts
 
-Change the variables in `static/css/theme.css`. They set the colours of Blades too, and work in light and dark:
+Change the variables in `static/css/theme.css`. They set the colours of Blades too, and work in light and dark. The most common ones
+are there from the start. Add the others beside them. What they are otherwise is said in `static/css/ssss.css`, in the built site:
 
 | Variable | What it is |
 |---|---|

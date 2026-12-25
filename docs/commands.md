@@ -1,6 +1,7 @@
 # Commands
 
-`ssss` builds the site that `ssss.yml` in the same directory describes. `ssss --help` shows the flags.
+`ssss` builds the site that `ssss.yml` in the same directory describes. It can also be called `ssss.yaml`. If there is none, ssss
+looks in `~/.ssss/`. `ssss --help` shows the flags.
 
 | Flag | What it does |
 |---|---|

@@ -53,6 +53,7 @@ jobs:
           git tag -a "${tag}" -m "${tag}" "${commit}"
           git push origin "refs/tags/${tag}"
           gh workflow run publish.yml --ref "${tag}"
+          gh workflow run documentation.yml --ref main -f tag="${tag}"
           echo "tagged=${tag}" >> "$GITHUB_OUTPUT"
 
       - name: Open or update the release pull request

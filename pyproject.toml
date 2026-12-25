@@ -6,7 +6,7 @@ authors = ["Magnus Åberg (The Commits) <himself@magnusaberg.me>"]
 license = "AGPL-3.0-or-later"
 readme = "README.md"
 repository = "https://github.com/the-commits/super-simple-static-site"
-documentation = "https://github.com/the-commits/super-simple-static-site/tree/main/docs"
+documentation = "https://the-commits.github.io/super-simple-static-site"
 
 [tool.poetry.dependencies]
 python = "^3.11"
