@@ -53,6 +53,29 @@ class Places(Scaffolded):
                 self.assertEqual("root of its host" in self.ssss().stderr, warns)
 
 
+class YesAndNo(Scaffolded):
+    def test_one_in_quotes_is_warned_about(self):
+        self.settings(followlinks="no", clean_urls="yes", site={"seo": "no"})
+        said = self.ssss().stderr
+        for warning in ("followlinks: 'no' is text, and counts as yes", "clean_urls: 'yes' is text, and counts as no",
+                        "seo: 'no' is text, and counts as yes"):
+            self.assertIn(warning + ". Write yes or no without quotes", said)
+        self.assertNotIn("agent_ready", said)
+
+    def test_the_warning_tells_what_is_built(self):
+        self.page("../elsewhere/linked.md", "# Linked\n")
+        (self.root / "site/source/linked").symlink_to(self.root / "site/elsewhere")
+        self.settings(followlinks="no", clean_urls="yes", site={"seo": "no"})
+        built = self.build()
+        self.assertIn("linked/linked.html", built)
+        self.assertIn("/linked/linked.html</loc>", self.text(built, "sitemap.xml"))
+        self.assertIn('rel="canonical"', self.text(built, "index.html"))
+
+    def test_one_without_quotes_is_not_warned_about(self):
+        self.settings(followlinks=False, clean_urls=True, agent_ready=None, site={"seo": False})
+        self.assertNotIn("quotes", self.ssss().stderr)
+
+
 class Topics(Scaffolded):
     def test_a_page_that_almost_has_the_name_of_a_topic_is_warned_about(self):
         self.page("blog/tagged.md", "Topics: Rust, Go\n\nText\n")

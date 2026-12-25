@@ -25,6 +25,7 @@ from ssss.configuration.checks import (
     refuse_unusable_dates,
     refuse_wrong_kinds,
     warn_about_subdirectory,
+    warn_about_yes_and_no_in_quotes,
 )
 from ssss.generate.agents import check_agent_settings
 from ssss.render import BlogRoute, MarkdownRule
@@ -49,6 +50,7 @@ def with_defaults(defaults, settings) -> dict:
 
 def build_config(settings, arguments, settings_file) -> dict:
     refuse_wrong_kinds(settings)
+    warn_about_yes_and_no_in_quotes(settings)
     places = _places(settings)
     refuse_output_that_holds_sources(places["outpath"], places["searchpath"], settings_file)
     reading = _reading(settings)
