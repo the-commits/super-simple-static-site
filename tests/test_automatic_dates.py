@@ -199,6 +199,7 @@ class Updated(WithAutomaticDates):
         for updated in ("", "Updated: " + LATER + "\n"):
             with self.subTest(updated=updated):
                 self.page("blog/a.md", self.HEADER + updated + "\nText\n")
+                self.page("HEAD", "a name that git knows too")
                 self.commit()
                 self.page("blog/a.md", self.HEADER + updated + "\nOther text\n")
                 self.commit()
@@ -226,10 +227,14 @@ class Updated(WithAutomaticDates):
     def test_a_date_that_is_still_in_the_older_file_is_not_forgotten(self):
         for text in ("Text\n", "Other\n"):
             self.page("blog/a.md", text)
+            self.page("blog/b.md", "Updated: 2026-01-08\n\n" + text)
             self.commit()
-        entry = "blog/a.md: {published: 2026-01-01, updated: 2026-01-09, text: x}\n"
-        (self.root / "ssss.dates.yml").write_text(entry, encoding="utf-8")
-        self.assertNotIn("without a new Updated", self.ssss("--read-only").stderr)
+        both, only_one = "{published: 2026-01-01, updated: 2026-01-09, text: x}", "{published: 2026-01-01, text: x}"
+        entries = "blog/a.md: " + both + "\nblog/b.md: " + only_one + "\n"
+        (self.root / "ssss.dates.yml").write_text(entries, encoding="utf-8")
+        said = self.ssss("--read-only").stderr
+        self.assertNotIn("blog/a.md was changed in the last commit", said)
+        self.assertIn("blog/b.md was changed in the last commit", said)
 
     def test_a_date_that_someone_writes_with_the_change_wins(self):
         mine = self.HEADER + "Updated: " + LATER + "\n\nOther text\n"
