@@ -3,6 +3,7 @@
 
 import io
 import re
+from contextlib import suppress
 
 import markdown
 import yaml
@@ -25,9 +26,17 @@ def yes_or_no(written) -> bool | None:
     return value if isinstance(value, bool) else None
 
 
-def front_matter(values) -> str:
+def front_matter(values, encoding="utf-8") -> str:
     said = {key: one_line(value) for key, value in values.items() if value}
-    return "---\n" + yaml.safe_dump(said, allow_unicode=True, sort_keys=False, width=float("inf")) + "---\n"
+    with suppress(UnicodeEncodeError):
+        header = _dumped(said, allow_unicode=True)
+        header.encode(encoding)
+        return header
+    return _dumped(said, allow_unicode=False)
+
+
+def _dumped(said, allow_unicode) -> str:
+    return "---\n" + yaml.safe_dump(said, allow_unicode=allow_unicode, sort_keys=False, width=float("inf")) + "---\n"
 
 
 def header_and_body(text) -> tuple[str, str]:

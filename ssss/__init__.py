@@ -35,5 +35,5 @@ def _do(work, config):
 
 
 def _stop(reason):
-    print(reason)
+    print(reason.encode("utf-8", "backslashreplace").decode("utf-8"))
     exit(1)
