@@ -6,8 +6,9 @@ from datetime import date, datetime, time, timedelta, timezone
 from email.utils import format_datetime, parsedate_to_datetime
 
 ISO_DAY = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
-CLOCK = re.compile(r"([01]?\d|2[0-3])[:.](\d\d)((?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d(?::?\d\d)?)?)")
+CLOCK = re.compile(r"([01]?\d|2[0-3])[:.](\d\d)((?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d(?::?[0-5]\d)?)?)")
 HAS_A_CLOCK = re.compile(r"\d[:.]\d\d")
+OFFSET_WITH_TOO_MANY_MINUTES = re.compile(r"\d[:.]\d\d\s*[+-]\d\d:?[6-9]\d(?!\d)")
 OFFSETS = (timedelta(hours=-12), timedelta(hours=14))
 MONTH_NAMES = ("%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y")
 
@@ -71,7 +72,8 @@ def _iso_moment_in(text, end_of_day) -> datetime | None:
 
 
 def _text_moment_in(text) -> datetime | None:
-    return _attempt(parsedate_to_datetime, text) if HAS_A_CLOCK.search(text) else None
+    has_a_time = HAS_A_CLOCK.search(text) and not OFFSET_WITH_TOO_MANY_MINUTES.search(text)
+    return _attempt(parsedate_to_datetime, text) if has_a_time else None
 
 
 def _exists_everywhere(moment) -> bool:
