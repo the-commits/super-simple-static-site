@@ -18,6 +18,7 @@ from pathlib import Path
 
 from large.check import contents, problems
 from large.content import write_content
+from large.project import code_of_ssss
 
 PROJECT = Path(__file__).resolve().parent.parent
 KILOBYTES_IN_A_MEGABYTE = 1024
@@ -34,7 +35,7 @@ def parse_arguments():
     """
     parser = argparse.ArgumentParser(
         description="Build a site with many posts and images twice, and check time, memory and result.")
-    parser.add_argument("--project", type=Path, default=PROJECT, help="the ssss to build with (default: this one)")
+    parser.add_argument("--project", type=code_of_ssss, default=PROJECT, help="the ssss to build with (default: this one)")
     parser.add_argument("--posts", type=int, default=10000, help="how many posts to write (default: %(default)s)")
     parser.add_argument("--images", type=int, default=3, help="how many different images each post has (default: %(default)s)")
     parser.add_argument("--max-seconds", type=float, default=120, help="longest time for one build (default: %(default)s)")

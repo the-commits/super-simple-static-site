@@ -25,7 +25,6 @@ def theme_colors(css) -> dict:
 
     Raises:
         ValueError: If a color is missing, or is written in another way than ``#1a2b3c`` or ``#abc``.
-        IndexError: If the stylesheets have ``--light-paper``, but lack another of the variables of ssss.
 
     Example:
         >>> light = "--light-paper: #fff; --light-ink: #373c44; --light-link: #0172ad;"
@@ -49,14 +48,16 @@ def _last(css, name) -> str:
         The color, as browsers give it.
 
     Raises:
-        ValueError: If the value isn't a color like ``#1a2b3c`` or ``#abc``.
-        IndexError: If there is no such variable.
+        ValueError: If there is no such variable, or if its value isn't a color like ``#1a2b3c`` or ``#abc``.
 
     Example:
         >>> _last("--light-ink: #fff; --light-ink: #ABCDEF;", "--light-ink")
         'rgb(171, 205, 239)'
     """
-    value = re.findall(re.escape(name) + r":\s*([^;}]*)", css)[-1].strip()
+    values = re.findall(re.escape(name) + r":\s*([^;}]*)", css)
+    if not values:
+        raise ValueError("the stylesheet has no " + name)
+    value = values[-1].strip()
     digits = re.fullmatch(r"#([0-9a-f]{6}|[0-9a-f]{3})", value, re.IGNORECASE)
     if not digits:
         raise ValueError(name + " is " + value + ", not a color like #1a2b3c")

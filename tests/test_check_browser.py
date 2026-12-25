@@ -50,6 +50,8 @@ class ThemeColors(unittest.TestCase):
     def test_refuses_a_stylesheet_without_them(self):
         with self.assertRaises(ValueError):
             theme_colors("a{color:red}")
+        with self.assertRaisesRegex(ValueError, "no --light-ink"):
+            theme_colors("a{--light-paper: #fff}")
 
 
 class ChromiumVersion(unittest.TestCase):
@@ -181,6 +183,13 @@ class CheckBrowser(BuiltSite):
             with self.assertRaisesRegex(ValueError, "timed out|no such window"):
                 with readable():
                     raise error
+
+    def test_opera_is_never_another_browser(self):
+        result = self.run_script("--dir", str(self.root), "--browser", "opera", "--dry-run")
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("--binary", result.stderr)
+        result = self.run_script("--dir", str(self.root), "--browser", "opera", "--binary", "/opt/opera", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_dry_run_only_tells_the_plan(self):
         result = self.run_script("--dir", str(self.root), "--browser", "safari", "--dry-run")

@@ -72,8 +72,11 @@ def read_intended(file) -> dict:
         OSError: If the file can't be read.
         ValueError: If a line has no reason.
     """
-    lines = (line.split(maxsplit=1) for line in file.read_text(encoding="utf-8").splitlines() if line.strip())
-    return {pattern: reason for pattern, reason in lines}
+    lines = [line.split(maxsplit=1) for line in file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for pattern, *reason in lines:
+        if not reason:
+            raise ValueError(str(file) + ": " + pattern + " has no reason")
+    return dict(lines)
 
 
 def _without_moment(content) -> bytes:

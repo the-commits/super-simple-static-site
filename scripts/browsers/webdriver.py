@@ -35,8 +35,8 @@ def session(name, binary=None, driver=None, log=None):
 
     Args:
         name: The browser: a key of ``CHROMIUM``, or ``android``, ``firefox``, ``ladybird`` or ``safari``.
-        binary: The program of the browser. ``None`` lets Selenium find it, and then ``opera`` starts Chrome. It isn't used for
-            ``android``, ``ladybird`` and ``safari``.
+        binary: The program of the browser. ``None`` lets Selenium find it, but it would start Chrome for ``opera``. It
+            isn't used for ``android``, ``ladybird`` and ``safari``.
         driver: The WebDriver program. ``None`` lets Selenium find or download it, and runs ``ladybird-driver`` for
             ``ladybird``. It isn't used for ``safari``.
         log: The file for what the driver says, as a ``Path``, or ``None``. It isn't used for ``safari``.

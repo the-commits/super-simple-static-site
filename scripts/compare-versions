@@ -15,11 +15,13 @@ import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from fnmatch import fnmatch
 from pathlib import Path
 
 from compare.builds import differences, read_intended, unexpected
 from compare.sites import SITES, change_a_page, move_to_an_earlier_day, output, write_pages, write_settings
 from large.check import contents
+from large.project import code_of_ssss
 
 PROJECT = Path(__file__).resolve().parent.parent
 LAST_STABLE_TAG = ("describe", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "v*b*")
@@ -36,7 +38,7 @@ def parse_arguments():
     """
     parser = argparse.ArgumentParser(description="Build the same sites with two versions of ssss, and show every difference.")
     parser.add_argument("--before", help="a tag, or a directory with ssss in it (default: the last stable tag)")
-    parser.add_argument("--after", type=Path, default=PROJECT, help="a directory with ssss in it (default: this one)")
+    parser.add_argument("--after", type=code_of_ssss, default=PROJECT, help="a directory with ssss in it (default: this one)")
     parser.add_argument("--sites", nargs="+", choices=SITES, default=list(SITES), help="which sites to build (default: all)")
     parser.add_argument("--intended", type=Path, default=PROJECT / "scripts/compare/intended.txt",
                         help="differences that are meant, one pattern and its reason on each line (default: %(default)s)")
@@ -47,9 +49,14 @@ def main():
     """Compare the sites, several at the same time, and print what is different.
 
     Raises:
-        SystemExit: If there is a difference that isn't intended, or if a version can't be found or can't build a site.
+        SystemExit: If there is a difference that isn't intended, if a version can't be found or can't build a site, or if the
+            list of what is intended can't be read.
     """
     args = parse_arguments()
+    try:
+        intended = read_intended(args.intended)
+    except (OSError, ValueError) as e:
+        sys.exit(str(e))
     with tempfile.TemporaryDirectory() as directory:
         try:
             before = code_of(args.before or git(*LAST_STABLE_TAG).decode().strip(), Path(directory))
@@ -57,12 +64,25 @@ def main():
                 found = list(workers.map(lambda name: compare(name, before, args.after, Path(directory, name)), args.sites))
         except subprocess.CalledProcessError as e:
             sys.exit(" ".join(map(str, e.cmd)) + "\n" + (e.stdout + e.stderr).decode("utf-8", "replace"))
-    left, unused = unexpected({name: what for site in found for name, what in site.items()}, read_intended(args.intended))
-    for pattern in unused:
+    left, unused = unexpected({name: what for site in found for name, what in site.items()}, intended)
+    for pattern in filter(lambda pattern: concerns_only(args.sites, pattern), unused):
         print("No difference is like " + pattern + " any more. Remove it from " + args.intended.name)
     if left:
         sys.exit("\n\n".join(name + "\n" + what for name, what in left.items()))
     print(len(args.sites), "sites are the same, or different as intended")
+
+
+def concerns_only(sites, pattern) -> bool:
+    """Tell if a pattern can be judged from some of the sites.
+
+    Args:
+        sites: The names of the sites that were built.
+        pattern: A pattern from the list of what is intended, such as ``plain/*.html``.
+
+    Returns:
+        True if every site that the pattern can match was built.
+    """
+    return {site for site in SITES if fnmatch(site, pattern.split("/")[0])} <= set(sites)
 
 
 def code_of(version, directory) -> Path:
