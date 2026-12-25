@@ -39,9 +39,10 @@ class AutomaticDates:
         if not self.__fills_in("updated", name, None if is_a_date else said) or not is_on_a_later_day(self.__now, published):
             return False
         before = self.__committed_before_change(name)
-        if before is None or (is_a_date and meta_of(before).get("updated") != said):
+        is_new = before is not None and meta_of(before).get("updated") != said
+        if before is None or (is_new and is_a_date):
             return False
-        return _words_of(before) != _words_of(read_page())
+        return (is_new and yes_or_no(said) is True) or words_of(before) != words_of(read_page())
 
     def __write(self, name, key, said) -> str:
         self.new.setdefault(name, {})[key] = Change(said, self.__now)
@@ -64,6 +65,6 @@ def _is_post(name) -> bool:
     return file.parent.as_posix() == application_default_blog_directory() and file.stem != "index"
 
 
-def _words_of(page) -> tuple:
+def words_of(page) -> tuple:
     meta = meta_of(page)
     return meta.get("title"), meta.get("description"), without_front_matter(page)

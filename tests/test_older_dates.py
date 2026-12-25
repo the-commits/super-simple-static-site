@@ -57,7 +57,7 @@ class WithDatesFrom370(Scaffolded):
 class InABuild(WithDatesFrom370):
     def test_the_dates_move_to_the_pages_and_the_file_goes_away(self):
         said = self.output_of()
-        self.assertEqual(self.source("blog/one.md"), "Updated: " + UPDATED + "\nDate: " + PUBLISHED + "\n" + ONE)
+        self.assertEqual(self.source("blog/one.md"), "Date: " + PUBLISHED + "\nUpdated: " + UPDATED + "\n" + ONE)
         self.assertEqual(self.source("blog/two.md"), "Date: " + PUBLISHED + "\n\n" + TWO)
         self.assertFalse(self.file.exists())
         self.assertIn("Moved the dates of 2 pages from ssss.dates.yml to their front matter. Commit them", said)
@@ -68,7 +68,7 @@ class InABuild(WithDatesFrom370):
     def test_a_text_that_changed_after_the_last_build_is_an_update(self):
         self.page("blog/two.md", TWO + "More\n")
         self.build()
-        self.assertRegex(self.source("blog/two.md"), "^Updated: " + NOW + "\nDate: " + re.escape(PUBLISHED) + "\n")
+        self.assertRegex(self.source("blog/two.md"), "^Date: " + re.escape(PUBLISHED) + "\nUpdated: " + NOW + "\n")
         self.assertNotIn(UPDATED, self.source("blog/two.md"))
 
     def test_a_renamed_page_keeps_its_dates(self):
@@ -100,7 +100,7 @@ class InABuild(WithDatesFrom370):
     def test_dates_of_pages_that_are_not_there_stay_in_the_file(self):
         self.page("blog/_two.md", TWO + "Unfinished\n")
         (self.root / "site/source/blog/two.md").unlink()
-        self.assertIn("ssss.dates.yml still has the dates of 1 page", self.output_of())
+        self.assertIn("ssss.dates.yml still has the dates of 1 page: blog/two.md. ", self.output_of())
         self.assertEqual(self.left(), ["blog/two.md"])
         self.assertIn("ssss.dates.yml still has the dates of 1 page", self.output_of())
         self.page("blog/two.md", TWO)
@@ -138,7 +138,7 @@ class InABuild(WithDatesFrom370):
         for _ in range(2):
             said = self.output_of()
             self.assertIn("blog/two.md keeps its dates in ssss.dates.yml", said)
-            self.assertIn("Write this first in the page yourself:\nDate: " + PUBLISHED + "\n", said)
+            self.assertIn("Write this in its front matter yourself:\nDate: " + PUBLISHED + "\n", said)
             self.assertNotIn("still has the dates", said)
             self.assertEqual((self.root / "site/build/blog/two.html").read_text(encoding="utf-8"), PUBLISHED)
             self.assertEqual(self.left(), ["blog/two.md"])
@@ -158,6 +158,38 @@ class InABuild(WithDatesFrom370):
         self.older({"blog/two.md": entry | {"updated": UPDATED}})
         built = self.build()
         self.assertEqual(self.text(built, "blog/two.html"), PUBLISHED + "|" + UPDATED)
+
+    def test_a_date_that_is_new_for_a_page_that_can_not_be_written_is_saved_in_the_file(self):
+        self.page("blog/two.md", "{# a note -#}\nTitle: Two\n\nText\n")
+        self.settings(dates={"published": True, "updated": False})
+        self.older({"blog/two.md": {"updated": UPDATED, "text": MARK_OF_TWO}})
+        self.assertRegex(self.output_of(), "Write this in its front matter yourself:\nDate: " + NOW)
+        self.assertRegex(yaml.safe_load(self.file.read_text(encoding="utf-8"))["blog/two.md"]["published"], NOW)
+
+    def test_what_does_not_move_follows_the_name_of_the_page(self):
+        self.settings(dates={"published": True, "updated": False})
+        (self.root / "site/source/blog/one.md").rename(self.root / "site/source/blog/moved.md")
+        self.output_of()
+        self.assertEqual(self.source("blog/moved.md"), "Date: " + PUBLISHED + "\n" + ONE)
+        self.assertEqual(yaml.safe_load(self.file.read_text(encoding="utf-8")),
+                         {"blog/moved.md": {"updated": UPDATED, "text": MARK_OF_ONE}})
+        self.page("blog/copy.md", ONE)
+        self.output_of()
+        self.assertNotIn(PUBLISHED, self.source("blog/copy.md"))
+
+    def test_a_page_with_a_date_does_not_take_the_dates_of_another(self):
+        self.page("blog/two.md", "Date: 2025-05-05\n\n" + TWO)
+        self.older({"blog/gone.md": {"published": PUBLISHED, "updated": UPDATED, "text": MARK_OF_TWO}})
+        self.output_of()
+        self.assertEqual((self.source("blog/two.md"), self.left()), ("Date: 2025-05-05\n\n" + TWO, ["blog/gone.md"]))
+
+    def test_an_update_before_a_date_that_is_written_now_is_left_out(self):
+        for page in ("Date: yes\n\n" + TWO, TWO):
+            with self.subTest(page=page):
+                self.page("blog/two.md", page)
+                self.older({"blog/two.md": {"updated": UPDATED, "text": MARK_OF_TWO}})
+                self.build()
+                self.assertRegex(self.source("blog/two.md"), "^Date: " + NOW + "\n\n# Two")
 
     def test_two_names_of_a_page_that_can_not_be_written_keep_their_entries(self):
         (self.root / "site/source/blog/two.md").unlink()
@@ -203,8 +235,10 @@ class InABuild(WithDatesFrom370):
 
     def test_it_says_when_the_file_and_the_page_have_another_date(self):
         self.page("blog/two.md", "Date: 2025-05-05\n\n" + TWO)
+        self.page("blog/one.md", "Updated: no\n" + ONE)
         said = self.output_of()
         self.assertIn("blog/two.md says Date: 2025-05-05, and ssss.dates.yml " + PUBLISHED + ". The page decides", said)
+        self.assertIn("blog/one.md says Updated: no, and ssss.dates.yml " + UPDATED + ". The page decides", said)
         self.assertFalse(self.file.exists())
 
     def test_a_file_with_something_else_in_it_stops_the_build(self):
@@ -267,6 +301,12 @@ class FromTheCommandLine(WithDatesFrom370):
         self.assertEqual(result.returncode, 1)
         self.assertIn("ssss.dates.yml can't be changed", result.stdout + result.stderr)
         self.assertIn("Date: " + PUBLISHED, self.source("blog/one.md"))
+
+    def test_a_change_while_dates_were_off_is_no_update(self):
+        self.settings(dates={})
+        self.page("blog/one.md", ONE + "More\n")
+        self.output_of("--convert-dates")
+        self.assertIn("Updated: " + UPDATED, self.source("blog/one.md"))
 
     def test_it_never_makes_a_date_up(self):
         self.settings(dates={"updated": True})
