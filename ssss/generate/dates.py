@@ -27,24 +27,28 @@ def warn_about_unsaved_dates(new):
                        "Build it without --read-only, and commit it", name)
 
 
-def change_dates(searchpath, encoding, changes):
-    failed = []
-    for name, dates in _each_page_once(searchpath, changes).items():
-        try:
-            _write(Path(searchpath, name), encoding, dates)
-        except (OSError, ValueError) as e:
-            lines = ", ".join(key + ": " + change.after for key, change in dates.items())
-            failed.append(name + ": " + str(e) + ". Write this in its front matter yourself: " + lines)
-    if failed:
-        raise ValueError("\n".join(failed))
+def change_dates(searchpath, encoding, changes) -> dict:
+    reasons = {}
+    page_called = {name: _page_at(Path(searchpath, name)) for name in changes}
+    for name, page in page_called.items():
+        if page not in reasons:
+            reasons[page] = _reason_not_to_write(Path(searchpath, name), encoding, changes[name])
+    return {name: reasons[page] for name, page in page_called.items() if reasons[page]}
 
 
-def _each_page_once(searchpath, changes) -> dict:
-    names = {}
-    for name in changes:
-        page = Path(searchpath, name).stat()
-        names.setdefault((page.st_dev, page.st_ino), name)
-    return {name: changes[name] for name in names.values()}
+def _page_at(path) -> object:
+    try:
+        page = path.stat()
+        return page.st_dev, page.st_ino
+    except OSError:
+        return path
+
+
+def _reason_not_to_write(path, encoding, dates) -> Exception | None:
+    try:
+        return _write(path, encoding, dates)
+    except (OSError, ValueError) as e:
+        return e
 
 
 def _write(path, encoding, dates):
