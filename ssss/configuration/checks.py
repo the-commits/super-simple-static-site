@@ -15,6 +15,7 @@ from ssss.common.fs.directory import holds
 
 logger = logging.getLogger(__name__)
 
+TEXT_COUNTS_AS = {"followlinks": "yes", "clean_urls": "no", "agent_ready": "no", "seo": "yes"}
 ADDRESS_WITH_A_PATH = re.compile(r"[^/]*//[^/]+/+[^/]")
 
 
@@ -44,6 +45,13 @@ def refuse_unknown_encoding(encoding):
 def warn_about_subdirectory(url):
     if ADDRESS_WITH_A_PATH.match(str(url)):
         logger.warning("url %s is not the root of its host. The links and stylesheets of the templates only work there.", url)
+
+
+def warn_about_yes_and_no_in_quotes(settings):
+    for name, meaning in TEXT_COUNTS_AS.items():
+        written = (settings | {"seo": settings["site"].get("seo")}).get(name)
+        if written and isinstance(written, str):
+            logger.warning("%s: %r is text, and counts as %s. Write yes or no without quotes", name, written, meaning)
 
 
 def refuse_unusable_dates(chosen):
