@@ -12,8 +12,8 @@ logger = logging.getLogger(__name__)
 
 def warn_about_forgotten_updates(config, committed, site, moved):
     last_commit = committed.last_moment()
-    has_a_date_now = site.dates.new | moved
-    for name, before in committed.before_last_commit().items():
+    has_a_date_now = {*site.dates.new, *(name for name, entry in moved.items() if "updated" in entry)}
+    for name, before in committed.before_last_commit().items() if parse_moment(last_commit) else ():
         if name in site.sources.values() and name not in has_a_date_now:
             after = read_text(Path(config["searchpath"], name), config["encoding"])
             if _is_forgotten(config["automatic_dates"], name, before, after, last_commit):
