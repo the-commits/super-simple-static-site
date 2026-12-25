@@ -1,7 +1,7 @@
 [flake8]
 filename = *.py, */scripts/*
 extend-ignore = F401
-extend-exclude = .venv, venv
+extend-exclude = .venv, venv, *.txt
 max-complexity = 7
 max-line-length = 127
 show-source = true
