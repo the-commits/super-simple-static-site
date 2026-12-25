@@ -104,6 +104,9 @@ in `theme.css` wins.
 1. Yours: the page's own (`__<stem>.j2`), then its directory's (`<directory>.j2`), then your `default.j2`.
 2. Those from ssss, in the same order.
 
+For example, `__index.j2` is only for `index.md`, and `blog/__index.j2` only for `blog/index.md`. `blog.j2` is for all pages in `blog/`, with or
+without a `Date`, and `docs/guide.j2` for those in `docs/guide/`.
+
 So a `default.j2` of your own is the layout of every page that has no other layout of yours, also of the blog. Customize
 `blog.j2` too if you want to keep that one.
 

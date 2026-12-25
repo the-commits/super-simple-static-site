@@ -15,6 +15,7 @@ LICENSE = "AGPL-3.0-or-later"
 LICENSE_LINE = "# SPDX-License-Identifier: " + LICENSE
 LONGEST_FUNCTION = 25
 LONGEST_MODULE = 200
+LONGEST_README = 80
 COMMENT_THAT_TOOLS_READ = re.compile(r"#!.*|# SPDX-License-Identifier: \S+|# Copyright \(C\) .*|# noqa(: [A-Z]+\d+)?")
 
 
@@ -91,7 +92,7 @@ class Rules(unittest.TestCase):
         blocks = re.findall(r"{%-? block (\w+)", self.text("ssss/scaffold/shared/_templates/base.html"))
         settings = re.findall(r'settings\.get\("(\w+)"', self.text("ssss/configuration/settings.py"))
         flags = re.findall(r'"(--[\w-]+)"', self.text("ssss/configuration/arguments.py"))
-        for document, names in (("docs/templates.md", blocks), ("docs/settings.md", settings), ("README.md", flags)):
+        for document, names in (("docs/templates.md", blocks), ("docs/settings.md", settings), ("docs/commands.md", flags)):
             text = self.text(document)
             self.assertGreater(len(names), 5)
             missing = [name for name in names if not re.search(r"^\|.*`" + name + r"\b.*`.*\|", text, re.MULTILINE)]
@@ -102,6 +103,9 @@ class Rules(unittest.TestCase):
 
     def test_the_readme_has_full_addresses_because_pypi_shows_it_too(self):
         self.assertEqual(LINK.findall((ROOT / "README.md").read_text(encoding="utf-8")), [])
+
+    def test_the_readme_has_only_what_is_needed_to_start(self):
+        self.assertLessEqual(len(self.text("README.md").splitlines()), LONGEST_README)
 
     def test_text_is_joined_with_plus(self):
         self.assertEqual(places(sources("ssss", "scripts", "tests"), ast.JoinedStr, lambda _: True), [])
