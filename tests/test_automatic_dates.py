@@ -384,6 +384,20 @@ class TheHeader(WithAutomaticDates):
         self.assertEqual((self.source / "blog/a.md").read_bytes(), b"Date: x\n\nText\n")
         self.assertEqual(list((self.source / "blog").glob(".*")), [])
 
+    def test_a_page_with_the_longest_name_is_replaced_whole_too(self):
+        name = "blog/" + "n" * 252 + ".md"
+        self.page(name, "Text\n")
+        with open(self.source / name, encoding="utf-8") as before:
+            overwrite_file(self.source / name, b"Date: x\n\nText\n")
+            self.assertEqual(before.read(), "Text\n")
+        self.assertEqual((self.source / name).read_bytes(), b"Date: x\n\nText\n")
+
+    def test_a_hidden_file_beside_a_page_is_left_alone(self):
+        self.page("blog/a.md", "Text\n")
+        self.page("blog/.a.md.ssss", "Mine")
+        self.build()
+        self.assertEqual((self.source / "blog/.a.md.ssss").read_text(encoding="utf-8"), "Mine")
+
     def test_a_page_in_a_directory_that_is_not_writable_is_still_saved(self):
         self.page("blog/deep/a.md", "Date: yes\n\nText\n")
         directory = self.source / "blog/deep"

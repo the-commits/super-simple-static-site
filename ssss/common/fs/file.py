@@ -3,6 +3,7 @@
 
 import os
 import shutil
+import tempfile
 from pathlib import Path
 
 from ssss.common.application import application_name
@@ -51,9 +52,14 @@ def overwrite_file(path, content):
 
 
 def _replace(file, content) -> bool:
-    beside = file.with_name("." + file.name + ".ssss")
     try:
-        beside.write_bytes(content)
+        descriptor, name = tempfile.mkstemp(dir=file.parent, prefix=".", suffix=".ssss")
+    except OSError:
+        return False
+    beside = Path(name)
+    try:
+        with open(descriptor, "wb") as copy:
+            copy.write(content)
         _be_like(file, beside)
         os.replace(beside, file)
         return True
