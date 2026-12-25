@@ -24,7 +24,7 @@ Breadcrumbs: no
   there is no page to link to.
 - The page, without a link.
 
-A page is called what its `Title` says, or else its heading. If the text has no heading or uses Jinja2, the name of the file
+A page is called what its `Title` says, or else its `#` heading. If the text has none or uses Jinja2, the name of the file
 or directory is used: `first-steps.md` becomes *First Steps*. Before 3.8.0, the heading wasn't used.
 
 Search engines get the same list, as a `BreadcrumbList` in the `<head>`. `--no-seo` leaves that out.

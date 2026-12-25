@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import io
 import re
+from itertools import takewhile
 from pathlib import Path
 
 import markdown
@@ -39,8 +41,9 @@ def read_meta(path, encoding=application_default_encoding()) -> dict:
 
 
 def meta_of(text) -> dict:
+    header = "".join(takewhile(str.strip, io.StringIO(text, newline=None)))
     meta_md = markdown.Markdown(extensions=["meta"])
-    meta_md.convert(text)
+    meta_md.convert(header)
 
     meta = dict(meta_md.Meta)
     for key, value in meta.items():
