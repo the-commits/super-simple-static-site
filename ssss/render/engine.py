@@ -2,6 +2,7 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import traceback
+import unicodedata
 from contextlib import contextmanager
 
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound, TemplateSyntaxError
@@ -29,8 +30,13 @@ def errors_that_name(source):
         if frame:
             raise ValueError(_place(frame["__file__"] or source, frame["line"], source) + str(e)) from e
         if isinstance(e, UnicodeEncodeError):
-            raise ValueError(source + ": " + str(e)) from e
+            raise ValueError(source + ": the encoding lacks " + _named(e.object[e.start])
+                             + ". It can come from the page, ssss.yml, or the name of a page without a Title") from e
         raise
+
+
+def _named(letter) -> str:
+    return ascii(letter) + " (" + unicodedata.name(letter, "a letter without a name") + ")"
 
 
 def _place(file, line, source=None) -> str:

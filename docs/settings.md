@@ -20,7 +20,7 @@ site:
 | `source` | `site/source` | The directory with the pages |
 | `output` | `site/build` | The directory where the site is built. It is emptied before every build |
 | `data` | `.*\.md$` | Which files become pages, as a [regular expression](https://docs.python.org/3/library/re.html#regular-expression-syntax) for the name with its directories, such as `blog/my-post.md`. The one above also takes `.markdown`. Files that it leaves out keep their names, and are built as any other text |
-| `encoding` | `utf8` | The encoding of the files that ssss reads and of the pages it writes, such as `latin-1` |
+| `encoding` | `utf8` | The encoding of the files that ssss reads and of the pages it writes, such as `latin-1`. A letter that it lacks stops the build, also in the name of a page without `Title` |
 | `followlinks` | `yes` | `no` leaves out directories that are symbolic links |
 | `clean_urls` | `no` | `yes` leaves out `.html` in addresses, for a web server that also answers without it |
 | `dates` | off | Which [dates](dates.md#automatic-dates) ssss writes in the posts: `published` and `updated`, with `yes` or `no` for each |

@@ -92,7 +92,8 @@ class SpecialFiles:
         engine = JinjaEngine(autoescape=name.endswith(".xml"))
         with errors_that_name(template_name):
             rendered = finish(engine.parse(template).render(everywhere | variables))
-        (self.__outpath / name).write_text(rendered, encoding=written_as, newline="")
+        with errors_that_name(name):
+            (self.__outpath / name).write_text(rendered, encoding=written_as, newline="")
 
     def __is_your_own(self, name):
         is_your_own = (self.__searchpath / name).exists()
