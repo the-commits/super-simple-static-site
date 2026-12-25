@@ -3,21 +3,21 @@
 
 import logging
 import os
-import shutil
 from functools import cached_property
 
 from ssss.common.application.variables import application_default_blog_directory, shared_static_files
-from ssss.common.fs.directory import create_directory_if_not_exists
+from ssss.render.blog import Blog
 from ssss.render.dates import AutomaticDates
 from ssss.render.engine import errors_that_name
 from ssss.render.links import is_linked, stylesheets_linked_from_build
 from ssss.render.listing import posts
+from ssss.render.output import Output
 from ssss.render.page import Converter
 from ssss.render.rule import CopyRule, MarkdownRule, PlainRule, TopicRule
 from ssss.render.sources import names_outside
 from ssss.render.specification import Visible
-from ssss.render.topics import pages_of, posts_by_topic, same_topic, topic_titles, topics_of
-from ssss.render.value import Name, OutputName, Url
+from ssss.render.topics import pages_of, same_topic
+from ssss.render.value import Name, OutputName
 
 logger = logging.getLogger(__name__)
 
@@ -25,18 +25,16 @@ logger = logging.getLogger(__name__)
 class Site:
     def __init__(self, config, engine, dates=None):
         self.searchpath = config["searchpath"]
-        self.outpath = config["outpath"]
         self.encoding = config["encoding"]
         self.variables = config["env_globals"]
         self.route = config["route"]
         self.agent_ready = config["agent_ready"]
         self.dates = dates or AutomaticDates()
         self.converter = Converter()
-        self.copies = set()
+        self.output = Output(config["outpath"], self.encoding)
+        self.blog = Blog(self.__list_posts, os.path.isdir(self.path(application_default_blog_directory())), self.route)
         self.__meta = {}
-        self.__posts = {}
-        self.__posts_by_topic = {}
-        self.__places_without_sources = (self.outpath, config["settings_file"], config["older_dates_file"])
+        self.__places_without_sources = (config["outpath"], config["settings_file"], config["older_dates_file"])
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__topic_rule = TopicRule()
         self.__engine = engine
@@ -59,7 +57,7 @@ class Site:
 
     @cached_property
     def generated(self):
-        pages = pages_of(self.topics)
+        pages = pages_of(self.blog.topics)
         generated = {name: topic for name, topic in pages.items() if _page(self, name) not in self.__built_from_files}
         self.__warn_about_names_that_almost_match(generated)
         return generated
@@ -71,42 +69,12 @@ class Site:
             if almost:
                 logger.warning("%s is not the page of a topic. Call it %s if it should be", almost, name)
 
-    @cached_property
-    def topics(self):
-        return topics_of(self.__blog, lambda source: self.route.page_url(self.route.published(source)))
-
-    @cached_property
-    def __blog(self):
-        directory = application_default_blog_directory()
-        return self.posts(directory) if os.path.isdir(self.path(directory)) else []
-
-    @cached_property
-    def helpers(self):
-        return {"posts": self.posts, "all_topics": lambda: self.topics}
-
-    def posts(self, directory, topic=None):
-        if directory not in self.__posts:
-            self.__posts[directory] = posts(self.searchpath, directory, route=self.route, encoding=self.encoding,
-                                            names=filter(self.__is_listed, self.names), describe=self.__meta_of_file,
-                                            converter=self.converter)
-            self.__posts_by_topic[directory] = posts_by_topic(self.__posts[directory])
-        chosen = self.__posts[directory] if topic is None else self.__posts_by_topic[directory].get(same_topic(topic), [])
-        return [dict(post) for post in chosen]
+    def __list_posts(self, directory):
+        return posts(self.searchpath, directory, route=self.route, encoding=self.encoding,
+                     names=filter(self.__is_listed, self.names), describe=self.__meta_of_file, converter=self.converter)
 
     def __is_listed(self, name):
         return self.is_page(name) and self.__built_from_files.get(_page(self, name), name) == name
-
-    def topics_of_page(self, name):
-        post = self.__post_at.get(Url(self.route.published(name)).value(), {})
-        return [self.__topic_called[same_topic(title)] for title in topic_titles(post.get("topics"))]
-
-    @cached_property
-    def __post_at(self):
-        return {post["url"]: post for post in self.__blog}
-
-    @cached_property
-    def __topic_called(self):
-        return {same_topic(topic["title"]): topic for topic in self.topics}
 
     def is_page(self, name):
         return any(isinstance(rule, MarkdownRule) and rule.is_satisfied_by(name) for rule in self.__rules)
@@ -131,10 +99,7 @@ class Site:
 
     def meta_of_built(self, built):
         meta = self.meta(self.built[built])
-        return meta | {"topics": [self.__spelled(title) for title in topic_titles(meta.get("topics"))]}
-
-    def __spelled(self, title):
-        return self.__topic_called.get(same_topic(title), {"title": title})["title"]
+        return meta | {"topics": self.blog.spelled(meta.get("topics"))}
 
     def render(self):
         for name in self.__visible():
@@ -148,21 +113,10 @@ class Site:
         return self.__engine.get(name)
 
     def write(self, name, template, context):
-        self.__write_text(name, template.render(context))
-
-    def write_copy(self, name, text):
-        self.copies.add(name.value())
-        self.__write_text(name, text)
-
-    def __write_text(self, name, text):
-        with open(self.__output(name), "w", encoding=self.encoding, newline="") as file:
-            file.write(text)
-
-    def copy(self, source, name):
-        shutil.copyfile(os.path.join(self.searchpath, source), self.__output(name))
+        self.output.write(name, template.render(context))
 
     def __write_shared_files_that_pages_link_to(self):
-        links = stylesheets_linked_from_build(self.outpath, self.encoding)
+        links = stylesheets_linked_from_build(self.output.directory, self.encoding)
         for name in shared_static_files():
             if name not in self.sources and is_linked(name, links):
                 self.write(Name(name), self.get_template(name), {})
@@ -178,11 +132,6 @@ class Site:
 
     def __visible_files(self):
         return filter(Visible().is_satisfied_by, self.names)
-
-    def __output(self, name):
-        path = os.path.join(self.outpath, name.value())
-        create_directory_if_not_exists(os.path.dirname(path))
-        return path
 
     def __rule(self, name):
         return self.__topic_rule if name in self.generated else self.__file_rule(name)

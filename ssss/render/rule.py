@@ -22,14 +22,14 @@ class _PageRule(Rule):
         text = self.text(site, name)
         trail = breadcrumbs(site, name, site.meta(name))
         page = site.meta(name) | {"content": site.converter.html(text)}
-        offered = site.helpers | heading_apart(page) | {"page_topics": site.topics_of_page(name)}
+        offered = site.blog.helpers | heading_apart(page) | {"page_topics": site.blog.topics_of_page(name)}
         context = _without(site.variables, offered) | page
         context["page_url"] = site.route.page_url(published)
         context["breadcrumbs"] = trail
         if site.agent_ready and not self.__is_taken(MarkdownName(published), site, name):
             context["markdown_url"] = MarkdownUrl(published).value()
             copy = _described(published, context, site) + "\n" + without_front_matter(text)
-            site.write_copy(MarkdownName(published), copy)
+            site.output.write_copy(MarkdownName(published), copy)
         site.write(self.output(published), site.get_template(find_template(site, name)), context)
 
     def __is_taken(self, copy, site, name):
@@ -43,7 +43,7 @@ class MarkdownRule(Matching, _PageRule):
         return site.dates.dated(name, read_meta(path, site.encoding), lambda: read_text(path, site.encoding))
 
     def text(self, site, name):
-        return markdown_text(site.path(name), site.encoding, site.meta(name), site.variables, site.helpers)
+        return markdown_text(site.path(name), site.encoding, site.meta(name), site.variables, site.blog.helpers)
 
 
 class TopicRule(_PageRule):
@@ -58,7 +58,7 @@ class TopicRule(_PageRule):
         if name not in self.__texts:
             topic = site.generated[name]
             template = site.get_template(application_default_template_path() + ("topic.md" if topic else "topics.md"))
-            self.__texts[name] = template.render(site.helpers | {"topic": topic})
+            self.__texts[name] = template.render(site.blog.helpers | {"topic": topic})
         return self.__texts[name]
 
 
@@ -86,7 +86,7 @@ class _KeptRule(Rule):
 
 class CopyRule(Binary, _KeptRule):
     def render(self, site, name):
-        site.copy(name, self.output(site.route.published(name)))
+        site.output.copy(site.path(name), self.output(site.route.published(name)))
 
 
 class PlainRule(_KeptRule):
@@ -94,5 +94,5 @@ class PlainRule(_KeptRule):
         return True
 
     def render(self, site, name):
-        context = _without(site.variables, site.helpers) | {"breadcrumbs": []}
+        context = _without(site.variables, site.blog.helpers) | {"breadcrumbs": []}
         site.write(self.output(site.route.published(name)), site.get_template(name), context)

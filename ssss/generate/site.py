@@ -14,7 +14,7 @@ def build(config):
     moving = moving_dates(config, config["automatic_dates"])
     committed = Committed(config["searchpath"], config["encoding"], config["rules"][0].is_satisfied_by)
     site = bake(config, committed, moving.changes)
-    SpecialFiles(config.config, site.copies, site.meta_of_built).write()
+    SpecialFiles(config.config, site.output.copies, site.meta_of_built).write()
     if config["read_only"]:
         warn_about_unsaved_dates(site.dates.new)
     else:
