@@ -3,7 +3,7 @@
 `ssss.yml` is for the whole site, and is the only YAML file. What is about one page is said in the
 [front matter](https://github.com/the-commits/super-simple-static-site/blob/main/README.md#per-page-frontmatter) of that page.
 
-Everything can be left out. `site` holds what the templates show, and the rest says how ssss builds:
+The file can't be empty, but every setting can be left out. `site` holds what the templates show, and the rest says how ssss builds:
 
 ```yaml
 source: text
@@ -20,7 +20,7 @@ site:
 | `source` | `site/source` | The directory with the pages |
 | `output` | `site/build` | The directory where the site is built. It is emptied before every build |
 | `data` | `.*\.md$` | Which files become pages, as a [regular expression](https://docs.python.org/3/library/re.html#regular-expression-syntax) for the name with its directories, such as `blog/my-post.md`. The one above also takes `.markdown`. Files that it leaves out keep their names, and are built as any other text |
-| `encoding` | `utf8` | The encoding of the files that ssss reads and of the pages it writes, such as `latin-1`. A letter that it lacks stops the build, also in the name of a page without `Title` |
+| `encoding` | `utf8` | The encoding of the files that ssss reads and of the pages it writes, such as `latin-1`. A letter that it lacks stops the build, also when it comes from the name of a page without `Title` in a list |
 | `followlinks` | `yes` | `no` leaves out directories that are symbolic links |
 | `clean_urls` | `no` | `yes` leaves out `.html` in addresses, for a web server that also answers without it |
 | `dates` | off | Which [dates](dates.md#automatic-dates) ssss writes in the posts: `published` and `updated`, with `yes` or `no` for each |
@@ -33,9 +33,9 @@ site:
 
 | Setting | What it is |
 |---|---|
-| `title`, `description` | The name of the site and what it is about. A page without its own gets these |
+| `title`, `description` | The name of the site and what it is about. A page without its own gets these. Without `title`: *Site Name* |
 | `author`, `email` | Who writes it |
-| `url` | The address of the site, without a directory after the host |
+| `url` | The address of the site, without a directory after the host. Without it: `http://localhost:8000`, so set it before you publish |
 | `language` | The language of the pages, such as `sv`. Norwegian needs quotes: `"no"` |
 | `blog_url` | Where the blog is published, such as `/articles`. Without it: `/blog` |
 | `breadcrumbs` | `yes` shows [breadcrumbs](breadcrumbs.md) |
