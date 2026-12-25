@@ -23,7 +23,7 @@ class CompareVersions(unittest.TestCase):
 
     def script(self, *arguments):
         return subprocess.run([sys.executable, str(PROJECT / "scripts/compare-versions"), *arguments],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, cwd=self.root)
 
     def changed_copy(self, file, old, new):
         copy = self.root / "changed"
@@ -57,6 +57,33 @@ class CompareVersions(unittest.TestCase):
         result = self.script("--before", str(PROJECT), "--after", after, "--sites", "plain")
         self.assertEqual(result.returncode, 1)
         self.assertIn("no luck", result.stderr)
+
+    def test_a_path_is_counted_from_where_the_script_is_run(self):
+        self.changed_copy("ssss/generate/site.py", "def build(config):", "def build(config):\n    raise ValueError('no luck')")
+        result = self.script("--before", str(PROJECT), "--after", "changed", "--sites", "plain")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("no luck", result.stderr)
+
+    def test_a_directory_without_ssss_is_refused(self):
+        result = self.script("--before", str(PROJECT), "--after", str(self.root), "--sites", "plain")
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("has no ssss", result.stderr)
+
+    def test_only_sites_that_were_built_can_lack_a_difference(self):
+        intended = self.root / "intended.txt"
+        intended.write_text("*/a.html  why\naddresses/b.html  why\nplain/c.html  why\n", encoding="utf-8")
+        result = self.script("--before", str(PROJECT), "--sites", "plain", "--intended", str(intended))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("No difference is like"), 1, result.stdout)
+        self.assertIn("plain/c.html", result.stdout)
+
+    def test_a_list_that_cannot_be_read_is_told_before_anything_is_built(self):
+        (self.root / "short.txt").write_text("*/a.html\n", encoding="utf-8")
+        for name, told in (("gone.txt", "gone.txt"), ("short.txt", "*/a.html has no reason")):
+            result = self.script("--before", "no-such-tag", "--intended", name)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(told, result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
 
     def test_a_tag_is_a_version_too(self):
         result = self.script("--before", "no-such-tag", "--sites", "plain")

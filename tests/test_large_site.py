@@ -71,6 +71,17 @@ class LargeSite(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertRegex(result.stdout, r"^6 posts with 3 images: \d+\.\d s \d+\.\d s \d+ MB\n$")
 
+    def test_a_path_is_counted_from_where_the_script_is_run(self):
+        (self.root / "other/ssss").mkdir(parents=True)
+        (self.root / "empty/ssss").mkdir(parents=True)
+        (self.root / "other/ssss/__init__.py").write_text("", encoding="utf-8")
+        (self.root / "other/ssss/__main__.py").write_text("raise SystemExit('the other one')", encoding="utf-8")
+        for project, code, told in (("other", 1, "the other one"), ("empty", 2, "has no ssss")):
+            result = subprocess.run([sys.executable, str(SCRIPTS / "build-large-site"), "--posts", "1", "--project", project],
+                                    capture_output=True, text=True, cwd=self.root)
+            self.assertEqual(result.returncode, code, result.stdout)
+            self.assertIn(told, result.stderr)
+
     def test_the_script_fails_when_it_takes_too_much(self):
         result = self.script("--posts", "2", "--max-seconds", "0", "--max-megabytes", "1")
         self.assertEqual(result.returncode, 1)
