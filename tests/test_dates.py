@@ -70,6 +70,16 @@ class Moments(unittest.TestCase):
         for furthest in ("2026-12-23T18:00-12:00", "2026-12-23T18:00+14:00"):
             self.assertEqual(iso_moment(furthest), furthest)
 
+    def test_an_offset_has_at_most_59_minutes(self):
+        for clock in ("+01:99", "+0199", "+01:60", "-0160"):
+            for written in ("2026-12-23 08:00" + clock, "2026-12-23T08:00:30 " + clock, "Wed, 23 Dec 2026 08:00:00 " + clock,
+                            "23 Dec 2026 08:00 " + clock + " (CET)"):
+                with self.subTest(written=written):
+                    self.assertEqual(iso_moment(written), "2026-12-23")
+                    self.assertEqual(rss_date(written), "Wed, 23 Dec 2026 00:00:00 +0000")
+        self.assertEqual(iso_moment("2026-12-23 08:00+01:59"), "2026-12-23T08:00+01:59")
+        self.assertEqual(iso_moment("Wed, 23 Dec 2026 08:00:00 -0159"), "2026-12-23T08:00-01:59")
+
     def test_an_offset_can_be_in_whole_hours(self):
         self.assertEqual(rss_date("2026-12-23 8:05+02"), "Wed, 23 Dec 2026 08:05:00 +0200")
         self.assertEqual(iso_moment("2026-12-23T08:05-08"), "2026-12-23T08:05-08:00")
