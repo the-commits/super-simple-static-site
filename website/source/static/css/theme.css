@@ -1,0 +1,68 @@
+:root {
+  --light-ink: #373c44;
+  --light-paper: #ffffff;
+  --light-link: #0172ad;
+
+  --dark-ink: #c2c7d0;
+  --dark-paper: #13171f;
+  --dark-link: #01aaff;
+
+  --accent-1: #0172ad;
+  --accent-2: #1d7f4b;
+  --accent-3: #b4530a;
+  --accent-4: #a3266b;
+
+  --font-body: system-ui, sans-serif;
+  --font-display: var(--font-body);
+}
+
+@media (min-width: 1024px) {
+  .with-menu {
+    display: flow-root;
+    padding-left: 16rem;
+  }
+
+  .with-menu > nav:first-child {
+    margin-left: -16rem;
+  }
+
+  .with-menu > aside {
+    float: left;
+    width: 14rem;
+    margin: 0 2rem 0 -16rem;
+    font-size: 0.9em;
+  }
+
+  .with-menu > aside nav,
+  .with-menu > aside ul {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+
+  .with-menu > aside ul {
+    margin-bottom: 1rem;
+  }
+
+  .with-menu > aside li {
+    display: block;
+    margin: 0;
+    padding: 0.15rem 0;
+  }
+
+  .with-menu > aside li a {
+    margin: 0;
+    padding: 0;
+  }
+
+  .with-menu > aside [aria-current] {
+    color: var(--ink);
+    font-weight: bold;
+  }
+}
+
+@media (max-width: 1023px) {
+  .with-menu > aside {
+    display: none;
+  }
+}

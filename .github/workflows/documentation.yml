@@ -1,0 +1,46 @@
+name: Documentation site
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The released version to describe, such as v3.9.0
+        required: true
+
+concurrency:
+  group: documentation
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+
+      - uses: ./.github/actions/tools
+
+      - name: Build the site and follow its links
+        run: poetry run python scripts/build-project-site --out documentation-site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: documentation-site
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

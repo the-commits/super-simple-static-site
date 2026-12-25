@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+"""Build the documentation site: the guides in ``docs/``, and a reference made from the docstrings."""
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+from website.build import build
+
+PROJECT = Path(__file__).resolve().parent.parent
+
+
+def parse_arguments():
+    """Read the flags.
+
+    Returns:
+        The flags, with ``project`` and ``out``.
+    """
+    parser = argparse.ArgumentParser(description="Build the documentation site, with a reference of the code.")
+    parser.add_argument("--project", type=Path, default=PROJECT, help="the repository to read (default: this one)")
+    parser.add_argument("--out", type=Path, default=PROJECT / "website" / "build",
+                        help="where to write the site (default: website/build)")
+    return parser.parse_args()
+
+
+def main():
+    """Build the site, or say why it can't be built and exit with 1."""
+    args = parse_arguments()
+    try:
+        build(args.project, args.out)
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.stdout + error.stderr)
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))
+    print("wrote", args.out)
+
+
+if __name__ == "__main__":
+    main()

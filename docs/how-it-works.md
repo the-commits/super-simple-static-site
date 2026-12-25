@@ -4,7 +4,7 @@ This is for those who want to change ssss, or build something on it. To make a s
 
 ## From settings to a finished site
 
-A build has five parts, and `build` in `ssss/generate/site.py` runs them in this order:
+A build has five parts. `ssss/configuration/` does the first, and then `build` in `ssss/generate/site.py` runs the others in this order:
 
 1. **Read the settings.** `ssss.yml`, the flags and the defaults become one dictionary, `config`. Everything that can be wrong in them is checked here.
    A mistake that is found later would leave the person without a site.

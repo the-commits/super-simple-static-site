@@ -1,6 +1,6 @@
 # Social media previews
 
-The scaffold's `base.html` writes the Open Graph and Twitter tags that decide how a shared link looks. Title,
+The [template](templates.md) `base.html` writes the Open Graph and Twitter tags that decide how a shared link looks. Title,
 description, address and site name are filled in already. The image is not: a site without one gets a small, plain
 preview. `ssss.yml` has empty settings for it to fill in.
 
@@ -20,7 +20,7 @@ site:
   touch_icon: /static/icon.png
 ```
 
-A page can replace any of them except the icons in its frontmatter:
+A page can replace any of them except the icons in its [front matter](pages.md#front-matter):
 
 ```markdown
 Title: My Post

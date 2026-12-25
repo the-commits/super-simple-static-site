@@ -8,7 +8,7 @@ site:
   breadcrumbs: yes
 ```
 
-A page can make an exception in its frontmatter. `no` hides them on that page. `yes` shows them there when the site has
+A page can make an exception in its [front matter](pages.md#front-matter). `no` hides them on that page. `yes` shows them there when the site has
 them off:
 
 ```markdown
@@ -41,7 +41,8 @@ somewhere else, e.g. below the content:
 {% extends "_templates/base.html" %}
 {% block breadcrumbs %}{% endblock %}
 {% block content %}
-{{ content }}
+{% include "_templates/title.html" %}
+{{ content_without_heading }}
 {% if breadcrumbs %}{% include "_templates/breadcrumbs.html" %}{% endif %}
 {% endblock %}
 ```
@@ -58,5 +59,5 @@ A site made before 3.6.0 has its own copies of the templates, so ssss doesn't ch
 {% block breadcrumbs %}{% if breadcrumbs %}{% include "_templates/breadcrumbs.html" %}{% endif %}{% endblock %}
 ```
 
-For search engines, also copy the part that starts with `{%- if breadcrumbs %}` in the `<head>` of the scaffold's
+For search engines, also copy the part that starts with `{%- if breadcrumbs %}` in the `<head>` of ssss's
 [`base.html`](../ssss/scaffold/shared/_templates/base.html). If your `base.html` doesn't set `root`, write `site.url.rstrip('/')` in its place.
