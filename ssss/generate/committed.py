@@ -28,7 +28,7 @@ class Committed:
         return self.__pages_before("HEAD^", "HEAD")
 
     def last_moment(self) -> str:
-        return "".join(self.__git("rev-list", "-1", "--format=%cI", "HEAD").decode().split()[-1:])
+        return "".join(self.__git("rev-list", "-1", "--format=%cI", "HEAD", "--").decode().split()[-1:])
 
     @cached_property
     def __changed(self):
@@ -44,7 +44,8 @@ class Committed:
         asked = b"".join(blob + b" " + path + b"\n" for path, blob in blobs.items())
         answer = self.__git("cat-file", "--filters", "--batch=" + mark + "%(rest)", asked=asked)
         found = {path: page[:-1] for path, _, page in (part.partition(b"\n") for part in answer.split(mark.encode())[1:])}
-        return {os.fsdecode(path[len(here):]): self.__text(found[path.lstrip()]) for path in blobs if path.lstrip() in found}
+        return {os.fsdecode(path[len(here):]): self.__text(found[path.lstrip(b" \t")])
+                for path in blobs if path.lstrip(b" \t") in found}
 
     def __changed_files(self, *commits) -> Iterator[tuple[bytes, bytes]]:
         listed = self.__git("-c", "diff.relative=false", "diff", "--raw", "--no-abbrev", "--no-renames", "--diff-filter=M",
