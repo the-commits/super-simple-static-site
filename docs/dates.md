@@ -81,8 +81,8 @@ ssss --convert-dates
 
 moves the dates without building, also when `ssss.yml` says `no`. Dates of pages that are gone or are drafts stay in the file,
 and ssss tells you so. When a date can't be written in a page, it stays in the file and is used from there, and ssss says which
-lines to write yourself in its front matter. If a page already has another date than the file, the page decides, and ssss says
-which date the file had.
+lines to write yourself, first in the page, or second if the first line is `---`. If a page already has another date than the
+file, the page decides, and ssss says which date the file had.
 
 ## In templates
 

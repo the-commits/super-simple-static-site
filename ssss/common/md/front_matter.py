@@ -10,7 +10,7 @@ import yaml
 
 from ssss.common.md.info import one_line, without_byte_order_mark
 
-BELOW = {"Updated": "Date"}
+ABOVE = {"Updated": "Date"}
 INSIDE_A_TAG = r"(?:(?!-?[%#}]\}).)*"
 LEADING_TAG = re.compile(r"(?:\s*\{[%#{]-|\{[%#{])" + INSIDE_A_TAG + r"(?:-[%#}]\}\s*|[%#}]\})", re.DOTALL)
 
@@ -62,7 +62,7 @@ def with_front_matter(page, key, value) -> str:
     if said is not None:
         lines[said] = re.sub(r":[^\r\n]*", lambda found: ": " + value, lines[said], count=1)
     else:
-        _insert(lines, _place_for(key, lines, header), key + ": " + value, 1 if header else 2)
+        lines.insert(_place_for(key, lines, header), key + ": " + value + _line_ending(lines) * (1 if header else 2))
     return page[:len(page) - len(text)] + "".join(lines)
 
 
@@ -71,18 +71,8 @@ def _line_of(key, lines, header) -> int | None:
 
 
 def _place_for(key, lines, header) -> int:
-    above = _line_of(BELOW[key], lines, header) if key in BELOW else None
-    if above is None:
-        return 1 if header > 1 and lines[0].startswith("---") else 0
-    return next((at for at in range(above + 1, header) if not lines[at].startswith((" " * 4, "\t"))), header)
-
-
-def _insert(lines, at, line, endings):
-    ending = _line_ending(lines)
-    if at and not lines[at - 1].endswith(("\r", "\n")):
-        lines[at - 1] += ending
-        ending = ""
-    lines.insert(at, line + ending * endings)
+    below = _line_of(ABOVE[key], lines, header) if key in ABOVE else None
+    return below if below is not None else 1 if header > 1 and lines[0].startswith("---") else 0
 
 
 def _has_a_header_below_tags(text) -> bool:
