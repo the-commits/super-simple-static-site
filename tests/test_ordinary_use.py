@@ -7,6 +7,9 @@ import re
 import shutil
 import xml.etree.ElementTree as ElementTree
 from email.utils import parsedate_to_datetime
+from pathlib import Path
+
+import yaml
 
 from ssss.common.application.variables import scaffold_directory
 from tests.scaffolded import Scaffolded
@@ -528,7 +531,33 @@ class UnusableSources(Refusing):
 
     def test_text_that_the_encoding_does_not_have(self):
         self.settings(encoding="latin-1", site={"title": "A \u2014 B"})
-        self.refused("blog/first-post.md", "can't encode")
+        self.refused("blog/first-post.md: the encoding lacks '\\u2014' (EM DASH). It can come from the page, ssss.yml")
+
+    def test_a_name_that_the_encoding_does_not_have(self):
+        self.settings(encoding="latin-1")
+        self.page("blog/\u03a9.md", "Text\n")
+        self.refused("blog/index.md: the encoding lacks '\\u03a9' (GREEK CAPITAL LETTER OMEGA)")
+        self.page("blog/\u03a9.md", "Title: Omega\n\nText\n")
+        self.assertIn(b'<a href="/blog/%CE%A9.html">Omega</a>', self.build()["blog/index.html"])
+
+    def test_a_name_with_bytes_that_are_no_letters(self):
+        os.mkdir(self.root / "site/source/docs")
+        Path(os.fsdecode(os.fsencode(self.root / "site/source/docs") + b"/caf\xe9.md")).write_text("Text\n", encoding="utf-8")
+        self.refused("llms.txt: the encoding lacks '\\udce9' (a letter without a name)")
+
+    def test_a_name_with_bytes_that_are_no_letters_can_be_printed(self):
+        page = Path(os.fsdecode(os.fsencode(self.root / "site/source") + b"/caf\xe9.md"))
+        page.write_text("{{ nothing.here }}\n", encoding="utf-8")
+        self.refused("caf\\udce9.md, line 1: 'nothing' is undefined")
+
+    def test_a_markdown_copy_can_say_letters_that_the_encoding_does_not_have(self):
+        self.settings(encoding="latin-1")
+        self.page("a-dash.md", "# C &mdash; D\n\nText\n")
+        self.page("\u03a9.md", "Text\n")
+        built = self.build("--agent-ready")
+        for name, title in (("a-dash.md", "C \u2014 D"), ("\u03a9.md", "\u03a9")):
+            header = built[name].decode("latin-1").split("---\n")[1]
+            self.assertEqual(yaml.safe_load(header)["title"], title)
 
     def test_a_missing_layout_part_of_your_own(self):
         self.page("_templates/default.j2", "{% include '_templates/sidebar.html' %}")
