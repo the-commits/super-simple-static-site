@@ -21,11 +21,8 @@ def parse_date(value) -> date | None:
 def parse_moment(value) -> datetime | None:
     text = _text(value)
     iso = ISO_DAY.match(text)
-    if not iso:
-        return _attempt(parsedate_to_datetime, text) if HAS_A_CLOCK.search(text) else None
-    day, clock = parse_date(text), CLOCK.fullmatch(text[iso.end():].lstrip("T").replace(" ", ""))
-    moment = _attempt(datetime.fromisoformat, day.isoformat() + "T" + _tidied(clock)) if day and clock else None
-    return moment if moment and _has_a_real_offset(moment) else None
+    moment = _iso_moment_in(text, iso.end()) if iso else _text_moment_in(text)
+    return moment if moment and _exists_everywhere(moment) and _has_a_real_offset(moment) else None
 
 
 def sortable_moment(value) -> datetime:
@@ -68,6 +65,19 @@ def _tidied(clock) -> str:
     return hour.zfill(2) + ":" + minute + rest
 
 
+def _iso_moment_in(text, end_of_day) -> datetime | None:
+    day, clock = parse_date(text), CLOCK.fullmatch(text[end_of_day:].lstrip("T").replace(" ", ""))
+    return _attempt(datetime.fromisoformat, day.isoformat() + "T" + _tidied(clock)) if day and clock else None
+
+
+def _text_moment_in(text) -> datetime | None:
+    return _attempt(parsedate_to_datetime, text) if HAS_A_CLOCK.search(text) else None
+
+
+def _exists_everywhere(moment) -> bool:
+    return date.min.year < moment.year < date.max.year
+
+
 def _has_a_real_offset(moment) -> bool:
     first, last = OFFSETS
     return moment.tzinfo is None or first <= moment.utcoffset() <= last
@@ -87,5 +97,5 @@ def _parse_text_date(text) -> date | None:
 def _attempt(read, *written) -> date | None:
     try:
         return read(*written)
-    except (TypeError, ValueError):
+    except (OverflowError, TypeError, ValueError):
         return None

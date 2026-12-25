@@ -36,6 +36,21 @@ class Moments(unittest.TestCase):
             with self.subTest(written=written):
                 self.assertEqual((iso_moment(written), readable_date(written)), ("2026-12-23", written))
 
+    def test_a_number_that_is_too_large_is_no_date(self):
+        for written in ("7 Mar 99999999999 09:05", "7 Mar 2026 09:05 +9999999999999", "99999999999 Mar 2026 09:05",
+                        "7 Mar 2026 99999999999:05"):
+            with self.subTest(written=written):
+                self.assertEqual((iso_moment(written), readable_date(written), rss_date(written)), ("", written, ""))
+
+    def test_a_time_in_the_first_or_last_year_is_only_a_day(self):
+        for written, day in (("0001-01-01 00:00+14:00", "0001-01-01"), ("9999-12-31 23:59-12:00", "9999-12-31"),
+                             ("31 Dec 9999 23:59 -1200", "9999-12-31")):
+            with self.subTest(written=written):
+                self.assertEqual(iso_moment(written), day)
+
+    def test_an_offset_that_no_place_has_is_no_time_in_any_form(self):
+        self.assertEqual(iso_moment("7 Mar 2026 09:05 +2000"), "2026-03-07")
+
     def test_no_date_is_no_text(self):
         for nothing in (None, "", []):
             self.assertEqual((iso_moment(nothing), readable_date(nothing), rss_date(nothing)), ("", "", ""))
@@ -63,6 +78,15 @@ class Moments(unittest.TestCase):
 class WithDates(Scaffolded):
     def post(self, name, *lines):
         self.page("blog/" + name + ".md", "\n".join(("Title: " + name, *lines, "", "Text", "")))
+
+
+class EndOfTime(WithDates):
+    def test_a_changed_post_from_there_never_stops_the_build(self):
+        for written in ("0001-01-01 00:00+14:00", "9999-12-31 23:59-12:00"):
+            with self.subTest(written=written):
+                for text in ("Text", "Other text"):
+                    self.page("blog/a.md", "Date: " + written + "\nUpdated: yes\n\n" + text + "\n")
+                    self.build()
 
 
 class TimeOfDay(WithDates):
