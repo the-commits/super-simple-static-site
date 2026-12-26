@@ -100,6 +100,7 @@ def build_config(settings, arguments, settings_file) -> dict:
         - ``agent_ready``: Whether files for AI agents are written.
         - ``automatic_dates``: The setting ``dates``, or an empty dict.
         - ``read_only``: Whether the source must stay as it is.
+        - ``strict``: Whether a warning is a fault. Then ``read_only`` is true too.
         - ``older_dates_file``: Where ssss 3.7.0 kept the dates, beside the settings. It may not exist.
         - ``not_sources``: The output, the settings and the older dates, which aren't published if they are in the source.
 
@@ -124,8 +125,9 @@ def build_config(settings, arguments, settings_file) -> dict:
     variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out
     return places | reading | left_out | {
         "route": route, "env_globals": variables, "agent_ready": agent_ready,
-        "automatic_dates": _automatic_dates(settings), "read_only": arguments.read_only,
-        "older_dates_file": older_dates_file, "not_sources": (places["outpath"], settings_file, older_dates_file)}
+        "automatic_dates": _automatic_dates(settings), "read_only": arguments.read_only or arguments.strict,
+        "strict": arguments.strict, "older_dates_file": older_dates_file,
+        "not_sources": (places["outpath"], settings_file, older_dates_file)}
 
 
 def _names_and_values(settings, name) -> dict:

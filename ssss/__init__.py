@@ -16,12 +16,16 @@ message that tells what to do.
 """
 
 import logging
+import sys
 
 from ssss.common.application import application_name
+from ssss.common.io import WarningCounter
 from ssss.configuration import application
 from ssss.generate import site
 from ssss.generate.older_dates import convert_dates
 from ssss.serve.program import serve
+
+NOT_CHECKED = 3
 
 
 def main():
@@ -32,10 +36,12 @@ def main():
 
     Raises:
         SystemExit: With code 1 if something goes wrong, after the reason is printed. The command line can also end the
-            program, see ``read_arguments``.
+            program, see ``read_arguments``, and so can ``--strict``, see ``_judge``.
     """
     logging.basicConfig(format="%(message)s")
     logging.getLogger(application_name()).setLevel(logging.INFO)
+    warnings = WarningCounter()
+    logging.getLogger(application_name()).addHandler(warnings)
 
     config = _read_config()
     if config.only_converts_dates():
@@ -43,7 +49,9 @@ def main():
     elif config.port() is not None:
         _do(lambda config: serve(config.read_config_again, config.port()), config)
     elif not config.only_creates_structure() and not config.only_customizes():
-        _do(site.build, config)
+        unchecked = _do(site.build, config)
+        if config["strict"]:
+            _judge(warnings.count, unchecked)
 
 
 def _read_config() -> application.Application:
@@ -61,7 +69,25 @@ def _read_config() -> application.Application:
         _stop(str(e))
 
 
-def _do(work, config):
+def _judge(warnings, unchecked):
+    """End the program with a code that tells a build server if a person has to look at the site.
+
+    Args:
+        warnings: How many warnings there were.
+        unchecked: Why forgotten dates weren't looked for, or an empty text.
+
+    Raises:
+        SystemExit: With code 1 if there was a warning, else with code 3 if something couldn't be checked.
+    """
+    if unchecked:
+        _tell("Updated wasn't checked: " + unchecked)
+    if warnings:
+        _stop("The site is built, but it has " + str(warnings) + (" warning" if warnings == 1 else " warnings"))
+    if unchecked:
+        exit(NOT_CHECKED)
+
+
+def _do(work, config) -> object:
     """Do some work, and stop the program if it fails.
 
     Only errors in the site or on the disk are caught: ``OSError`` and ``ValueError``. All others are faults in ssss, and are
@@ -71,11 +97,14 @@ def _do(work, config):
         work: The function to call.
         config: The settings, which the function gets.
 
+    Returns:
+        What the function returns.
+
     Raises:
         SystemExit: If the work fails.
     """
     try:
-        work(config)
+        return work(config)
     except (OSError, ValueError) as e:
         _stop(str(e))
 
@@ -83,14 +112,24 @@ def _do(work, config):
 def _stop(reason):
     """Print why ssss can't go on, and end the program.
 
-    The name of a file can have bytes that aren't text. They are printed as escapes, since printing them as they are would
-    fail.
-
     Args:
         reason: The text to print.
 
     Raises:
         SystemExit: Always, with code 1.
     """
-    print(reason.encode("utf-8", "backslashreplace").decode("utf-8"))
+    _tell(reason)
     exit(1)
+
+
+def _tell(text):
+    """Print a text.
+
+    The name of a file can have bytes that aren't text, or letters that the terminal lacks. They are printed as escapes, since
+    printing them as they are would fail.
+
+    Args:
+        text: The text.
+    """
+    encoding = sys.stdout.encoding or "utf-8"
+    print(text.encode(encoding, "backslashreplace").decode(encoding))

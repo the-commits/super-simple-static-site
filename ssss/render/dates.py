@@ -33,6 +33,7 @@ class AutomaticDates:
 
     Attributes:
         new: The dates that were filled in, as a ``Change`` by ``Date`` or ``Updated``, for each source file that got any.
+        followed: The source files that shall get an ``Updated`` when they change.
     """
 
     def __init__(self, chosen=None, committed_before_change=lambda name: None, now=None, moving=None):
@@ -48,6 +49,7 @@ class AutomaticDates:
                 were already written in the pages.
         """
         self.new = {}
+        self.followed = set()
         self.__moving = moving or {}
         self.__chosen = chosen or {}
         self.__committed_before_change = committed_before_change
@@ -102,7 +104,10 @@ class AutomaticDates:
             True if the title, the description or the text has changed since the last commit, or if ``Updated: yes`` is new.
         """
         is_a_date = parse_date(said) is not None
-        if not self.__fills_in("updated", name, None if is_a_date else said) or not is_on_a_later_day(self.__now, published):
+        if not self.__fills_in("updated", name, None if is_a_date else said):
+            return False
+        self.followed.add(name)
+        if not is_on_a_later_day(self.__now, published):
             return False
         before = self.__committed_before_change(name)
         is_new = before is not None and meta_of(before).get("updated") != said

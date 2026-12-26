@@ -47,7 +47,23 @@ def warn_about_unsaved_dates(new):
     """
     for name in (name for name, dates in new.items() if "Date" in dates):
         logger.warning("%s has no Date of its own, and is new in every build. "
-                       "Build it without --read-only, and commit it", name)
+                       "Run a plain ssss where you write, and commit the page", name)
+
+
+def warn_about_what_is_not_committed(new, moving, older_file):
+    """Warn about dates that are shown but that no commit has, for a build that shall be the same every time.
+
+    Args:
+        new: The dates for each source file, as in ``AutomaticDates.new``.
+        moving: The dates that a version before 3.8.0 kept in a file of its own, if they aren't in the pages.
+        older_file: The path of that file.
+    """
+    if moving:
+        logger.warning("%s has dates that aren't in the pages. Run a plain ssss where you write, and commit what it changes",
+                       older_file.name)
+    for name in (name for name, dates in new.items() if "Updated" in dates):
+        logger.warning("%s was changed after the last commit, so its Updated is new in every build. "
+                       "Run a plain ssss where you write, and commit the page", name)
 
 
 def change_dates(searchpath, encoding, changes) -> dict:

@@ -16,11 +16,12 @@ from functools import cached_property
 from pathlib import Path
 from uuid import uuid4
 
-from ssss.common.md import meta_of, parse_date, without_byte_order_mark
+from ssss.common.md import meta_of, parse_date, parse_moment, without_byte_order_mark
 from ssss.render import Visible
 
 OLD, NEW = 0, 1
 A_FILE = b"100"
+ONE_COMMIT = "this clone has only the last commit. Get two, for example with fetch-depth: 2 in actions/checkout"
 SET_BY_GIT_IN_HOOKS = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_PREFIX")
 
 
@@ -43,6 +44,7 @@ class Committed:
         self.__directory = directory
         self.__encoding = encoding
         self.__is_page = is_page
+        self.__trouble = ""
 
     def before_change(self, name) -> str | None:
         """Find what a page said in the last commit, if it is changed since then.
@@ -81,6 +83,34 @@ class Committed:
             The date and time with a time zone, in ISO form. Empty if there is no commit.
         """
         return "".join(self.__git("rev-list", "-1", "--format=%cI", "HEAD", "--").decode().split()[-1:])
+
+    def why_unknown(self, names) -> str:
+        """Tell why nobody can say if the last commit changed some pages.
+
+        Ask it last, since it also tells if git couldn't answer an earlier question. Symbolic links count as missing, and so
+        do files behind them or in another repository, and names with a line break, since a change in them isn't seen.
+
+        Args:
+            names: The source files of the pages.
+
+        Returns:
+            The reason, such as what git said when it failed. Empty if git has all the pages and could compare them, if there
+            is no commit before the last one, or if there are no pages.
+        """
+        if not names:
+            return ""
+        listed, trouble = _ask_git(self.__directory, ("ls-tree", "-r", "-z", "HEAD"))
+        entries = (entry.partition(b"\t") for entry in listed.split(b"\0"))
+        known = {os.fsdecode(name) for about, _, name in entries if about.startswith(A_FILE) and b"\n" not in name}
+        missing = sorted(set(names) - known)
+        if trouble or missing:
+            return trouble or missing[0] + " isn't in the last commit"
+        if not parse_moment(self.last_moment()):
+            return "git can't tell when the last commit was made"
+        if self.__git("rev-parse", "--quiet", "--verify", "HEAD^"):
+            return self.__trouble
+        is_shallow = self.__git("rev-parse", "--is-shallow-repository").strip() == b"true"
+        return ONE_COMMIT if is_shallow else ""
 
     def log(self) -> list[Path]:
         """Find the file that git writes in when something is committed, or when another commit is checked out.
@@ -123,8 +153,10 @@ class Committed:
             return {}
         mark = uuid4().hex
         asked = b"".join(blob + b" " + path + b"\n" for path, blob in blobs.items())
-        answer = self.__git("cat-file", "--filters", "--batch=" + mark + "%(rest)", asked=asked)
+        answer = self.__need("cat-file", "--filters", "--batch=" + mark + "%(rest)", asked=asked)
         found = {path: page[:-1] for path, _, page in (part.partition(b"\n") for part in answer.split(mark.encode())[1:])}
+        for path in (path for path in blobs if path.lstrip(b" \t") not in found):
+            self.__trouble = self.__trouble or "git doesn't have the older text of " + os.fsdecode(path)
         return {os.fsdecode(path[len(here):]): self.__text(found[path.lstrip(b" \t")])
                 for path in blobs if path.lstrip(b" \t") in found}
 
@@ -140,8 +172,8 @@ class Committed:
             The path of each file, counted from the top of the repository, and the id of its content on that side. Symbolic
             links are left out.
         """
-        listed = self.__git("-c", "diff.relative=false", "diff", "--raw", "--no-abbrev", "--no-renames",
-                            "--diff-filter=" + kind, "-z", *commits, "--", ".").split(b"\0")
+        listed = self.__need("-c", "diff.relative=false", "diff", "--raw", "--no-abbrev", "--no-renames",
+                             "--diff-filter=" + kind, "-z", *commits, "--", ".").split(b"\0")
         described = ((path, about[1:].split()) for about, path in zip(listed[::2], listed[1::2]))
         return ((path, about[2 + side]) for path, about in described if about[side].startswith(A_FILE))
 
@@ -157,21 +189,51 @@ class Committed:
         """
         return without_byte_order_mark(io.StringIO(page.decode(self.__encoding, "replace"), newline=None).read())
 
-    def __git(self, *arguments, asked=None) -> bytes:
-        """Run git in the source directory.
+    def __need(self, *arguments, asked=None) -> bytes:
+        """Ask git for something that is needed to know what has changed. The first failure is remembered.
 
         Args:
             asked: What git gets to read, as bytes, or ``None``.
             *arguments: What git shall do.
 
         Returns:
-            What git answers. Empty if it fails, isn't installed, or if the directory isn't in a repository.
+            What git answers. Empty if it fails.
         """
-        try:
-            return subprocess.run(["git", "--no-optional-locks", *arguments], cwd=self.__directory, check=True,
-                                  capture_output=True, env=_environment(), input=asked).stdout
-        except (OSError, subprocess.CalledProcessError):
-            return b""
+        answer, trouble = _ask_git(self.__directory, arguments, asked)
+        self.__trouble = self.__trouble or trouble
+        return answer
+
+    def __git(self, *arguments) -> bytes:
+        """Ask git for something that it may not have.
+
+        Args:
+            *arguments: What git shall do.
+
+        Returns:
+            What git answers. Empty if it fails.
+        """
+        return _ask_git(self.__directory, arguments)[0]
+
+
+def _ask_git(directory, arguments, asked=None) -> tuple[bytes, str]:
+    """Run git.
+
+    Args:
+        directory: Where to run it.
+        arguments: What git shall do, as a sequence.
+        asked: What git gets to read, as bytes, or ``None``.
+
+    Returns:
+        What git answers, and why it failed. One of them is empty. It fails if it isn't installed, or if the directory isn't in
+        a repository.
+    """
+    try:
+        return subprocess.run(["git", "--no-optional-locks", *arguments], cwd=directory, check=True, capture_output=True,
+                              env=_environment(), input=asked).stdout, ""
+    except subprocess.CalledProcessError as e:
+        return b"", e.stderr.decode("utf-8", "replace").strip() or str(e)
+    except OSError as e:
+        return b"", str(e)
 
 
 def _only_visible(pages) -> dict[str, str]:
