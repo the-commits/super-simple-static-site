@@ -197,7 +197,8 @@ class Kept(unittest.TestCase):
         (self.directory / "directory").mkdir()
         self.kept(self.directory).get("used", self.make)
         self.kept(self.directory).get("another", self.make)
-        self.assertEqual(sorted(os.listdir(self.directory)), ["another", "directory", "holiday.jpg", "unfinished-notes", "used"])
+        self.assertEqual(sorted(os.listdir(self.directory)), ["another", "directory", "holiday.jpg",
+                         "unfinished-notes", "used"])
 
     def test_a_file_that_can_only_be_read_is_used(self):
         self.kept(self.directory).get("a", self.make)
