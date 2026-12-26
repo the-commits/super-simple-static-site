@@ -50,10 +50,11 @@ class _PageRule(Rule):
             OSError: If a file can't be read or written. Errors in the page or its layout come as Jinja raises them.
         """
         published = site.route.published(name)
+        trail = site.steps.run("breadcrumbs", name, lambda: breadcrumbs(site, name, site.meta(name)))
         converted = site.converter.convert(name, lambda: self.text(site, name))
-        page = site.steps.run("layout", name, lambda: site.meta(name) | {
-            "content": converted.html, "page_url": site.route.page_url(published),
-            "breadcrumbs": site.steps.run("breadcrumbs", name, lambda: breadcrumbs(site, name, site.meta(name)))})
+        needed = {"content": converted.html, "page_url": site.route.page_url(published), "breadcrumbs": trail}
+        page = site.steps.run("layout", name, lambda: site.meta(name) | needed)
+        _refuse_missing(needed, page)
         offered = site.blog.helpers | heading_apart(page) | {"page_topics": site.blog.topics_of_page(name)}
         context = _without(site.variables, offered) | page
         is_shown = site.built.get(self.output(published).value()) == name
@@ -89,15 +90,14 @@ class MarkdownRule(Matching, _PageRule):
             name: The source file.
 
         Returns:
-            The front matter, with keys in lower case. A date that a hook has changed is left as the hook wants it.
+            The front matter, with keys in lower case. A date that a hook has changed is as the hook wants it.
 
         Raises:
             UnicodeError: If the file has another encoding than the site.
         """
-        said = site.reader.front_matter(name)
-        meta = site.steps.run("meta", name, lambda: said)
-        changed = [key for key in ("date", "updated") if meta.get(key) != said.get(key)]
-        return site.dates.dated(name, meta, lambda: read_text(site.path(name), site.encoding), changed)
+        shown = site.steps.run("meta", name, lambda: site.reader.front_matter(name))
+        said = site.reader.front_matter_in_file(name) if site.steps.changes("read", "meta") else shown
+        return site.dates.dated(name, said, lambda: read_text(site.path(name), site.encoding), shown)
 
     def text(self, site, name):
         """Read a page and fill in its tags.
@@ -155,6 +155,21 @@ class TopicRule(_PageRule):
             template = site.get_template(application_default_template_path() + ("topic.md" if topic else "topics.md"))
             self.__texts[name] = template.render(site.blog.helpers | {"topic": topic})
         return self.__texts[name]
+
+
+def _refuse_missing(needed, page):
+    """Stop if a hook has taken away something that every layout can count on.
+
+    Args:
+        needed: What must be there, by name.
+        page: What the layout gets.
+
+    Raises:
+        ValueError: If something is missing.
+    """
+    missing = [name for name in needed if name not in page]
+    if missing:
+        raise ValueError("a hook for layout has taken away " + ", ".join(missing) + ". Change it instead")
 
 
 def _without(taken, offered) -> dict:

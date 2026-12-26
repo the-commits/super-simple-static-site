@@ -52,7 +52,7 @@ These can be changed, and are run in this order for a page:
 | `write` | The finished text of any file. The name is that of the file in the built site |
 
 Everything that shows a page follows from them. A title that is changed in `meta` is the same on the page, in lists, breadcrumbs, topics, the feed and the sitemap. A date from a hook
-is shown but never written in the page, and ssss doesn't fill in another one.
+is shown but never written in the page, and ssss doesn't fill in another one. What ssss writes in a page depends only on what the page itself says.
 
 These can only be watched, since they follow from the ones above:
 
@@ -71,7 +71,7 @@ These can only be watched, since they follow from the ones above:
 | `dates` | New dates are written in the pages |
 | `warning` | ssss warns about something. The message is the warning |
 | `change` | A file is saved while `--serve` runs |
-| `show` | `--serve` has made a file for the browser |
+| `show` | `--serve` has made a file for the browser, or found that the site has no such file |
 | `reload` | The browsers are told to reload. The message is `styles` if only the stylesheets are replaced |
 
 ## The site in the browser while you write

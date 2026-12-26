@@ -89,26 +89,33 @@ class _WarningTeller(logging.Handler):
 
 
 @contextmanager
-def warnings_told_to(tell):
-    """Give every warning of ssss to a function too, as long as the ``with`` block lasts.
+def warnings_told_in(steps, told=None):
+    """Tell each warning of ssss in the step ``warning`` too, as long as the ``with`` block lasts.
+
+    Nothing is done if nobody listens for warnings. Otherwise a program that hasn't chosen where to log wouldn't print them.
 
     Args:
-        tell: A function that takes the text of a warning.
+        steps: The ``Steps``.
+        told: A set with the warnings that have already been told, and aren't told again. New ones are added to it. Without it,
+            each warning is told as many times as it comes.
 
     Yields:
         Nothing.
-
-    Example:
-        >>> told = []
-        >>> logger = logging.getLogger(application_name() + ".example")
-        >>> logger.propagate, before = True, logging.getLogger(application_name()).propagate
-        >>> logging.getLogger(application_name()).propagate = False
-        >>> with warnings_told_to(told.append):
-        ...     logger.warning("The page has no title")
-        >>> logging.getLogger(application_name()).propagate = before
-        >>> told
-        ['The page has no title']
     """
+    def tell(text):
+        """Tell a warning, unless it has been told.
+
+        Args:
+            text: The warning.
+        """
+        if told is None or text not in told:
+            steps.tell("warning", message=text)
+        if told is not None:
+            told.add(text)
+
+    if not steps.is_heard("warning"):
+        yield
+        return
     logger, teller = logging.getLogger(application_name()), _WarningTeller(tell)
     logger.addHandler(teller)
     try:

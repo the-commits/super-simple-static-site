@@ -6,8 +6,11 @@ import os
 import random
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
+from collections import Counter
+from datetime import date
 
 from scaffolded import Scaffolded
 
@@ -151,6 +154,44 @@ class Pages(Hooked):
                              sorted((*PAGE_STEPS[:-1], "breadcrumbs")), page)
 
 
+class RunOnce(Hooked):
+    def test_a_page_is_converted_once_also_when_others_ask_for_its_heading(self):
+        self.settings(site={"breadcrumbs": True})
+        self.page("about.md", "# About\n\nHi\n")
+        self.page("docs/index.md", "# Docs\n\nHi\n")
+        self.page("docs/zebra.md", "# Zebra\n\nHi\n")
+        self.page("docs/a/index.md", "# A\n\nHi\n")
+        self.page("docs/a/b.md", "# B\n\nHi\n")
+        times = Counter()
+
+        def count(html, page):
+            times[page] += 1
+            return html.replace("</h1>", " " + str(times[page]) + "</h1>")
+
+        built = self.built_with(("html", count))
+        self.assertEqual(set(times.values()), {1}, times)
+        self.assertIn("Docs 1/A 1/B 1/</nav>", built["docs/a/b.html"])
+
+
+class LostText(Hooked):
+    def test_text_from_a_hook_is_never_taken_for_front_matter(self):
+        self.settings(agent_ready=True)
+        for page in ("Title: x\nHello\n", "---\nHello\n", "Hello\n", "---\nTitle: x\n---\nHello\n", "Title: x\n\nHello\n"):
+            for before, shown in (("Note: ", "<p>Note: Hello</p>"),
+                                  ("    code\n\n", "<pre><code>code\n</code></pre>\n<p>Hello</p>"),
+                                  ("---\nA: b\n---\n", "A: b")):
+                with self.subTest(page=page, before=before):
+                    self.page("one.md", page)
+                    built = self.built_with(("markdown", lambda text, name: before + text if name == "one.md" else text))
+                    self.assertIn(shown, built["one.html"])
+                    self.assertIn(before + "Hello\n", built["one.md"])
+
+    def test_a_layout_needs_what_ssss_gives_it(self):
+        for name in ("content", "page_url", "breadcrumbs"):
+            with self.assertRaisesRegex(ValueError, "a hook for layout has taken away " + name):
+                self.built_with(("layout", lambda page, _: {key: page[key] for key in page if key != name}))
+
+
 class Watched(Hooked):
     def told_about(self):
         told = []
@@ -215,6 +256,24 @@ class Told(Hooked):
         self.preview().show("index.html")
         self.assertIn("blog/topics/Tea.md is not the page of a topic", str(self.messages("warning")))
 
+    def test_a_warning_in_the_preview_is_told_once_until_something_changes(self):
+        self.page("blog/topics/Drinks.md", "Mine\n")
+        preview = self.preview()
+        for _ in range(2):
+            self.told.clear()
+            for name in ("index.html", "rss.xml", "blog/tea.html"):
+                preview.show(name)
+            self.assertEqual(len(self.messages("warning")), 1, self.messages("warning"))
+            preview.forget()
+
+    def test_a_warning_reaches_the_terminal_of_a_program_that_has_not_chosen_where_to_log(self):
+        self.page("tea.md", "One")
+        self.page("tea.html", "Two")
+        code = ("import sys; from ssss.configuration.application import Application; from ssss.generate.site import build; "
+                "sys.argv = ['ssss']; build(Application())")
+        result = subprocess.run([sys.executable, "-c", code], cwd=self.root, capture_output=True, text=True, check=True)
+        self.assertIn("both become tea.html", result.stderr)
+
     def test_every_step_is_run(self):
         self.settings(agent_ready=True, dates={"published": True}, site={"breadcrumbs": True})
         self.page("blog/new.md", "New\n")
@@ -270,6 +329,49 @@ class DatesFromHooks(Hooked):
         self.page("blog/tea.md", "Title: Tea\n\nHello\n")
         self.built_with_date("title", "Chai")
         self.assertRegex(self.source("blog/tea.md"), re.compile(r"^Date: 20\d\d-.*\nTitle: Tea\n\nHello\n$"))
+
+
+class DatesInTheSource(Hooked):
+    COMMITTED = "Title: Tea\nDate: {}\n\nHello\n"
+
+    def git(self, *arguments):
+        someone = ["-c", "user.name=Someone", "-c", "user.email=someone@example.com", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *someone, *arguments], cwd=self.root, check=True, capture_output=True)
+
+    def written(self, published, *hooks):
+        shutil.rmtree(self.root / ".git", ignore_errors=True)
+        self.settings(dates={"published": True, "updated": True})
+        self.page("blog/tea.md", self.COMMITTED.format(published))
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "Tea")
+        self.page("blog/tea.md", self.COMMITTED.format(published).replace("Hello", "Hi"))
+        built = self.built_with(*hooks)
+        return re.sub(r"(Updated: 20)[\d: +-]+", r"\1..", self.source("blog/tea.md")), built
+
+    def test_a_hook_never_decides_what_is_written(self):
+        today = date.today().isoformat()
+        for published in ("2026-01-02", today):
+            for shown in ("2020-01-01", today, "", "yes"):
+                with self.subTest(published=published, shown=shown):
+                    expected, _ = self.written(published)
+                    for hook in (("meta", lambda meta, page: meta | {"date": shown}),
+                                 ("read", lambda text, page: re.sub("Date: .*", "Date: " + shown, text))):
+                        self.assertEqual(self.written(published, hook)[0], expected, hook[0])
+
+    def test_a_date_from_a_hook_is_shown_also_when_it_is_taken_away(self):
+        for hook in (("meta", lambda meta, page: {key: meta[key] for key in meta if key != "date"}),
+                     ("read", lambda text, page: re.sub("Date: .*\n", "", text)),
+                     ("read", lambda text, page: re.sub("Date: .*", "Date: yes", text))):
+            _, built = self.written("2026-01-02", hook)
+            self.assertIn("[Tea||", built["index.html"], hook[0])
+
+    def test_an_update_after_a_date_that_only_a_hook_knows(self):
+        self.COMMITTED = "Title: Tea\n\nHello{}\n"
+        written, built = self.written("", ("meta", lambda meta, page: meta | {"date": "2020-01-01"}))
+        self.assertNotIn("Date:", written)
+        self.assertIn("Updated: 20..", written)
+        self.assertIn("[Tea|2020-01-01|", built["index.html"])
 
 
 class HotReload(Hooked):

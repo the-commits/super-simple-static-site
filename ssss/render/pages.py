@@ -66,8 +66,21 @@ class PageReader:
             OSError: If the file can't be read.
             UnicodeError: If the file has another encoding.
         """
-        if self.steps.changes("read"):
-            return meta_of(self.text(name))
+        return meta_of(self.text(name)) if self.steps.changes("read") else self.front_matter_in_file(name)
+
+    def front_matter_in_file(self, name) -> dict:
+        """Read what is written in the front matter of a page, whatever the hooks want.
+
+        Args:
+            name: The source file.
+
+        Returns:
+            The front matter, with keys in lower case.
+
+        Raises:
+            OSError: If the file can't be read.
+            UnicodeError: If the beginning of the file has another encoding.
+        """
         path = self.__path(name)
         return self.__remember("front matter", path, lambda: read_meta(path, self.encoding))
 
@@ -101,7 +114,7 @@ class Converted(NamedTuple):
     """The text of a page, without a layout.
 
     Attributes:
-        markdown: The whole page as Markdown, with its front matter, and with its tags filled in.
+        markdown: The page as Markdown, with its tags filled in. It has its front matter, or an empty line in place of it.
         html: Its text as HTML.
     """
 
@@ -126,6 +139,7 @@ class Converter:
         self.__steps = reader.steps
         self.__converted = {}
         self.__headings = {}
+        self.__headings_of_converted = {}
 
     def heading_of(self, name) -> str:
         """Find the first heading of a page that may not be rendered yet.
@@ -156,8 +170,9 @@ class Converter:
             text = self.__reader.text(name).removesuffix("\n")
             if HAS_A_TAG.search(text):
                 return ""
-            self.__converted[name] = self.__convert(name, lambda: text)
-            heading = heading_text(self.__converted[name].html)
+            if name not in self.__headings_of_converted:
+                self.__converted[name] = self.__convert(name, lambda: text)
+            heading = self.__headings_of_converted[name]
             heading.encode(self.__reader.encoding)
             return heading
         return ""
@@ -182,21 +197,13 @@ class Converter:
             fill_in: A function without arguments that gives the page, as in ``convert``.
 
         Returns:
-            The ``Converted`` page.
+            The ``Converted`` page. A text that a hook may have changed starts with an empty line instead of the front matter,
+            so that no part of it is taken for front matter.
         """
-        headers = []
-
-        def text_below_the_header():
-            """Fill in the page, and put its front matter aside, since it has already been read.
-
-            Returns:
-                The text of the page.
-            """
-            header, body = header_and_body(fill_in())
-            headers.append(header)
-            return body
-
-        body = self.__steps.run("markdown", name, text_below_the_header)
-        first_line = "\n" if self.__steps.changes("markdown") else ""
-        markdown = (headers[0] or first_line) + body
-        return Converted(markdown, self.__steps.run("html", name, lambda: to_html(markdown)))
+        if self.__steps.changes("markdown"):
+            markdown = "\n" + self.__steps.run("markdown", name, lambda: header_and_body(fill_in())[1])
+        else:
+            markdown = self.__steps.run("markdown", name, fill_in)
+        html = self.__steps.run("html", name, lambda: to_html(markdown))
+        self.__headings_of_converted[name] = heading_text(html)
+        return Converted(markdown, html)

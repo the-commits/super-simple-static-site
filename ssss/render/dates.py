@@ -14,6 +14,8 @@ from typing import NamedTuple
 from ssss.common.application.variables import application_default_blog_directory
 from ssss.common.md import meta_of, parse_date, parse_moment, without_front_matter, yes_or_no
 
+DATES = ("date", "updated")
+
 
 class Change(NamedTuple):
     """A date that is to be written in the front matter of a page.
@@ -55,28 +57,33 @@ class AutomaticDates:
         self.__committed_before_change = committed_before_change
         self.__now = (now or datetime.now().astimezone()).isoformat(" ", "minutes")
 
-    def dated(self, name, meta, read_page, left_alone=()):
+    def dated(self, name, said, read_page, shown=None):
         """Give a page its dates, and remember the new ones in ``new``.
+
+        What is written in the page is decided by what the page itself says. A date that a hook has changed is only shown, and
+        no new one is written in its place.
 
         Args:
             name: The source file.
-            meta: Its front matter. It isn't changed.
+            said: Its front matter. It isn't changed.
             read_page: A function without arguments that gives the whole text of the file. It is only called if the answer is
                 needed.
-            left_alone: Which of ``date`` and ``updated`` to leave as they are in ``meta``, because a hook has chosen them.
+            shown: The front matter as the hooks want it. ``None`` if there are no hooks.
 
         Returns:
             The front matter with ``date`` and ``updated`` filled in. A page that says ``no``, or that says ``yes`` and has
             nothing to show yet, gets an empty text, which also hides a date in the settings of the site.
         """
-        meta = meta | {key.lower(): change.after for key, change in self.__moving.get(name, {}).items()
-                       if key.lower() not in left_alone}
-        dates = {key: "" if yes_or_no(meta[key]) is not None else meta[key] for key in ("date", "updated") if key in meta}
-        if "date" not in left_alone and self.__fills_in("published", name, meta.get("date")):
-            dates["date"] = self.__write(name, "Date", meta.get("date"))
-        if "updated" not in left_alone and self.__is_updated(name, meta.get("updated"), dates.get("date"), read_page):
-            dates["updated"] = self.__write(name, "Updated", meta.get("updated"))
-        return meta | dates
+        shown = said if shown is None else shown
+        from_hooks = {key: _shown(shown.get(key)) for key in DATES if shown.get(key) != said.get(key)}
+        said = said | {key.lower(): change.after for key, change in self.__moving.get(name, {}).items()}
+        dates = {key: _shown(said[key]) for key in DATES if key in said}
+        if "date" not in from_hooks and self.__fills_in("published", name, said.get("date")):
+            dates["date"] = self.__write(name, "Date", said.get("date"))
+        published = dates.get("date") or from_hooks.get("date")
+        if "updated" not in from_hooks and self.__is_updated(name, said.get("updated"), published, read_page):
+            dates["updated"] = self.__write(name, "Updated", said.get("updated"))
+        return shown | dates | from_hooks
 
     def __fills_in(self, field, name, said) -> bool:
         """Tell if ssss takes care of a date.
@@ -130,6 +137,22 @@ class AutomaticDates:
         """
         self.new.setdefault(name, {})[key] = Change(said, self.__now)
         return self.__now
+
+
+def _shown(said) -> str:
+    """Tell what to show for a date.
+
+    Args:
+        said: What is said about it, or ``None``.
+
+    Returns:
+        The same text. Empty for ``yes`` and ``no``, and if nothing is said.
+
+    Example:
+        >>> _shown("2026-01-02"), _shown("yes"), _shown(None)
+        ('2026-01-02', '', '')
+    """
+    return "" if said is None or yes_or_no(said) is not None else said
 
 
 def is_automatic(chosen, field, name, said) -> bool:
