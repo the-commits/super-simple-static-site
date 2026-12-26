@@ -26,13 +26,14 @@ images:
 ```
 
 - **All images but the first wait** until the reader comes near them. The first one is loaded at once, since it is often seen when the page opens.
-- **The page doesn't jump** when an image comes, since it says how large each one is. That works for PNG, JPEG, GIF and WebP files in your site.
+- **The page doesn't jump** when an image comes, since it says how large each one is. That works for PNG, JPEG, GIF and WebP
+  files in your site, except for a PNG or WebP that is turned when it is shown.
 - **Only images written in Markdown are changed,** not those that you have written as HTML, and not those in layouts.
 
 If you have a stylesheet of your own instead of the one from ssss, add this to it. Otherwise large photos are wider than the page:
 
 ```css
-img[decoding][width][height] { max-width: 100%; height: auto; }
+img[data-full-size] { max-width: 100%; height: auto; }
 ```
 
 ## Front matter

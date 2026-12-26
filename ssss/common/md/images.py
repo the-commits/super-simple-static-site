@@ -3,10 +3,14 @@
 
 """An extension to Markdown that lets a page be read before all its images have come."""
 
+from html import unescape
+
 from markdown.extensions import Extension
 from markdown.treeprocessors import Treeprocessor
+from markdown.util import AMP_SUBSTITUTE
 
-AFTER_OTHER_EXTENSIONS = 1
+AFTER_ALL_OTHERS = -1
+MARK_OF_FULL_SIZE = "data-full-size"
 
 
 class LazyImages(Extension):
@@ -35,10 +39,13 @@ class LazyImages(Extension):
         Args:
             md: The converter.
         """
-        md.treeprocessors.register(_Images(md, self), "ssss_images", AFTER_OTHER_EXTENSIONS)
+        md.treeprocessors.register(_Images(md, self), "ssss_images", AFTER_ALL_OTHERS)
 
     def describe(self, image, is_first):
         """Write what a browser needs to know in one image. What is there already is kept.
+
+        The size is that of the file, and is marked as such. So a stylesheet can make those images fit the page, and leave a
+        size that someone has chosen.
 
         The first image is loaded at once, since it is often seen when the page opens.
 
@@ -47,8 +54,9 @@ class LazyImages(Extension):
             is_first: Whether it is the first one of the page.
         """
         _add(image, decoding="async")
-        size = self.__size_of(self.page, image.get("src", ""))
+        size = self.__size_of(self.page, unescape(image.get("src", "").replace(AMP_SUBSTITUTE, "&")))
         if size and "width" not in image.attrib and "height" not in image.attrib:
+            image.set(MARK_OF_FULL_SIZE, "")
             _add(image, height=str(size[1]), width=str(size[0]))
         if not is_first:
             _add(image, loading="lazy")

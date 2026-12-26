@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import gc
 import os
 import random
 import shutil
@@ -17,6 +18,7 @@ from ssss.configuration.application import Application
 from ssss.configuration.arguments import read_arguments
 from ssss.configuration.settings import build_config, read_settings, with_defaults
 from ssss.render.cache import NEWLY_SAVED
+from ssss.render.site import Site
 from ssss.serve.preview import Preview
 
 LAYOUT = "<title>{{ title }}</title>{% for post in posts('blog') %}{{ post.title }}|{% endfor %}{{ content }}"
@@ -107,6 +109,17 @@ class SameAsABuild(Previewed):
         for number in range(14):
             chosen.choice(changes)()
             self.assert_same_as_a_build("change " + str(number) + ": ")
+
+
+class Memory(Previewed):
+    def test_old_sites_are_not_kept(self):
+        self.settings(images={"lazy": True})
+        for number in range(6):
+            self.page("a.md", "![x](/a.png) " + str(number) + "\n")
+            self.preview.forget()
+            self.assertIn(b"decoding", self.preview.show("a.html"))
+        gc.collect()
+        self.assertLessEqual(sum(isinstance(thing, Site) for thing in gc.get_objects()), 2)
 
 
 class WithPlugins(Previewed):
