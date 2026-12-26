@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ssss.common.application import application_default_config_data
 from ssss.common.fs import find_config
+from ssss.common.fs.directory import create_directory_if_not_exists
 from ssss.configuration.arguments import read_arguments
 from ssss.configuration.checks import refuse_missing_source
 from ssss.configuration.default import config_file_path
@@ -39,7 +40,7 @@ class Application:
         if not self.__starts_a_site():
             refuse_missing_source(self.config["searchpath"])
         if not self.only_customizes() and not self.only_converts_dates():
-            create_structure(self.config)
+            self.__make_directories()
         if self.__arguments.scaffold:
             create_content(self.config)
         if self.__arguments.customize is not None:
@@ -53,6 +54,12 @@ class Application:
 
     def only_converts_dates(self):
         return self.__arguments.convert_dates and not self.__starts_a_site()
+
+    def __make_directories(self):
+        if self.config["read_only"] and not self.__starts_a_site():
+            create_directory_if_not_exists(self.config["outpath"])
+        else:
+            create_structure(self.config)
 
     def __starts_a_site(self):
         return self.__arguments.init or self.__arguments.scaffold
