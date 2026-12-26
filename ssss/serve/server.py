@@ -108,12 +108,20 @@ class _Visitor(BaseHTTPRequestHandler):
         return self.headers["Host"] in self.server.hosts and (is_own or self.headers["Sec-Fetch-Mode"] == "navigate")
 
     def __tell_changes(self):
-        """Turn the connection into a WebSocket, and keep it until the browser leaves."""
+        """Tell a browser about changes, if it asks for it as the standard says."""
         self.close_connection = True
         key = self.headers["Sec-WebSocket-Key"]
-        if not key:
+        if key:
+            self.__keep_open(key)
+        else:
             self.__send(Answer(400, {}, b""))
-            return
+
+    def __keep_open(self, key):
+        """Turn the connection into a WebSocket, and keep it until the browser leaves.
+
+        Args:
+            key: What the browser sent, to be answered.
+        """
         self.send_response(101)
         for name, value in {"Upgrade": "websocket", "Connection": "Upgrade", "Sec-WebSocket-Accept": accepted(key)}.items():
             self.send_header(name, value)
