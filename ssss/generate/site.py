@@ -35,8 +35,11 @@ def build(config) -> str:
         OSError: If a file can't be read or written, or a template is missing.
     """
     steps = config.config.get("steps") or Steps()
-    with warnings_told_in(steps):
-        return steps.run("build", "", lambda: _build(config))
+    try:
+        with warnings_told_in(steps):
+            return steps.run("build", "", lambda: _build(config))
+    finally:
+        steps.forget_warnings()
 
 
 def _build(config) -> str:
