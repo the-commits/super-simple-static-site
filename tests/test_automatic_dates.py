@@ -211,6 +211,65 @@ class Updated(WithAutomaticDates):
                 self.page("blog/a.md", self.HEADER + "Updated: yes\n\nOther text\n")
                 self.assertNotIn("without a new Updated", self.ssss().stderr)
 
+    def rename_in_one_commit(self, old, before, new, after):
+        self.page(old, before)
+        self.commit()
+        (self.source / old).unlink()
+        self.page(new, after)
+        self.page("blog/_next_" + new.replace("/", "_"), self.HEADER + "\nA draft\n")
+        self.ssss()
+        self.commit()
+        return new + " was changed in the last commit without a new Updated" in self.ssss().stderr
+
+    def test_a_post_that_got_a_new_name_and_a_new_text_in_the_same_commit_is_noticed(self):
+        text, other, yes = (self.HEADER + rest for rest in ("\nText\n", "\nOther\n", "Updated: yes\n\nOther\n"))
+        for old, before, new, after, is_told in (("blog/a.md", text, "blog/å b.md", other, True),
+                                                 ("notes/a.md", text, "blog/c.md", other, True),
+                                                 ("blog/c.md", text, "blog/d.md", yes, True),
+                                                 ("blog/e.md", text, "blog/f.md", text, False),
+                                                 ("blog/_draft.md", text, "blog/g.md", other, False),
+                                                 ("blog/h.md", "Date: 2026-01-01\n\nText\n", "blog/i.md", other, False),
+                                                 ("notes/j.md", "Text\n", "notes/k.md", "Updated: yes\n\nOther\n", False)):
+            with self.subTest(new=new):
+                self.assertEqual(self.rename_in_one_commit(old, before, new, after), is_told)
+
+    def test_no_post_is_taken_for_another_when_several_have_the_same_date(self):
+        for name in ("a", "b"):
+            self.page("blog/" + name + ".md", self.HEADER + "\nText " + name + "\n")
+        self.commit()
+        for old, new in (("a", "c"), ("b", "d")):
+            (self.source / "blog" / (old + ".md")).unlink()
+            self.page("blog/" + new + ".md", self.HEADER + "\nText " + new + "\n")
+        self.commit()
+        self.assertNotIn("without a new Updated", self.ssss().stderr)
+
+    def test_a_yes_that_was_committed_with_a_change_but_without_a_build_is_noticed(self):
+        self.page("notes/a.md", self.HEADER + "\nText\n")
+        self.commit()
+        self.page("notes/a.md", self.HEADER + "Updated: yes\n\nOther\n")
+        self.commit()
+        self.assertIn("notes/a.md was changed in the last commit without a new Updated", self.ssss().stderr)
+
+    def test_a_page_in_a_hidden_directory_that_a_list_shows_gets_its_date(self):
+        self.page("projects.md", "{% for p in posts('_projects') %}{{ p.updated }}{% endfor %}")
+        self.page("_projects/a.md", self.HEADER + "\nText\n")
+        self.commit()
+        self.page("_projects/a.md", self.HEADER + "Updated: yes\n\nOther\n")
+        self.ssss()
+        self.assertRegex((self.source / "_projects/a.md").read_text(encoding="utf-8"), "Updated: " + A_MOMENT)
+
+    def test_a_link_that_leads_to_another_page_is_not_a_change_of_text(self):
+        link = self.source / "blog/a.md"
+        for target, text in (("one.txt", "Text\n"), ("two.txt", "Other\n")):
+            self.page("blog/" + target, self.HEADER + "\n" + text)
+            self.page("blog/b.md", self.HEADER + "\n" + text)
+            link.unlink(missing_ok=True)
+            link.symlink_to(target)
+            self.commit()
+        said = self.ssss().stderr
+        self.assertNotIn("blog/a.md was changed in the last commit", said)
+        self.assertIn("blog/b.md was changed in the last commit", said)
+
     def test_a_commit_that_needs_no_update_is_not_mentioned(self):
         now = datetime.now().astimezone().isoformat(" ", "minutes")
         today, updated = "Date: " + now + "\n", self.HEADER + "Updated: " + now + "\n"
