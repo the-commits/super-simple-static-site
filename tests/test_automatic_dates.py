@@ -211,6 +211,15 @@ class Updated(WithAutomaticDates):
                 self.page("blog/a.md", self.HEADER + "Updated: yes\n\nOther text\n")
                 self.assertNotIn("without a new Updated", self.ssss().stderr)
 
+    def test_a_line_that_was_removed_together_with_a_change_is_noticed(self):
+        for before, after in (("Updated: " + LATER + "\n", ""), ("Updated: no\n", ""), ("", "Updated:\n")):
+            with self.subTest(before=before, after=after):
+                self.page("blog/a.md", self.HEADER + before + "\nText\n")
+                self.commit()
+                self.page("blog/a.md", self.HEADER + after + "\nOther\n")
+                self.commit()
+                self.assertIn("blog/a.md was changed in the last commit without a new Updated", self.ssss().stderr)
+
     def rename_in_one_commit(self, old, before, new, after):
         self.page(old, before)
         self.commit()
