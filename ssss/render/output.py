@@ -7,6 +7,7 @@ import os
 import shutil
 
 from ssss.common.fs.directory import create_directory_if_not_exists
+from ssss.common.steps import Steps
 
 
 class Output:
@@ -17,29 +18,32 @@ class Output:
         copies: The paths of the Markdown copies that were written, as text.
     """
 
-    def __init__(self, directory, encoding):
+    def __init__(self, directory, encoding, steps=None):
         """Choose where to write. Nothing is written yet.
 
         Args:
             directory: Where the site is built.
             encoding: The encoding of the files.
+            steps: The ``Steps`` of the build. Without it, nothing can change what is written.
         """
         super().__init__()
         self.directory = directory
         self.copies = set()
         self.__encoding = encoding
+        self.__steps = steps or Steps()
 
-    def write(self, name, text):
-        """Write a text in a file. A file that is already there is replaced.
+    def write(self, name, make):
+        """Make a text and write it in a file, in the step ``write``. A file that is already there is replaced.
 
         Args:
             name: The path in the built site, as a ``Value``.
-            text: The text. Its line endings stay as they are.
+            make: A function without arguments that gives the text. Its line endings stay as they are.
 
         Raises:
             OSError: If the file can't be written.
-            UnicodeEncodeError: If the encoding of the site lacks a letter.
+            UnicodeEncodeError: If the encoding of the site lacks a letter. Errors in the function come as they are.
         """
+        text = self.__steps.run("write", name.value(), make)
         with open(self.__path(name), "w", encoding=self.__encoding, newline="") as file:
             file.write(text)
 
@@ -55,7 +59,7 @@ class Output:
             UnicodeEncodeError: If the encoding of the site lacks a letter.
         """
         self.copies.add(name.value())
-        self.write(name, text)
+        self.write(name, lambda: text)
 
     def copy(self, file, name):
         """Copy a file, such as an image, without changing its content.

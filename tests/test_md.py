@@ -9,14 +9,14 @@ from pathlib import Path
 
 import markdown
 
-from ssss.common.md import converter, iso_date, markdown_escape, meta_of, parse_date, read_meta
+from ssss.common.md import converter, iso_date, markdown_escape, meta_of, parse_date, read_meta, read_text
 from ssss.render.listing import posts
 from ssss.render.page import markdown_text, to_html
 
 
 def variables(path, helpers=None) -> dict:
     meta = read_meta(path)
-    return meta | {"content": to_html(markdown_text(path, "utf-8", meta, {}, helpers or {}))}
+    return meta | {"content": to_html(markdown_text(read_text(path), meta, {}, helpers or {}))}
 
 
 class ReusedConverter(unittest.TestCase):

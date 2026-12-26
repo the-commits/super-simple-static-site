@@ -1,0 +1,202 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+"""Reading the pages of the source, and turning them into HTML, with the steps where others can change them."""
+
+import os
+from contextlib import suppress
+from typing import NamedTuple
+
+from ssss.common.md import header_and_body, meta_of, read_meta, read_text
+from ssss.common.steps import Steps
+from ssss.render.cache import read_again
+from ssss.render.heading import heading_text
+from ssss.render.page import HAS_A_TAG, to_html
+
+
+class PageReader:
+    """Reads the source files of pages, through the step ``read``."""
+
+    def __init__(self, searchpath, encoding, steps=None, remember=read_again):
+        """Prepare to read. No file is read yet.
+
+        Args:
+            searchpath: The source directory.
+            encoding: The encoding of the source files.
+            steps: The ``Steps`` of the build. Without it, nothing can change what is read.
+            remember: A function that is used as ``FileCache.of_file``.
+        """
+        super().__init__()
+        self.encoding = encoding
+        self.steps = steps or Steps()
+        self.__searchpath = searchpath
+        self.__remember = remember
+        self.__changed = {}
+
+    def text(self, name) -> str:
+        """Read a whole page.
+
+        Args:
+            name: The source file.
+
+        Returns:
+            Its text, as the hooks want it. They are only asked once for each page.
+
+        Raises:
+            OSError: If the file can't be read.
+            UnicodeError: If the file has another encoding.
+        """
+        if name in self.__changed:
+            return self.__changed[name]
+        text = self.steps.run("read", name, lambda: read_text(self.__path(name), self.encoding))
+        if self.steps.changes("read"):
+            self.__changed[name] = text
+        return text
+
+    def front_matter(self, name) -> dict:
+        """Read what a page says about itself. No more of the file than that is read, unless a hook wants the whole page.
+
+        Args:
+            name: The source file.
+
+        Returns:
+            The front matter, with keys in lower case.
+
+        Raises:
+            OSError: If the file can't be read.
+            UnicodeError: If the file has another encoding.
+        """
+        if self.steps.changes("read"):
+            return meta_of(self.text(name))
+        path = self.__path(name)
+        return self.__remember("front matter", path, lambda: read_meta(path, self.encoding))
+
+    def remember(self, kind, name, make, *steps) -> object:
+        """Keep something that is made from a page until its file changes, but not if a hook has a part in it.
+
+        Args:
+            kind: What it is, as in ``FileCache.of_file``.
+            name: The source file.
+            make: A function without arguments that makes it.
+            *steps: The steps that it goes through.
+
+        Returns:
+            What the function gives.
+        """
+        return make() if self.steps.changes(*steps) else self.__remember(kind, self.__path(name), make)
+
+    def __path(self, name):
+        """Find the full path of a source file.
+
+        Args:
+            name: Its path, counted from the source.
+
+        Returns:
+            The full path.
+        """
+        return os.path.join(self.__searchpath, name)
+
+
+class Converted(NamedTuple):
+    """The text of a page, without a layout.
+
+    Attributes:
+        markdown: The whole page as Markdown, with its front matter, and with its tags filled in.
+        html: Its text as HTML.
+    """
+
+    markdown: str
+    html: str
+
+
+class Converter:
+    """Turns pages into HTML, and finds their headings, without converting the same page twice.
+
+    A list of posts needs the headings before the pages are rendered. What is made for it is kept until the page itself needs
+    it.
+    """
+
+    def __init__(self, reader):
+        """Start without any pages.
+
+        Args:
+            reader: The ``PageReader`` of the site.
+        """
+        self.__reader = reader
+        self.__steps = reader.steps
+        self.__converted = {}
+        self.__headings = {}
+
+    def heading_of(self, name) -> str:
+        """Find the first heading of a page that may not be rendered yet.
+
+        Args:
+            name: The source file.
+
+        Returns:
+            The heading as plain text. Empty if there is none, if the page has tags, if the file has another encoding, or if
+            the encoding lacks a letter of the heading. The tags could change the heading, and they can't be filled in here,
+            since they may ask for the list that the heading is for.
+        """
+        if name not in self.__headings:
+            self.__headings[name] = self.__reader.remember(
+                "heading", name, lambda: self.__heading_that_fits(name), "read", "markdown", "html")
+        return self.__headings[name]
+
+    def __heading_that_fits(self, name):
+        """Find the heading, if it can be read and written in the encoding of the site.
+
+        Args:
+            name: The source file.
+
+        Returns:
+            The heading. Empty if there is none, or if it can't be used.
+        """
+        with suppress(UnicodeError):
+            text = self.__reader.text(name).removesuffix("\n")
+            if HAS_A_TAG.search(text):
+                return ""
+            self.__converted[name] = self.__convert(name, lambda: text)
+            heading = heading_text(self.__converted[name].html)
+            heading.encode(self.__reader.encoding)
+            return heading
+        return ""
+
+    def convert(self, name, fill_in) -> Converted:
+        """Turn a page into HTML, or give what was made when its heading was looked for. That is given once.
+
+        Args:
+            name: The source file, or the name of a page that has none.
+            fill_in: A function without arguments that gives the whole page as Markdown, with its tags filled in.
+
+        Returns:
+            The page as Markdown and as HTML. Errors in the tags come as Jinja raises them.
+        """
+        return self.__converted.pop(name, None) or self.__convert(name, fill_in)
+
+    def __convert(self, name, fill_in):
+        """Turn a page into HTML, in the steps ``markdown`` and ``html``.
+
+        Args:
+            name: The source file.
+            fill_in: A function without arguments that gives the page, as in ``convert``.
+
+        Returns:
+            The ``Converted`` page.
+        """
+        headers = []
+
+        def text_below_the_header():
+            """Fill in the page, and put its front matter aside, since it has already been read.
+
+            Returns:
+                The text of the page.
+            """
+            header, body = header_and_body(fill_in())
+            headers.append(header)
+            return body
+
+        body = self.__steps.run("markdown", name, text_below_the_header)
+        first_line = "\n" if self.__steps.changes("markdown") else ""
+        markdown = (headers[0] or first_line) + body
+        return Converted(markdown, self.__steps.run("html", name, lambda: to_html(markdown)))

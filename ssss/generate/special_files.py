@@ -20,6 +20,7 @@ from ssss.common.application.variables import (
     read_shared_file,
 )
 from ssss.common.md import read_text, rss_date
+from ssss.common.steps import Steps
 from ssss.generate.agents import AGENT_FILES, CATALOG, content_signal, generate_agent_files
 from ssss.generate.pages import built_pages, is_post
 from ssss.render import BlogRoute, JinjaEngine
@@ -59,7 +60,7 @@ class SpecialFiles:
 
         Args:
             config: The settings, as a dict. ``outpath`` and ``searchpath`` must be there. ``encoding``, ``env_globals``,
-                ``route``, ``agent_ready``, ``no_sitemap``, ``no_feed`` and ``no_llm`` have default values.
+                ``route``, ``agent_ready``, ``no_sitemap``, ``no_feed``, ``no_llm`` and ``steps`` have default values.
             copies: The paths of the Markdown copies that were written, as text.
             meta_of_built: A function that takes the path of a built page and gives its front matter.
 
@@ -67,6 +68,7 @@ class SpecialFiles:
             OSError: If a page can't be read.
             UnicodeError: If a page has another encoding.
         """
+        self.__steps = config.get("steps") or Steps()
         self.__outpath = Path(config["outpath"])
         self.__searchpath = Path(config["searchpath"])
         self.__encoding = config.get("encoding", application_default_encoding())
@@ -86,15 +88,18 @@ class SpecialFiles:
             ValueError: If a template has an error, or ``content_signal`` can't be used.
             OSError: If a file can't be written.
         """
-        if not self.__left_out["no_sitemap"]:
-            self.__write_from_template("sitemap.xml", "sitemap.xml.j2", pages=self.__pages)
-        if not self.__left_out["no_feed"]:
-            self.__write_feed()
-        if not self.__left_out["no_llm"]:
-            self.__write_llms()
-        self.__write_robots()
-        if self.__agent_ready:
-            self.__write_agent_files()
+        for step, is_wanted, write in (
+                ("sitemap", not self.__left_out["no_sitemap"], self.__write_sitemap),
+                ("feed", not self.__left_out["no_feed"], self.__write_feed),
+                ("llms", not self.__left_out["no_llm"], self.__write_llms),
+                ("robots", True, self.__write_robots),
+                ("agent_files", self.__agent_ready, self.__write_agent_files)):
+            if is_wanted:
+                self.__steps.run(step, "", write)
+
+    def __write_sitemap(self):
+        """Write ``sitemap.xml``, the list of pages for search engines."""
+        self.__write_from_template("sitemap.xml", "sitemap.xml.j2", pages=self.__pages)
 
     def __write_feed(self):
         """Write the feed as ``rss.xml``, and copy it to ``feed.xml``, so that it is found with both names.
@@ -134,7 +139,7 @@ class SpecialFiles:
             "feed": not self.__left_out["no_feed"],
             "sitemap": not self.__left_out["no_sitemap"],
             "start": self.__has_start_page_copy,
-        })
+        }, self.__steps)
 
     def __write_from_template(self, name, template_name, **options):
         """Write a file with a template that the site can replace.
@@ -167,7 +172,7 @@ class SpecialFiles:
         everywhere = {"site": self.__site, "url": self.__texts["url"]} | self.__left_out
         engine = JinjaEngine(autoescape=name.endswith(".xml"))
         with errors_that_name(template_name):
-            rendered = finish(engine.parse(template).render(everywhere | variables))
+            rendered = self.__steps.run("write", name, lambda: finish(engine.parse(template).render(everywhere | variables)))
         with errors_that_name(name):
             (self.__outpath / name).write_text(rendered, encoding=written_as, newline="")
 
