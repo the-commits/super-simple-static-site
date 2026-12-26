@@ -6,6 +6,7 @@ from pathlib import Path
 
 from scaffolded import Scaffolded
 from ssss.common.application.variables import read_shared_file
+from ssss.configuration.checks import SETTINGS
 
 DOCUMENTS = Path(__file__).parent.parent / "docs"
 FIRST_POST = "blog/first-post.html"
@@ -74,6 +75,47 @@ class YesAndNo(Scaffolded):
     def test_one_without_quotes_is_not_warned_about(self):
         self.settings(followlinks=False, clean_urls=True, agent_ready=None, site={"seo": False})
         self.assertNotIn("quotes", self.ssss().stderr)
+
+
+class UnknownSettings(Scaffolded):
+    def warnings_with(self, **settings):
+        before = (self.root / "ssss.yml").read_bytes()
+        self.settings(**settings)
+        result = self.ssss()
+        (self.root / "ssss.yml").write_bytes(before)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return [line for line in result.stderr.splitlines() if "isn't a setting" in line]
+
+    def test_a_name_that_is_almost_right_is_told_with_the_right_one(self):
+        for wrong, right in (("folowlinks", "followlinks"), ("Clean_Urls", "clean_urls"), ("clean-urls", "clean_urls")):
+            self.assertEqual(self.warnings_with(**{wrong: True}),
+                             [wrong + " isn't a setting, so it does nothing. Did you mean " + right + "?"])
+
+    def test_a_name_that_belongs_under_site_is_told_so(self):
+        for name in ("title", "image_width", "icon", "content_signal"):
+            self.assertEqual(self.warnings_with(**{name: "Tea"}),
+                             [name + " isn't a setting, so it does nothing. Did you mean " + name + " under site?"])
+
+    def test_any_other_name_is_told_without_a_guess(self):
+        for name in ("no_feed", "no_seo", "site_url", "sitemap", "base_url", "destination", "filters"):
+            self.assertEqual(self.warnings_with(**{name: True}), [name + " isn't a setting, so it does nothing"])
+
+    def test_a_name_that_is_no_text_never_stops_the_build(self):
+        (self.root / "ssss.yml").write_text("no: 1\n2026: x\n? 0x" + "f" * 5000 + "\n: 1\n", encoding="utf-8")
+        self.assertEqual(self.ssss().returncode, 0)
+
+    def test_a_part_that_is_used_in_other_places_is_fine(self):
+        text = "x-common: &x\n  title: Tea\nsite:\n  <<: *x\n  url: https://example.com\n"
+        (self.root / "ssss.yml").write_text(text, encoding="utf-8")
+        self.assertNotIn("isn't a setting", self.ssss().stderr)
+        self.assertIn("<title>Tea</title>", self.text(self.build(), "index.html"))
+
+    def test_names_of_your_own_under_site_are_fine(self):
+        self.assertEqual(self.warnings_with(site={"favourite": "Tea", "folowlinks": True}), [])
+
+    def test_every_setting_in_the_documentation_is_known(self):
+        table = (DOCUMENTS / "settings.md").read_text(encoding="utf-8").partition("## `site`")[0]
+        self.assertEqual(sorted(re.findall(r"^\| `(\w+)` \|", table, re.MULTILINE)), sorted(SETTINGS))
 
 
 class Topics(Scaffolded):

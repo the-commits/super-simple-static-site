@@ -3,7 +3,8 @@
 `ssss.yml` is for the whole site, and is the only YAML file. What is about one page is said in the
 [front matter](pages.md#front-matter) of that page.
 
-The file can't be empty, but every setting can be left out. `site` holds what the templates show, and the rest says how ssss builds:
+The file can't be empty, but every setting can be left out. `site` holds what the templates show, and the rest says how ssss
+builds:
 
 ```yaml
 source: text
@@ -26,6 +27,9 @@ site:
 | `dates` | off | Which [dates](dates.md#automatic-dates) ssss writes in the posts: `published` and `updated`, with `yes` or `no` for each |
 | `agent_ready` | `no` | `yes` adds [files for AI agents](agent-ready.md) to every build, as `--agent-ready` does for one (beta) |
 | `site` | | See below |
+
+ssss warns about any other name, such as `folowlinks`, since it does nothing. A name that starts with `x-` gives no warning: it is
+for a part that you use in other places in the file, with a YAML anchor.
 
 `source` and `output` start from the directory where you run ssss, also when `--config` names a file somewhere else.
 

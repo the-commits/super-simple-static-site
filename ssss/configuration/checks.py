@@ -11,17 +11,22 @@ go on.
 import logging
 import os
 import re
+from difflib import get_close_matches
 from pathlib import Path, PurePosixPath
 
 from ssss.common.application.variables import (
     application_default_blog_url,
     application_default_output_extension,
     application_special_files,
+    application_starter_config_data,
 )
 from ssss.common.fs.directory import holds
 
 logger = logging.getLogger(__name__)
 
+SETTINGS = ("source", "output", "data", "encoding", "followlinks", "clean_urls", "dates", "agent_ready", "site")
+MORE_UNDER_SITE = ("content_signal", "icon", "icon_sizes", "image_height", "image_width", "locale", "me", "touch_icon")
+ALMOST_THE_SAME = 0.8
 TEXT_COUNTS_AS = {"followlinks": "yes", "clean_urls": "no", "agent_ready": "no", "seo": "yes"}
 ADDRESS_WITH_A_PATH = re.compile(r"[^/]*//[^/]+/+[^/]")
 
@@ -42,6 +47,24 @@ def refuse_wrong_kinds(settings):
     language = settings["site"].get("language")
     if language is not None and not isinstance(language, str):
         raise ValueError('language must be text. Norwegian needs quotes: "no"')
+
+
+def warn_about_unknown_names(settings):
+    """Warn about settings that ssss doesn't have, since they do nothing, and tell which name was meant if it is almost right.
+
+    Names under ``site`` are never warned about, since a site may have its own there for its templates. Neither are names that
+    start with ``x-``. They are for parts that are used in other places in the file, as in other programs that read YAML.
+
+    Args:
+        settings: All settings. Names that aren't text, such as a number, are left out.
+    """
+    under_site = (*application_starter_config_data(seo=False)["site"], *MORE_UNDER_SITE)
+    meant = {name: name + " under site" for name in under_site} | {name: name for name in SETTINGS}
+    for name in (name for name in settings if isinstance(name, str) and not name.startswith("x-")):
+        if name not in SETTINGS:
+            nearest = get_close_matches(name.lower(), meant, n=1, cutoff=ALMOST_THE_SAME)
+            hint = ". Did you mean " + meant[nearest[0]] + "?" if nearest else ""
+            logger.warning("%s isn't a setting, so it does nothing%s", name, hint)
 
 
 def refuse_invalid_pattern(pattern):

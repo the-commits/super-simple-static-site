@@ -27,6 +27,7 @@ from ssss.configuration.checks import (
     refuse_unusable_dates,
     refuse_wrong_kinds,
     warn_about_subdirectory,
+    warn_about_unknown_names,
     warn_about_yes_and_no_in_quotes,
 )
 from ssss.generate.agents import check_agent_settings
@@ -108,6 +109,7 @@ def build_config(settings, arguments, settings_file) -> dict:
         ValueError: If a setting can't be used. Nothing is written or deleted here, so the last build is still there.
     """
     refuse_wrong_kinds(settings)
+    warn_about_unknown_names(settings)
     warn_about_yes_and_no_in_quotes(settings)
     places = _places(settings)
     refuse_output_that_holds_sources(places["outpath"], places["searchpath"], settings_file)
