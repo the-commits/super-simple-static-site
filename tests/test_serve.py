@@ -19,11 +19,13 @@ from pathlib import Path
 
 from scaffolded import Scaffolded
 
-from ssss.serve.server import Server
+from ssss.serve.answers import with_script_first
+from ssss.serve.program import another_port
+from ssss.serve.server import Server, hosts_at
 from ssss.serve.watcher import Watcher
 from ssss.serve.websocket import accepted, frame
 
-SCRIPT = re.compile(rb'<script src="/\.ssss/reload\.js" data-page="\w+" data-version="(\w+)"></script>\n$')
+SCRIPT = re.compile(rb'<script src="/\.ssss/reload\.js" data-page="\w+" data-version="(\w+)"></script>')
 
 
 class Watching(unittest.TestCase):
@@ -69,6 +71,33 @@ class WebSocketFrames(unittest.TestCase):
 
     def test_a_text_is_put_in_one_frame(self):
         self.assertEqual(frame("Hello"), b"\x81\x05Hello")
+
+
+class ScriptInPage(unittest.TestCase):
+    def test_it_comes_before_everything_that_can_hide_it(self):
+        for start in ("<!DOCTYPE html>", "\n<!-- <!doctype html> --> <!-- Tea -->\n<!doctype html>", "",
+                      "<?xml version='1.0'?><!DOCTYPE html>", '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0//EN"\n "x.dtd">'):
+            for rest in ("\n<textarea>å", "<p>No end <!doctype html>", "<!-- no end", ""):
+                self.assertEqual(with_script_first((start + rest).encode(), "S", "utf-8"), (start + "S" + rest).encode())
+
+    def test_the_encoding_and_every_byte_stay(self):
+        page, wanted = "<!doctype html>å", "<!doctype html>Så"
+        for encoding in ("utf-8", "utf-8-sig", "latin-1", "utf-16", "utf-16-le", "utf-32"):
+            self.assertEqual(with_script_first(page.encode(encoding), "S", encoding), wanted.encode(encoding), encoding)
+        self.assertEqual(with_script_first(page.encode("utf-8-sig"), "S", "utf-8"), wanted.encode("utf-8-sig"))
+        self.assertEqual(with_script_first(b"<!doctype html>\xff\xfe", "S", "utf-8"), b"<!doctype html>S\xff\xfe")
+
+    def test_a_page_with_many_comments_takes_no_time(self):
+        page = b"<!-- Tea -->" * 5000
+        started = time.perf_counter()
+        self.assertEqual(with_script_first(page, "S", "utf-8"), b"S" + page)
+        self.assertLess(time.perf_counter() - started, 1)
+
+
+class Hosts(unittest.TestCase):
+    def test_the_usual_port_of_the_web_is_left_out_as_browsers_do(self):
+        self.assertEqual(hosts_at(80), ["localhost", "127.0.0.1", "localhost:80", "127.0.0.1:80"])
+        self.assertEqual(hosts_at(8000), ["localhost:8000", "127.0.0.1:8000"])
 
 
 class Listener:
@@ -189,9 +218,15 @@ class Pages(Served):
         self.assertIn(b"Not here", body)
 
     def test_only_the_head_is_sent_if_only_that_is_asked_for(self):
-        status, headers, body = self.ask("/", method="HEAD")
-        self.assertEqual((status, body), (200, b""))
-        self.assertGreater(int(headers["Content-Length"]), 100)
+        connection = http.client.HTTPConnection("localhost", self.port, timeout=20)
+        self.addCleanup(connection.close)
+        answers = []
+        for method in ("HEAD", "GET"):
+            connection.request(method, "/")
+            answer = connection.getresponse()
+            answers.append((answer.status, answer.headers["Content-Length"], answer.read()))
+        page = self.body("/")
+        self.assertEqual(answers, [(200, str(len(page)), b""), (200, str(len(page)), page)])
 
     def test_a_part_of_a_file_can_be_asked_for(self):
         self.page("song.mp3", "0123456789")
@@ -297,7 +332,7 @@ class Strangers(Served):
 
 class Program(Served):
     def test_it_ends_without_leftovers(self):
-        for how in (signal.SIGINT, signal.SIGTERM):
+        for how in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             with tempfile.TemporaryDirectory() as temporary:
                 self.stop()
                 os.environ["TMPDIR"] = temporary
@@ -312,6 +347,26 @@ class Program(Served):
         result = self.ssss("--serve", str(self.port))
         self.assertEqual(result.returncode, 1)
         self.assertIn("--serve " + str(self.port + 1), result.stdout)
+
+    def test_a_suggested_port_can_be_used(self):
+        self.assertEqual([another_port(port) for port in (8000, 65534, 65535, 80, 1023)], [8001, 65535, 8000, 8000, 8000])
+
+    def test_it_goes_on_when_the_terminal_is_closed_if_it_was_started_so(self):
+        self.stop()
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        self.addCleanup(signal.signal, signal.SIGHUP, signal.SIG_DFL)
+        self.start()
+        self.program.send_signal(signal.SIGHUP)
+        self.body("/")
+
+    def test_many_browsers_can_ask_at_once(self):
+        connections = [socket.create_connection(("127.0.0.1", self.port), timeout=20) for _ in range(100)]
+        started = time.perf_counter()
+        for connection in connections:
+            self.addCleanup(connection.close)
+            connection.sendall(b"GET /.ssss/reload.js HTTP/1.1\r\nHost: localhost:" + str(self.port).encode() + b"\r\n\r\n")
+        self.assertEqual({connection.recv(12) for connection in connections}, {b"HTTP/1.1 200"})
+        self.assertLess(time.perf_counter() - started, 5)
 
     def test_it_shows_a_finished_site_and_does_nothing_else(self):
         for flag in ("--init", "--customize", "--convert-dates"):
@@ -329,7 +384,9 @@ class Program(Served):
 
     def test_a_port_that_is_none_is_refused(self):
         for port in ("tea", "70000", "-1"):
-            self.assertEqual(self.ssss("--serve=" + port).returncode, 2, port)
+            result = self.ssss("--serve=" + port)
+            self.assertEqual(result.returncode, 2, port)
+            self.assertIn(port + " is not a port. Choose a number from 0 to 65535", result.stderr)
 
     def test_a_warning_is_told_once(self):
         self.settings(site={"url": "https://example.com/below"})

@@ -20,6 +20,7 @@ NEWER_TYPES = {
     ".avif": "image/avif", ".js": "text/javascript", ".md": "text/markdown", ".mjs": "text/javascript", ".webp": "image/webp",
     ".webmanifest": "application/manifest+json", ".woff": "font/woff", ".woff2": "font/woff2",
 }
+DOCTYPE = re.compile(r"(?is)(\ufeff|\u00ef\u00bb\u00bf)?((\s*(<!--((?!-->).)*-->|<\?[^>]*>))*\s*<!doctype[^>]*>)?")
 PART = re.compile(r"bytes=(\d{0,18})-(\d{0,18})")
 EXPLANATION = """<!DOCTYPE html>
 <html lang="en">
@@ -126,8 +127,7 @@ def _kind(name, config) -> tuple[str, str]:
 def _with_script(status, content, kind, encoding, version) -> Answer:
     """Make the answer for a file, and add the script that reloads it if it is a page.
 
-    The script comes last, so that the page is read in the same way as without it. It tells which page this is, so that the
-    browser can see whether a change concerns it.
+    It tells which page this is, so that the browser can see whether a change concerns it.
 
     Args:
         status: The code.
@@ -144,9 +144,34 @@ def _with_script(status, content, kind, encoding, version) -> Answer:
     else:
         headers = {"Content-Type": kind}
     if kind == PAGE:
-        content += ('<script src="' + SCRIPT_ADDRESS + '" data-page="' + format(crc32(content), "x")
-                    + '" data-version="' + version + '"></script>\n').encode(encoding)
+        script = ('<script src="' + SCRIPT_ADDRESS + '" data-page="' + format(crc32(content), "x") + '" data-version="'
+                  + version + '"></script>')
+        content = with_script_first(content, script, encoding)
     return Answer(status, headers, content)
+
+
+def with_script_first(page, script, encoding) -> bytes:
+    """Put a script before everything that can hide it, such as a tag without an end.
+
+    It comes after the doctype, since the browser would lay out the page in another way without one.
+
+    Args:
+        page: The page.
+        script: The tag of the script, in ASCII.
+        encoding: The encoding of the page.
+
+    Returns:
+        The page with the script. Everything else in it is as it was.
+
+    Example:
+        >>> with_script_first(b"<!DOCTYPE html><textarea>", "<script></script>", "utf-8")
+        b'<!DOCTYPE html><script></script><textarea>'
+    """
+    has_a_byte_for_each_letter = "a".encode(encoding) == b"a"
+    readable_as = "latin-1" if has_a_byte_for_each_letter else encoding
+    text = page.decode(readable_as)
+    start = DOCTYPE.match(text).end()
+    return (text[:start] + script + text[start:]).encode(readable_as)
 
 
 def _explained(status, title, text, next_step, version) -> Answer:

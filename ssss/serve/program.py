@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 
 from ssss.common.application import application_name
+from ssss.configuration.arguments import HIGHEST_PORT, USUAL_PORT
 from ssss.serve.preview import Preview
 from ssss.serve.server import Server
 from ssss.serve.watcher import Watcher
@@ -17,6 +18,8 @@ from ssss.serve.watcher import Watcher
 LOOKS_EVERY = 0.05
 LOOKS_AGAIN_AFTER = 0.02
 SHARE_OF_THE_TIME = 10
+FIRST_PORT_FOR_EVERYONE = 1024
+WAYS_TO_STOP = [getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)]
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +44,7 @@ def serve(read_config, port):
         Thread(target=_watch, args=(watcher, server), daemon=True).start()
         logger.info("The site is shown at %s until you press Ctrl+C", server.url)
         _tell_only_what_is_new()
-        signal.signal(signal.SIGTERM, signal.default_int_handler)
+        _stop_in_the_same_way_as_with_ctrl_c()
         try:
             server.serve_forever()
         except KeyboardInterrupt:
@@ -64,7 +67,26 @@ def _open(port) -> Server:
         return Server(port)
     except OSError as e:
         raise ValueError("Port " + str(port) + " can't be used: " + str(e.strerror) + ". Choose another one, such as --serve "
-                         + str(port + 1)) from e
+                         + str(another_port(port))) from e
+
+
+def another_port(port) -> int:
+    """Suggest a port in place of one that can't be used.
+
+    Args:
+        port: The one that can't be used.
+
+    Returns:
+        The next one, if everyone may use it.
+    """
+    return port + 1 if FIRST_PORT_FOR_EVERYONE <= port < HIGHEST_PORT else USUAL_PORT
+
+
+def _stop_in_the_same_way_as_with_ctrl_c():
+    """Clean up also when another program stops ssss, or the terminal is closed. What is ignored, as with nohup, stays so."""
+    for way in WAYS_TO_STOP:
+        if signal.getsignal(way) != signal.SIG_IGN:
+            signal.signal(way, signal.default_int_handler)
 
 
 def _with_url(config, url) -> dict:
@@ -95,16 +117,19 @@ def _places(config) -> tuple[list, list, bool]:
 
 
 def _watch(watcher, server):
-    """Look for changes for as long as the program runs, and tell the browsers. It takes at most a tenth of the time.
+    """Look for changes for as long as the program runs, and tell the browsers.
+
+    It takes at most a tenth of the time of a processor. The time when it waits for the pages to be made isn't counted, so that
+    the next change is noticed at once.
 
     Args:
         watcher: The ``Watcher``.
         server: The ``Server``.
     """
     while True:
-        started = time.perf_counter()
+        started = time.thread_time()
         changes = watcher.changes()
-        took = time.perf_counter() - started
+        took = time.thread_time() - started
         if changes:
             server.preview.forget()
             server.listeners.tell("styles" if all(path.endswith(".css") for path in changes) else "reload")

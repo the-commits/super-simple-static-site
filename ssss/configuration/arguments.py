@@ -75,12 +75,11 @@ def _port(written) -> int:
         The number. 0 means any port that is free.
 
     Raises:
-        ValueError: If it isn't the number of a port.
+        ArgumentTypeError: If it isn't the number of a port.
     """
-    port = int(written)
-    if port not in range(HIGHEST_PORT + 1):
-        raise ValueError(written)
-    return port
+    if not written.isdecimal() or int(written) > HIGHEST_PORT:
+        raise argparse.ArgumentTypeError(written + " is not a port. Choose a number from 0 to " + str(HIGHEST_PORT))
+    return int(written)
 
 
 def _add_switches(parser, switches):
