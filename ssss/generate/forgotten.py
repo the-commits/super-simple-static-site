@@ -53,8 +53,8 @@ def _is_forgotten(chosen, name, before, after, moment) -> bool:
         moment: When the last commit was made. It must be a date.
 
     Returns:
-        True if ssss takes care of ``Updated`` for the page, the title, description or text has changed, and nobody has changed
-        ``Updated``. The commit must also be from a later day than the dates that the page has.
+        True if ssss takes care of ``Updated`` for the page, the title, description or text has changed, and ``Updated`` is as
+        before or still ``yes``. The commit must also be from a later day than the dates that the page has.
     """
     meta = meta_of(after)
     said = meta.get("updated")
