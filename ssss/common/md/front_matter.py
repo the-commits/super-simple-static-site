@@ -153,10 +153,10 @@ def without_front_matter(text) -> str:
 def with_front_matter(page, key, value) -> str:
     r"""Write one line in the front matter of a page, and leave everything else as it is.
 
-    If the key is there, in capital or small letters, the value on its line is replaced. Lines below that continue the value
-    stay. A key that isn't there gets a line of its own at the top of the front matter, below the first ``---``. ``Updated`` is
-    instead put above ``Date``, if there is one. A page without front matter gets one. A byte order mark stays first in the
-    page, and a new line ends as the first line of the page does.
+    If the key is there, in capital or small letters, its value is replaced, on the same line or on the one below. Lines that
+    continue the value stay. A key that isn't there gets a line of its own at the top of the front matter, below the first
+    ``---``. ``Updated`` is instead put above ``Date``, if there is one. A page without front matter gets one. A byte order
+    mark stays first in the page, and a new line ends as the first line of the page does.
 
     Args:
         page: The text of a page, with its line endings as they are in the file.
@@ -184,6 +184,8 @@ def with_front_matter(page, key, value) -> str:
                          "Have the header at the top, with an empty line after it")
     said = _line_of(key, lines, header)
     if said is not None:
+        if _is_value_below(said, lines, header):
+            del lines[said + 1]
         lines[said] = re.sub(r":[^\r\n]*", lambda found: ": " + value, lines[said], count=1)
     else:
         lines.insert(_place_for(key, lines, header), key + ": " + value + _line_ending(lines) * (1 if header else 2))
@@ -202,6 +204,25 @@ def _line_of(key, lines, header) -> int | None:
         The number of the first line with the key, counted from 0, or ``None``.
     """
     return next((at for at in range(header) if re.match(" {0,3}" + key + ":", lines[at], re.IGNORECASE)), None)
+
+
+def _is_value_below(at, lines, header) -> bool:
+    """Tell if the value of a key is on the next line instead of its own.
+
+    Args:
+        at: The number of the line with the key, counted from 0.
+        lines: The lines of the page.
+        header: How many of them are front matter.
+
+    Returns:
+        True if nothing is written after the key, and the next line is indented by four spaces or a tab.
+
+    Example:
+        >>> _is_value_below(0, ["Date:", "    2026-01-02"], 2), _is_value_below(0, ["Date: 2026-01-02", "    more"], 2)
+        (True, False)
+    """
+    is_empty = not lines[at].partition(":")[2].strip()
+    return is_empty and at + 1 < header and re.match(r"(?: {4}| {0,3}\t)\s*\S", lines[at + 1]) is not None
 
 
 def _place_for(key, lines, header) -> int:
