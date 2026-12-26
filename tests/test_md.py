@@ -8,7 +8,7 @@ from pathlib import Path
 
 import markdown
 
-from ssss.common.md import iso_date, markdown_escape, parse_date, read_meta
+from ssss.common.md import converter, iso_date, markdown_escape, meta_of, parse_date, read_meta
 from ssss.render.listing import posts
 from ssss.render.page import markdown_text, to_html
 
@@ -16,6 +16,23 @@ from ssss.render.page import markdown_text, to_html
 def variables(path, helpers=None) -> dict:
     meta = read_meta(path)
     return meta | {"content": to_html(markdown_text(path, "utf-8", meta, {}, helpers or {}))}
+
+
+class ReusedConverter(unittest.TestCase):
+    def test_one_is_made_for_all_pages(self):
+        self.assertIs(converter("meta"), converter("meta"))
+        self.assertIsNot(converter("meta"), converter("meta", "tables"))
+
+    def test_a_page_leaves_nothing_to_the_next(self):
+        self.assertIn("<a href", to_html("[tea]: https://example.com\n\n[tea]"))
+        self.assertEqual(to_html("[tea]"), "<p>[tea]</p>")
+        self.assertEqual(meta_of("Title: Tea\n"), {"title": "Tea"})
+        self.assertEqual(meta_of("Hello\n"), {})
+
+    def test_what_a_page_said_is_not_changed_by_the_next(self):
+        first = meta_of("Topics: Tea\n    Milk\n")
+        meta_of("Topics: Rust\n    Python\n")
+        self.assertEqual(first, {"topics": ["Tea", "Milk"]})
 
 
 class Variables(unittest.TestCase):
