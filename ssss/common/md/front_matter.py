@@ -11,9 +11,9 @@ import io
 import re
 from contextlib import suppress
 
-import markdown
 import yaml
 
+from ssss.common.md.conversion import converter
 from ssss.common.md.info import one_line, without_byte_order_mark
 
 ABOVE = {"Updated": "Date"}
@@ -256,5 +256,5 @@ def _length_of_header(lines) -> int:
         >>> _length_of_header(["Title: Tea", "", "Hello"]), _length_of_header(["Hello"])
         (2, 0)
     """
-    md = markdown.Markdown(extensions=["meta"])
+    md = converter("meta")
     return len(lines) - len(md.preprocessors["meta"].run([line.expandtabs(md.tab_length) for line in lines]))

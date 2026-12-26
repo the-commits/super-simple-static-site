@@ -13,6 +13,7 @@ In this module, a *moment* is a date with a time of day.
 import re
 from datetime import date, datetime, time, timedelta, timezone
 from email.utils import format_datetime, parsedate_to_datetime
+from functools import lru_cache
 
 ISO_DAY = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
 CLOCK = re.compile(r"([01]?\d|2[0-3])[:.](\d\d)((?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d(?::?[0-5]\d)?)?)")
@@ -280,8 +281,9 @@ def _in_utc_unless_told(moment) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
+@lru_cache(maxsize=None)
 def _parse_text_date(text) -> date | None:
-    """Read the day of a date that isn't ISO.
+    """Read the day of a date that isn't ISO. It takes time to try each way to write it, so the answers are remembered.
 
     Args:
         text: The date, as in RFC 2822 or with an English month name, whole or as three letters.

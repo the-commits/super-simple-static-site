@@ -9,15 +9,13 @@ import re
 from contextlib import suppress
 from pathlib import Path
 
-import markdown
-
 from ssss.common.application.variables import (
     application_default_template_extension,
     application_default_template_file,
     application_default_template_path,
     shared_directory,
 )
-from ssss.common.md import header_and_body, read_text
+from ssss.common.md import converter, header_and_body, read_text
 from ssss.render.engine import JinjaEngine
 from ssss.render.heading import heading_text
 
@@ -65,7 +63,7 @@ def to_html(text) -> str:
         >>> to_html("Title: Pets\n\n# Cats")
         '<h1>Cats</h1>'
     """
-    return markdown.Markdown(extensions=["meta", "fenced_code", "tables", "sane_lists"]).convert(text)
+    return converter("meta", "fenced_code", "tables", "sane_lists").convert(text)
 
 
 class Converter:

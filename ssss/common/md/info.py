@@ -8,10 +8,8 @@ import re
 from itertools import takewhile
 from pathlib import Path
 
-import markdown
-
 from ssss.common.application.variables import application_default_encoding
-
+from ssss.common.md.conversion import converter
 
 BYTE_ORDER_MARK = "\ufeff"
 
@@ -119,7 +117,7 @@ def meta_of(text) -> dict:
         {'title': 'Green tea and black', 'topics': ['Tea', 'Drinks']}
     """
     header = "".join(takewhile(str.strip, io.StringIO(text, newline=None)))
-    meta_md = markdown.Markdown(extensions=["meta"])
+    meta_md = converter("meta")
     meta_md.convert(header)
 
     meta = dict(meta_md.Meta)
