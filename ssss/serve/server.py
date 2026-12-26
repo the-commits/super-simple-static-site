@@ -13,6 +13,7 @@ from ssss.serve.listeners import Listeners
 from ssss.serve.websocket import accepted
 
 THIS_COMPUTER = "127.0.0.1"
+PORT_OF_THE_WEB = 80
 CHANGES_ADDRESS = "/.ssss/changes"
 SCRIPT = Path(__file__).with_name("reload.js")
 
@@ -27,6 +28,7 @@ class Server(ThreadingHTTPServer):
     """
 
     daemon_threads = True
+    request_queue_size = 128
 
     def __init__(self, port):
         """Take the port. Nothing is answered until ``serve_forever``.
@@ -38,7 +40,7 @@ class Server(ThreadingHTTPServer):
             OSError: If the port is taken, or isn't allowed.
         """
         super().__init__((THIS_COMPUTER, port), _Visitor)
-        self.hosts = tuple(name + ":" + str(self.server_port) for name in ("localhost", THIS_COMPUTER))
+        self.hosts = hosts_at(self.server_port)
         self.url = "http://" + self.hosts[0]
         self.preview = None
         self.listeners = Listeners()
@@ -52,6 +54,19 @@ class Server(ThreadingHTTPServer):
         """
         if not isinstance(sys.exc_info()[1], OSError):
             super().handle_error(request, client_address)
+
+
+def hosts_at(port) -> list[str]:
+    """Tell what a browser can call this computer.
+
+    Args:
+        port: The number of the port.
+
+    Returns:
+        The names with the port. Browsers leave out port 80, so there the names without it come first.
+    """
+    names = ["localhost", THIS_COMPUTER]
+    return (names if port == PORT_OF_THE_WEB else []) + [name + ":" + str(port) for name in names]
 
 
 class _Visitor(BaseHTTPRequestHandler):

@@ -58,7 +58,7 @@ renders only what the browser asks for, in a temporary directory. The front matt
 | `ssss/render/` | Pages, templates, topics and breadcrumbs | `common` |
 | `ssss/configuration/` | Settings and flags, and new sites | the two above, and one check in `generate` |
 | `ssss/generate/` | A whole build, and the special files | `common` and `render` |
-| `ssss/serve/` | The site in the browser while you write | `common`, `render` and `generate` |
+| `ssss/serve/` | The site in the browser while you write | `common`, `configuration`, `render` and `generate` |
 | `ssss/scaffold/` | The templates and stylesheets, and the first pages of a new site | |
 
 Only `render/engine.py` knows Jinja. Only `ssss/__init__.py` prints an error and exits. All other code raises `ValueError` or an `OSError`, with a text that

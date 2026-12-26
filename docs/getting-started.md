@@ -68,7 +68,9 @@ replaced without reloading the page. Press Ctrl+C to stop. If the port is taken,
 - **Links stay on your computer:** `site.url` is `http://localhost:8000` while you look.
 - **Only you see it.** It answers this computer only, and it isn't a web server to publish with.
 - Only the page that you look at is made, so it is fast also on a large site. `sitemap.xml`, the feed and `llms.txt` need every page, and take as long
-  as a build the first time after each change.
+  as a build the first time after each change. Other pages wait meanwhile.
+- **Two changes don't reload the page by themselves:** one in a file whose name starts with a dot, and any change while you look at a page with a
+  `Content-Security-Policy` that stops its scripts or connections.
 
 A built site can be shown with any web server, such as `python3 -m http.server --directory site/build`. A file that is opened directly is
 shown without colours and layout, since the pages find their stylesheets from the root of a web server.

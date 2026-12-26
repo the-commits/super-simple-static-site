@@ -119,6 +119,10 @@ def steps(writer, browser):
     yield "without a reload", lambda: None, lambda: ask("window.isTheSame") is True
     yield "a mistake", lambda: writer.save(PAGE, "# Long\n\n{{ 1 / 0 }}\n"), shows("long.md")
     yield "a corrected mistake", lambda: writer.save(PAGE, "# Long\n\n" + LONG + "\n\nCorrected"), shows("Corrected")
+    for start in ("<textarea>", "<script>", "<!--"):
+        text = "# Unfinished\n\n" + start
+        yield "a page with " + start + " and no end", partial(writer.save, PAGE, text), shows("Unfinished")
+        yield "its end", lambda: writer.save(PAGE, "# Long\n\n" + LONG + "\n\nFinished"), shows("Finished")
     yield "ssss is started again", lambda: _write_while_stopped(writer, "\n\nWritten meanwhile"), shows("Written meanwhile")
 
 

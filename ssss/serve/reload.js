@@ -3,6 +3,7 @@
 
 (() => {
   const { page, version: versionOfPage } = document.currentScript.dataset;
+  document.currentScript.remove();
   let version = versionOfPage;
 
   const isSamePage = async () => {
@@ -30,7 +31,7 @@
     else location.reload();
   };
 
-  const listenWhenStarted = () => fetch("/.ssss/reload.js").then(listen, waitUntilStarted);
+  const listenWhenStarted = () => fetch(`${location.origin}/.ssss/reload.js`).then(listen, waitUntilStarted);
   const waitUntilStarted = () => setTimeout(listenWhenStarted, 1000);
 
   const listen = () => {
