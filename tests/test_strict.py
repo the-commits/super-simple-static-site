@@ -82,6 +82,17 @@ class Faults(Strict):
             result = self.ssss("--strict", flag)
             self.assertEqual((result.returncode, "--strict checks a build" in result.stderr), (2, True), flag)
 
+    def test_a_name_that_starts_with_a_space_is_not_taken_for_another(self):
+        for source in (".", "site/source"):
+            self.settings(source=source)
+            for tea, spaced in (("Tea", "Milk"), ("Green tea", "Tea")):
+                for name, text in (("tea.md", tea), (" tea.md", spaced)):
+                    (self.root / source / name).write_text("Updated: yes\n" + POST + text + "\n", encoding="utf-8")
+                self.commit()
+            told = self.ssss("--strict").stderr
+            self.assertIn("\ntea.md was changed", "\n" + told)
+            self.assertIn("\n tea.md was changed", "\n" + told)
+
     def test_a_change_that_is_not_committed_is_a_fault(self):
         self.commit()
         self.page("blog/tea.md", POST + "Green tea\n")
@@ -124,6 +135,16 @@ class NotChecked(Strict):
         (self.source / "blog").symlink_to(self.root / "posts")
         self.commit()
         self.assert_strict(3, "isn't in the last commit")
+
+    def test_when_a_link_became_a_page(self):
+        post = self.source / "blog/tea.md"
+        post.rename(self.root / "tea.txt")
+        post.symlink_to(self.root / "tea.txt")
+        self.commit()
+        post.unlink()
+        self.page("blog/tea.md", POST + "Green tea\n")
+        self.commit()
+        self.assert_strict(3, "blog/tea.md was a symbolic link before the last commit")
 
     def test_when_the_older_text_is_gone(self):
         self.change()

@@ -108,7 +108,8 @@ class Committed:
         if not parse_moment(self.last_moment()):
             return "git can't tell when the last commit was made"
         if self.__git("rev-parse", "--quiet", "--verify", "HEAD^"):
-            return self.__trouble
+            links = sorted(set(names) & {self.__name(path) for path, _ in self.__files("T", NEW, "HEAD^", "HEAD")})
+            return self.__trouble or (links[0] + " was a symbolic link before the last commit" if links else "")
         is_shallow = self.__git("rev-parse", "--is-shallow-repository").strip() == b"true"
         return ONE_COMMIT if is_shallow else ""
 
@@ -146,25 +147,43 @@ class Committed:
             The text by source file. A file with a line break in its name is left out, since git is asked with one name on each
             line.
         """
-        here = self.__git("rev-parse", "--show-prefix").rstrip(b"\n")
-        blobs = {path: blob for path, blob in self.__files(kind, side, *commits)
-                 if b"\n" not in path and self.__is_page(os.fsdecode(path[len(here):]))}
-        if not blobs:
+        asked = {self.__name(path): blob + b" " + path.lstrip(b" \t") for path, blob in self.__files(kind, side, *commits)
+                 if b"\n" not in path and self.__is_page(self.__name(path))}
+        if not asked:
             return {}
         mark = uuid4().hex
-        asked = b"".join(blob + b" " + path + b"\n" for path, blob in blobs.items())
-        answer = self.__need("cat-file", "--filters", "--batch=" + mark + "%(rest)", asked=asked)
-        found = {path: page[:-1] for path, _, page in (part.partition(b"\n") for part in answer.split(mark.encode())[1:])}
-        for path in (path for path in blobs if path.lstrip(b" \t") not in found):
-            self.__trouble = self.__trouble or "git doesn't have the older text of " + os.fsdecode(path)
-        return {os.fsdecode(path[len(here):]): self.__text(found[path.lstrip(b" \t")])
-                for path in blobs if path.lstrip(b" \t") in found}
+        answer = self.__need("cat-file", "--filters", "--batch=" + mark + "%(objectname) %(rest)",
+                             asked=b"\n".join(asked.values()) + b"\n")
+        found = {about: page[:-1] for about, _, page in (part.partition(b"\n") for part in answer.split(mark.encode())[1:])}
+        for name in (name for name, about in asked.items() if about not in found):
+            self.__trouble = self.__trouble or "git doesn't have the older text of " + name
+        return {name: self.__text(found[about]) for name, about in asked.items() if about in found}
+
+    @cached_property
+    def __here(self) -> bytes:
+        """Find where the source directory is in the repository.
+
+        Returns:
+            Its path from the top, with a slash at the end. Empty if it is the top.
+        """
+        return self.__git("rev-parse", "--show-prefix").rstrip(b"\n")
+
+    def __name(self, path) -> str:
+        """Name a file as the pages of the site are named.
+
+        Args:
+            path: Its path from the top of the repository.
+
+        Returns:
+            Its path from the source directory.
+        """
+        return os.fsdecode(path[len(self.__here):])
 
     def __files(self, kind, side, *commits) -> Iterator[tuple[bytes, bytes]]:
         """List the files in the source directory that are different.
 
         Args:
-            kind: The letter that git has for the change, as in ``__pages``.
+            kind: The letter that git has for the change, as in ``__pages``, or ``T`` for another type of file.
             side: ``OLD`` or ``NEW``.
             *commits: The commits to compare, as in ``__pages``.
 
