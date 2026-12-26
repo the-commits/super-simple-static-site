@@ -95,7 +95,8 @@ class MarkdownRule(Matching, _PageRule):
             UnicodeError: If the file has another encoding than the site.
         """
         path = site.path(name)
-        return site.dates.dated(name, read_meta(path, site.encoding), lambda: read_text(path, site.encoding))
+        said = site.remember("front matter", path, lambda: read_meta(path, site.encoding))
+        return site.dates.dated(name, said, lambda: read_text(path, site.encoding))
 
     def text(self, site, name):
         """Read a page and fill in its tags.
