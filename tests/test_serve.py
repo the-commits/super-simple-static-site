@@ -7,15 +7,19 @@ import os
 import re
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 
 from scaffolded import Scaffolded
 
+from ssss.serve.server import Server
 from ssss.serve.watcher import Watcher
 from ssss.serve.websocket import accepted, frame
 
@@ -93,6 +97,10 @@ class Listener:
         self.file.close()
         self.socket.close()
 
+    def break_off(self):
+        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        self.close()
+
 
 class Served(Scaffolded):
     FLAGS = ()
@@ -161,6 +169,10 @@ class Pages(Served):
         for address, kind in (("/", "text/html; charset=utf-8"), ("/static/css/theme.css", "text/css; charset=utf-8"),
                               ("/photo.webp", "image/webp"), ("/app.js", "text/javascript; charset=utf-8")):
             self.assertEqual(self.ask(address)[1]["Content-Type"], kind, address)
+
+    def test_the_script_is_found_where_the_pages_say(self):
+        address = re.search(rb'src="([^"]+)"', SCRIPT.search(self.body("/")).group()).group(1).decode()
+        self.assertIn(b"WebSocket", self.body(address))
 
     def test_an_address_without_its_slash_leads_to_the_one_with(self):
         status, headers, _ = self.ask("/blog?a=1")
@@ -257,6 +269,7 @@ class Changes(Served):
 
     def test_a_browser_that_is_gone_disturbs_nobody(self):
         self.listen().close()
+        self.listen().break_off()
         listener = self.listen()
         self.page("tea.md", "# Green tea\n")
         self.assertEqual(listener.frame()[1].split()[0], "reload")
@@ -299,6 +312,20 @@ class Program(Served):
         result = self.ssss("--serve", str(self.port))
         self.assertEqual(result.returncode, 1)
         self.assertIn("--serve " + str(self.port + 1), result.stdout)
+
+    def test_it_shows_a_finished_site_and_does_nothing_else(self):
+        for flag in ("--init", "--customize", "--convert-dates"):
+            result = self.ssss("--serve", "0", flag)
+            self.assertEqual((result.returncode, "--serve shows" in result.stderr), (2, True), flag)
+
+    def test_a_fault_in_ssss_is_told_but_not_a_browser_that_leaves(self):
+        for error, is_told in ((ConnectionResetError(), False), (KeyError("fault"), True)):
+            with Server(0) as server, redirect_stderr(StringIO()) as told:
+                try:
+                    raise error
+                except (OSError, KeyError):
+                    server.handle_error(None, ("127.0.0.1", 1))
+            self.assertEqual("KeyError" in told.getvalue(), is_told)
 
     def test_a_port_that_is_none_is_refused(self):
         for port in ("tea", "70000", "-1"):

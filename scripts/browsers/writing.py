@@ -6,6 +6,7 @@
 import re
 import subprocess
 import sys
+from functools import partial
 
 PAGE = "site/source/long.md"
 STYLES = "site/source/static/css/theme.css"
@@ -107,17 +108,7 @@ def steps(writer, browser):
     Yields:
         What the step is called, a function that does it, and a function that tells if the browser shows it.
     """
-    def ask(script):
-        return browser.execute_script("return " + script)
-
-    def shows(text):
-        return lambda: text in (ask("document.readyState == 'complete' && document.body.innerText") or "")
-
-    def restart():
-        writer.stop()
-        writer.add(PAGE, "\n\nWritten meanwhile")
-        writer.start()
-
+    ask, shows = partial(_ask, browser), partial(_shows, browser)
     yield "a page is opened", lambda: browser.get("http://localhost:" + str(writer.port) + "/long.html"), shows("Paragraph 0")
     browser.execute_script("window.scrollTo(0, " + str(PLACE) + "); window.isTheSame = true")
     yield "a saved text", lambda: writer.add(PAGE, "\n\nOne more"), shows("One more")
@@ -128,4 +119,42 @@ def steps(writer, browser):
     yield "without a reload", lambda: None, lambda: ask("window.isTheSame") is True
     yield "a mistake", lambda: writer.save(PAGE, "# Long\n\n{{ 1 / 0 }}\n"), shows("long.md")
     yield "a corrected mistake", lambda: writer.save(PAGE, "# Long\n\n" + LONG + "\n\nCorrected"), shows("Corrected")
-    yield "ssss is started again", restart, shows("Written meanwhile")
+    yield "ssss is started again", lambda: _write_while_stopped(writer, "\n\nWritten meanwhile"), shows("Written meanwhile")
+
+
+def _ask(browser, script):
+    """Ask the open page for something.
+
+    Args:
+        browser: The browser, from Selenium.
+        script: What to ask for, in JavaScript.
+
+    Returns:
+        The answer.
+    """
+    return browser.execute_script("return " + script)
+
+
+def _shows(browser, text):
+    """Make a function that tells if the open page is ready and shows a text.
+
+    Args:
+        browser: The browser, from Selenium.
+        text: The text.
+
+    Returns:
+        The function. It takes no arguments.
+    """
+    return lambda: text in (_ask(browser, "document.readyState == 'complete' && document.body.innerText") or "")
+
+
+def _write_while_stopped(writer, text):
+    """Stop showing the site, write in the long page, and show the site again.
+
+    Args:
+        writer: The ``Writer``.
+        text: What to add to the page.
+    """
+    writer.stop()
+    writer.add(PAGE, text)
+    writer.start()
