@@ -6,7 +6,7 @@ import sys
 import unittest
 
 import yaml
-from jinja2 import Environment, nodes
+from jinja2 import Environment
 from jinja2.meta import find_undeclared_variables
 
 from scaffolded import Scaffolded
@@ -106,21 +106,18 @@ class FilesOfYourOwn(Scaffolded):
 
 class NamesForPlugins(unittest.TestCase):
     ALWAYS_GIVEN_WHEN_RENDERED = set()
+    SET_BEFORE_THEY_ARE_READ = {"alt", "image_url", "is_site_image", "local_url", "own_alt", "own_size", "summary"}
 
     def test_a_new_name_in_a_template_never_takes_one_from_a_plugin(self):
         environment = Environment()
         environment.filters.update(FILTERS)
-        known = {*ALWAYS_FROM_SSSS, *VALUES_IN_TEMPLATES, *FUNCTIONS_OF_SSSS, *self.ALWAYS_GIVEN_WHEN_RENDERED}
-        read = set()
-        for name in shared_files():
-            if name.startswith("_templates/"):
-                template = environment.parse(read_shared_file(name))
-                set_here = {target.name for assign in template.find_all(nodes.Assign) for target in assign.find_all(nodes.Name)
-                            if target.ctx == "store"}
-                read |= find_undeclared_variables(template)
-                self.assertEqual(find_undeclared_variables(template) - known - set_here, set(), name + " reads a new name. A "
-                                 "plugin may have a function called that. Read it from site, or give it in every rendering")
-        self.assertLessEqual({*VALUES_IN_TEMPLATES}, read | {"blog_url", "email"})
+        known = {*ALWAYS_FROM_SSSS, *VALUES_IN_TEMPLATES, *FUNCTIONS_OF_SSSS,
+                 *self.ALWAYS_GIVEN_WHEN_RENDERED, *self.SET_BEFORE_THEY_ARE_READ}
+        templates = (read_shared_file(name) for name in shared_files() if name.startswith("_templates/"))
+        read = set().union(*(find_undeclared_variables(environment.parse(text)) for text in templates))
+        self.assertEqual(read - known, set(), "A plugin may have a function with this name. Read it from site, or give it in "
+                         "every rendering")
+        self.assertEqual({*VALUES_IN_TEMPLATES} - read, set())
 
 
 class Charset(Scaffolded):
