@@ -61,9 +61,14 @@ A layout has everything that is in the page's front matter and in `site`, and:
 |---|---|
 | `content` | The page as HTML |
 | `page_heading` | The first heading of the page, as HTML, or its `Title`. Empty when the heading comes after other text, or is HTML with attributes |
+| `page_heading_id` | The `id` of the heading, if a [plugin](plugins.md) for Markdown gives headings one |
 | `content_without_heading` | The rest of the page |
 | `posts("blog")` | The posts in a directory, newest first |
 | `page_topics`, `all_topics()` | The [topics](topics.md) of the page, and of the blog |
+
+The nearest wins if a name is used twice: the front matter of the page, then `ssss.yml`, then [plugins](plugins.md), then ssss. There is one
+exception, in the text of a page: `posts` and `all_topics` are always functions there, so that a page can say `Posts: 5` and still list its
+posts. Write `{{ site.all_topics }}` for a setting of that name.
 
 `base.html` has these blocks:
 

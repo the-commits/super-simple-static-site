@@ -129,12 +129,14 @@ class Converter:
     it.
     """
 
-    def __init__(self, reader):
+    def __init__(self, reader, extensions=()):
         """Start without any pages.
 
         Args:
             reader: The ``PageReader`` of the site.
+            extensions: More extensions to Markdown, from ``page_extension``.
         """
+        self.__extensions = extensions
         self.__reader = reader
         self.__steps = reader.steps
         self.__converted = {}
@@ -204,6 +206,6 @@ class Converter:
             markdown = "\n" + self.__steps.run("markdown", name, lambda: header_and_body(fill_in())[1])
         else:
             markdown = self.__steps.run("markdown", name, fill_in)
-        html = self.__steps.run("html", name, lambda: to_html(markdown))
+        html = self.__steps.run("html", name, lambda: to_html(markdown, *self.__extensions))
         self.__headings_of_converted[name] = heading_text(html)
         return Converted(markdown, html)

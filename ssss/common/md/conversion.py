@@ -7,6 +7,9 @@ from functools import lru_cache
 
 import markdown
 
+PAGE_EXTENSIONS = ("meta", "fenced_code", "tables", "sane_lists")
+PREPARED_AT_MOST = 16
+
 
 def converter(*extensions) -> markdown.Markdown:
     r"""Give a converter that knows nothing of the page before.
@@ -15,7 +18,7 @@ def converter(*extensions) -> markdown.Markdown:
     two threads at the same time.
 
     Args:
-        *extensions: The names of the extensions to Markdown, such as ``tables``.
+        *extensions: The names of the extensions to Markdown, such as ``tables``, or what ``page_extension`` gives.
 
     Returns:
         The converter. After ``convert``, its ``Meta`` has the front matter if ``meta`` is one of the extensions.
@@ -27,7 +30,7 @@ def converter(*extensions) -> markdown.Markdown:
     return _prepared(*extensions).reset()
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=PREPARED_AT_MOST)
 def _prepared(*extensions) -> markdown.Markdown:
     """Prepare a converter the first time that its extensions are asked for.
 
@@ -38,3 +41,23 @@ def _prepared(*extensions) -> markdown.Markdown:
         The converter, as the last page left it.
     """
     return markdown.Markdown(extensions=extensions)
+
+
+def page_extension(extension, settings) -> markdown.extensions.Extension:
+    """Prepare one more extension for the pages, and see that it works together with those of ssss.
+
+    Args:
+        extension: Its name, such as ``toc``, or an extension that is already made.
+        settings: Its settings by name, if it is given by name.
+
+    Returns:
+        The extension, to give to ``converter``. Python-Markdown raises its own errors if there is no such extension, or if it
+        has no such setting.
+
+    Example:
+        >>> converter(page_extension("toc", {})).convert("# Tea")
+        '<h1 id="tea">Tea</h1>'
+    """
+    made = markdown.Markdown().build_extension(extension, settings) if isinstance(extension, str) else extension
+    markdown.Markdown(extensions=[*PAGE_EXTENSIONS, made]).convert("")
+    return made

@@ -302,6 +302,21 @@ class Changes(Served):
             listener.frame()
             self.assertIn(b"Tea", self.body("/tea.html"))
 
+    def test_a_mistake_in_the_first_plugin_can_be_corrected(self):
+        plugin = self.root / "plugins/mine.py"
+        plugin.parent.mkdir()
+        plugin.write_text("def plugin(add, settings): add.nothing()\n")
+        listener = self.listen()
+        self.settings(plugins={"production": {"mine": None}})
+        listener.frame()
+        status, _, body = self.ask("/tea.html")
+        self.assertEqual((status, b"plugin mine (mine.py, line 1)" in body), (500, True), body)
+        plugin.write_text("def plugin(add, settings):\n    @add.function\n    def milk(): return 'White'\n")
+        listener.frame()
+        self.page("tea.md", "{{ milk() }}\n")
+        listener.frame()
+        self.assertIn(b"White", self.body("/tea.html"))
+
     def test_the_site_stays_as_it_was(self):
         self.settings(dates={"published": True})
         self.page("blog/new.md", "# New\n")

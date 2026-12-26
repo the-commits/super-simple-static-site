@@ -8,6 +8,7 @@ from html import escape, unescape
 
 COMMENT = r"<!--(?:(?!-->).)*-->"
 FIRST_HEADING = re.compile(r"((?:\s|" + COMMENT + r")*)<h1>(.*?)</h1>\s*", re.DOTALL | re.IGNORECASE)
+FIRST_HEADING_WITH_ID = re.compile(FIRST_HEADING.pattern.replace("<h1>", '<h1 id="([^">]*)">'), FIRST_HEADING.flags)
 HEADING_FROM_MARKDOWN = re.compile(r"<h1>(.*?)</h1>", re.DOTALL)
 TO_THE_LAST_END_FROM_MARKDOWN = re.compile(r".*</h1>", re.DOTALL)
 ANY_OTHER_HEADING = re.compile(r"<h1(?:\s[^>]*)?>(.*?)</h1>", re.DOTALL | re.IGNORECASE)
@@ -63,23 +64,25 @@ def _without_markup(heading) -> str:
     return unescape(LINE_BREAK.sub(" ", text)).strip()
 
 
-def heading_apart(page) -> dict:
+def heading_apart(page, can_have_id=False) -> dict:
     """Take the heading from the rest of a page, so that a layout can put something between them.
 
     Args:
         page: The front matter, with the HTML of the page as ``content``.
+        can_have_id: Whether a heading with only an ``id`` counts as one without attributes, since the site has an extension to
+            Markdown that can write it.
 
     Returns:
         ``page_heading``, the HTML inside the heading, and ``content_without_heading``, the rest. Only a heading that comes
         first is taken away, with nothing but comments before it, and only one without attributes. If the page has no heading,
         its title is used, escaped. If it has one that stays in the text, ``page_heading`` is empty, so that it isn't shown
-        twice.
+        twice. ``page_heading_id`` is the ``id`` that the heading had, or empty.
 
     Example:
         >>> heading_apart({"content": "<h1>Cats</h1><p>Hi</p>"})
-        {'page_heading': 'Cats', 'content_without_heading': '<p>Hi</p>'}
+        {'page_heading': 'Cats', 'page_heading_id': '', 'content_without_heading': '<p>Hi</p>'}
         >>> heading_apart({"content": "<p>Hi</p>", "title": "Cats & dogs"})
-        {'page_heading': 'Cats &amp; dogs', 'content_without_heading': '<p>Hi</p>'}
+        {'page_heading': 'Cats &amp; dogs', 'page_heading_id': '', 'content_without_heading': '<p>Hi</p>'}
         >>> heading_apart({"content": "<p>Hi</p><h1>Cats</h1>", "title": "Pets"})["page_heading"]
         ''
     """
@@ -87,6 +90,24 @@ def heading_apart(page) -> dict:
     first = FIRST_HEADING.match(content)
     if first:
         comments, heading = first.groups()
-        return {"page_heading": heading, "content_without_heading": comments.lstrip() + content[first.end():]}
+        return _apart(heading, "", comments.lstrip() + content[first.end():])
+    first = can_have_id and FIRST_HEADING_WITH_ID.match(content)
+    if first:
+        comments, its_id, heading = first.groups()
+        return _apart(heading, its_id, comments.lstrip() + content[first.end():])
     has_heading = ANY_HEADING.search(re.sub(COMMENT, "", content, flags=re.DOTALL))
-    return {"page_heading": "" if has_heading else escape(page.get("title") or ""), "content_without_heading": content}
+    return _apart("" if has_heading else escape(page.get("title") or ""), "", content)
+
+
+def _apart(heading, its_id, rest) -> dict:
+    """Name the parts of a page.
+
+    Args:
+        heading: The HTML inside the heading.
+        its_id: The ``id`` of the heading.
+        rest: The rest of the page.
+
+    Returns:
+        The parts by the names that layouts use.
+    """
+    return {"page_heading": heading, "page_heading_id": its_id, "content_without_heading": rest}

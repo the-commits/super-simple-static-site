@@ -4,6 +4,7 @@
 """``ssss --serve``: show the site, and show it again when something is saved."""
 
 import logging
+import os
 import signal
 import time
 from pathlib import Path
@@ -12,6 +13,7 @@ from threading import Thread
 
 from ssss.common.application import application_name
 from ssss.configuration.arguments import HIGHEST_PORT, USUAL_PORT
+from ssss.configuration.plugins import directory_of_plugins
 from ssss.generate.committed import Committed
 from ssss.serve.preview import Preview
 from ssss.serve.server import Server
@@ -115,11 +117,14 @@ def _places(config, commits) -> tuple[list, list, bool]:
         commits: The file that git changes for each commit, in a list. The date of a post can depend on the last commit.
 
     Returns:
-        The source, the settings and that file, then the output, which is left out, and last whether links to directories are
-        followed.
+        The source, the settings, that file and the plugins, then what is left out: the output, and the code that Python
+        compiles. Last whether links to directories are followed. The plugins are there also when none is used, since a mistake
+        in the first one must be possible to correct.
     """
     output, *settings = config["not_sources"]
-    return [config["searchpath"], *settings, *commits], [output], config["followlinks"]
+    plugins = directory_of_plugins(settings[0])
+    left_out = [output, os.path.join(plugins, "__pycache__")]
+    return [config["searchpath"], *settings, *commits, plugins], left_out, config["followlinks"]
 
 
 def _watch(watcher, server):

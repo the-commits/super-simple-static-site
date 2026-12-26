@@ -53,14 +53,19 @@ def is_special(name) -> bool:
 
 
 class SpecialFiles:
-    """Writes the special files of a site that is already rendered."""
+    """Writes the special files of a site that is already rendered.
+
+    Attributes:
+        pages: The pages of the site, as in ``built_pages``.
+    """
 
     def __init__(self, config, copies, meta_of_built):
         """Read the built pages, and find the posts among them. Nothing is written yet.
 
         Args:
             config: The settings, as a dict. ``outpath`` and ``searchpath`` must be there. ``encoding``, ``env_globals``,
-                ``route``, ``agent_ready``, ``no_sitemap``, ``no_feed``, ``no_llm`` and ``steps`` have default values.
+                ``route``, ``agent_ready``, ``no_sitemap``, ``no_feed``, ``no_llm``, ``steps``, ``functions`` and ``filters``
+                have default values.
             copies: The paths of the Markdown copies that were written, as text.
             meta_of_built: A function that takes the path of a built page and gives its front matter.
 
@@ -69,6 +74,7 @@ class SpecialFiles:
             UnicodeError: If a page has another encoding.
         """
         self.__steps = config.get("steps") or Steps()
+        self.__functions, self.__filters = config.get("functions"), config.get("filters")
         self.__outpath = Path(config["outpath"])
         self.__searchpath = Path(config["searchpath"])
         self.__encoding = config.get("encoding", application_default_encoding())
@@ -78,8 +84,8 @@ class SpecialFiles:
         self.__agent_ready = config.get("agent_ready", False)
         self.__has_start_page_copy = "index.md" in copies
         route = config.get("route", BlogRoute())
-        self.__pages = built_pages(self.__outpath, route, self.__encoding, copies, self.__texts["description"], meta_of_built)
-        self.__posts = newest_first(page for page in self.__pages if is_post(page, route.url()))
+        self.pages = built_pages(self.__outpath, route, self.__encoding, copies, self.__texts["description"], meta_of_built)
+        self.__posts = newest_first(page for page in self.pages if is_post(page, route.url()))
 
     def write(self):
         """Write the files that the settings don't leave out. ``robots.txt`` is always written.
@@ -99,7 +105,7 @@ class SpecialFiles:
 
     def __write_sitemap(self):
         """Write ``sitemap.xml``, the list of pages for search engines."""
-        self.__write_from_template("sitemap.xml", "sitemap.xml.j2", pages=self.__pages)
+        self.__write_from_template("sitemap.xml", "sitemap.xml.j2", pages=self.pages)
 
     def __write_feed(self):
         """Write the feed as ``rss.xml``, and copy it to ``feed.xml``, so that it is found with both names.
@@ -107,7 +113,7 @@ class SpecialFiles:
         If the site has a ``rss.xml`` of its own, ``feed.xml`` is a copy of that one.
         """
         self.__write_from_template(
-            "rss.xml", "rss.xml.j2", finish=_with_rss_dates, pages=self.__pages, posts=self.__posts,
+            "rss.xml", "rss.xml.j2", finish=_with_rss_dates, pages=self.pages, posts=self.__posts,
             title=self.__texts["title"], description=self.__texts["description"],
             language=self.__site.get("language") or "en")
         feed = self.__outpath / "rss.xml"
@@ -121,7 +127,7 @@ class SpecialFiles:
         doesn't say its encoding.
         """
         self.__write_from_template(
-            "llms.txt", "llms.txt.j2", written_as=UTF_8_THAT_BROWSERS_RECOGNIZE, pages=self.__pages,
+            "llms.txt", "llms.txt.j2", written_as=UTF_8_THAT_BROWSERS_RECOGNIZE, pages=self.pages,
             title=_line(self.__texts["title"]), description=_line(self.__texts["description"]),
             author=_line(self.__texts["author"], between=", "), email=_line(self.__texts["email"]))
 
@@ -170,7 +176,7 @@ class SpecialFiles:
         if self.__is_your_own(name):
             return
         everywhere = {"site": self.__site, "url": self.__texts["url"]} | self.__left_out
-        engine = JinjaEngine(autoescape=name.endswith(".xml"))
+        engine = JinjaEngine(variables=self.__functions, autoescape=name.endswith(".xml"), filters=self.__filters)
         with errors_that_name(template_name):
             rendered = self.__steps.run("write", name, lambda: finish(engine.parse(template).render(everywhere | variables)))
         with errors_that_name(name):

@@ -11,6 +11,7 @@ import unicodedata
 from contextlib import contextmanager
 
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound, TemplateSyntaxError
+from jinja2.filters import FILTERS as DEFAULT_FILTERS
 
 from ssss.common.application.variables import application_default_encoding, application_default_followlinks, shared_directory
 from ssss.common.md import iso_date, iso_moment, markdown_escape, readable_date
@@ -20,6 +21,15 @@ from ssss.render.contract import Engine
 SHARED = FileSystemLoader(shared_directory())
 SHARED_PREFIX = "ssss/"
 FILTERS = {read.__name__: read for read in (iso_date, iso_moment, markdown_escape, readable_date)}
+
+
+def filter_names() -> set[str]:
+    """List the filters that every template has.
+
+    Returns:
+        The names of those from Jinja and from ssss.
+    """
+    return {*DEFAULT_FILTERS, *FILTERS}
 
 
 @contextmanager
@@ -140,7 +150,7 @@ class JinjaEngine(Engine):
     """The ``Engine`` of ssss. Its templates also have filters for dates and for Markdown."""
 
     def __init__(self, searchpath=(), encoding=application_default_encoding(), followlinks=application_default_followlinks(),
-                 variables=None, autoescape=False):
+                 variables=None, autoescape=False, filters=None):
         """Prepare the reading of templates.
 
         Args:
@@ -151,12 +161,13 @@ class JinjaEngine(Engine):
             variables: What every template can use, by name. ``None`` gives nothing extra.
             autoescape: Whether to escape everything that a template inserts. It is for XML. Pages and layouts escape
                 themselves.
+            filters: More filters, by name. They win over those of ssss and Jinja.
         """
         super().__init__()
         self.__environment = Environment(
             loader=_Loader(searchpath, encoding=encoding, followlinks=followlinks), autoescape=autoescape
         )
-        self.__environment.filters.update(FILTERS)
+        self.__environment.filters.update(FILTERS | (filters or {}))
         self.__environment.globals.update(variables or {})
 
     def names(self):

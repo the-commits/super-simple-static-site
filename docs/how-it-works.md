@@ -6,11 +6,12 @@ This is for those who want to change ssss, or build something on it. To make a s
 
 A build has five parts. `ssss/configuration/` does the first, and then `build` in `ssss/generate/site.py` runs the others in this order:
 
-1. **Read the settings.** `ssss.yml`, the flags and the defaults become one dictionary, `config`. Everything that can be wrong in them is checked here.
+1. **Read the settings.** `ssss.yml`, the flags, the defaults and what the [plugins](plugins.md) offer become one dictionary, `config`. Everything that can be wrong in them is checked here.
    A mistake that is found later would leave the person without a site.
 2. **Empty the output,** but only if ssss built what is in it.
 3. **Render the sources.** Every file in `site/source` becomes a file in `site/build`.
-4. **Write the special files:** the sitemap, the feed, `llms.txt` and `robots.txt`. They are made from the pages that were just built.
+4. **Write the special files:** the sitemap, the feed, `llms.txt` and `robots.txt`. They are made from the pages that were just built. Plugins
+   add their files last.
 5. **Write dates in the posts,** if the site wants that. It comes last, so that nothing is written when a build fails.
 
 ## From a Markdown file to a page
@@ -37,7 +38,7 @@ somebody asks for. `render/blog.py` does the same for posts and topics.
 
 What makes or changes text in a build is a step with a name. `Steps` in `ssss/common/steps.py` runs it. A **hook** gets a copy of the value of a step and the name of the page, and
 returns the value to use instead. A **listener** gets an `Event` when a step is done, with the step, the page, a message if there is one, and the seconds it took. Time in other steps
-inside it isn't counted. Without hooks and listeners nothing is changed, and a step costs less than a microsecond.
+inside it isn't counted. [Plugins](plugins.md) are what brings hooks and listeners. Without them nothing is changed, and a step costs less than a microsecond.
 
 These can be changed, and are run in this order for a page:
 
@@ -69,6 +70,7 @@ These can only be watched, since they follow from the ones above:
 | `llms` | `llms.txt` is written |
 | `robots` | `robots.txt` is written |
 | `agent_files` | The files for AI agents are written |
+| `files` | The files of plugins are written |
 | `dates` | New dates are written in the pages |
 | `warning` | ssss warns about something. The message is the warning |
 | `change` | A file is saved while `--serve` runs |
@@ -98,7 +100,8 @@ renders only what the browser asks for, in a temporary directory. The front matt
 |---|---|---|
 | `ssss/common/` | Files, front matter, dates in text, and defaults | nobody else |
 | `ssss/render/` | Pages, templates, topics and breadcrumbs | `common` |
-| `ssss/configuration/` | Settings and flags, and new sites | the two above, and one check in `generate` |
+| `ssss/plugins/` | Finds plugins, and collects what they offer | `common` |
+| `ssss/configuration/` | Settings and flags, and new sites | the three above, and one check in `generate` |
 | `ssss/generate/` | A whole build, and the special files | `common` and `render` |
 | `ssss/serve/` | The site in the browser while you write | `common`, `configuration`, `render` and `generate` |
 | `ssss/scaffold/` | The templates and stylesheets, and the first pages of a new site | |

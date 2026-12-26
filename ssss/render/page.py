@@ -14,7 +14,7 @@ from ssss.common.application.variables import (
     application_default_template_path,
     shared_directory,
 )
-from ssss.common.md import converter, header_and_body
+from ssss.common.md import PAGE_EXTENSIONS, converter, header_and_body
 from ssss.render.engine import JinjaEngine
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ HAS_A_TAG = re.compile(r"\{[{%#]")
 END_OF_HEADER = "\ue000end-of-header\ue000"
 
 
-def markdown_text(text, meta, site_variables, helpers) -> str:
+def markdown_text(text, meta, site_variables, helpers, filters=None) -> str:
     """Fill in the tags in a Markdown page, such as ``{{ title }}``. The result is still Markdown.
 
     The front matter and the text are kept apart meanwhile. Otherwise a tag that removes the empty line between them, such as
@@ -34,6 +34,7 @@ def markdown_text(text, meta, site_variables, helpers) -> str:
         meta: Its front matter, which its tags can use.
         site_variables: What the settings give to every page. The front matter wins over them.
         helpers: The functions that the tags can call. They win over the front matter and the settings.
+        filters: More filters that the tags can use, by name.
 
     Returns:
         The whole page, with its front matter.
@@ -42,15 +43,16 @@ def markdown_text(text, meta, site_variables, helpers) -> str:
         jinja2.TemplateSyntaxError: If a tag isn't correct. Other errors come from what the tags do.
     """
     header, body = header_and_body(text)
-    engine = JinjaEngine(variables=site_variables)
+    engine = JinjaEngine(variables=site_variables, filters=filters)
     return engine.parse(header + END_OF_HEADER + body).render(meta | helpers).replace(END_OF_HEADER, "")
 
 
-def to_html(text) -> str:
+def to_html(text, *more) -> str:
     r"""Turn Markdown into HTML.
 
     Args:
         text: The page. Its front matter is left out of the HTML.
+        *more: More extensions to Markdown, from ``page_extension``.
 
     Returns:
         The HTML, without a layout.
@@ -59,7 +61,7 @@ def to_html(text) -> str:
         >>> to_html("Title: Pets\n\n# Cats")
         '<h1>Cats</h1>'
     """
-    return converter("meta", "fenced_code", "tables", "sane_lists").convert(text)
+    return converter(*PAGE_EXTENSIONS, *more).convert(text)
 
 
 def find_template(site, name) -> str:

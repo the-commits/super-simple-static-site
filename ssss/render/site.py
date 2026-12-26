@@ -47,6 +47,9 @@ class Site:
         converter: The ``Converter`` from Markdown to HTML.
         output: The ``Output`` that files are written with.
         blog: The ``Blog``, with posts and topics.
+        functions: The functions of plugins, by name. They are in ``variables`` too, unless the settings have the name.
+        filters: The filters of plugins, by name.
+        extensions: The extensions to Markdown that plugins have added.
     """
 
     def __init__(self, config, engine, dates=None, remember=read_again):
@@ -54,8 +57,8 @@ class Site:
 
         Args:
             config: The settings: ``searchpath``, ``outpath``, ``encoding``, ``env_globals``, ``route``, ``rules``,
-                ``agent_ready`` and ``not_sources``. It can have ``steps``. The rules are asked in their order, and before the
-                ones for binary and other files.
+                ``agent_ready`` and ``not_sources``. It can have ``steps``, and what plugins offer: ``functions``, ``filters``,
+                ``markdown`` and ``lent``. The rules are asked in their order, and before the ones for binary and other files.
             engine: The ``Engine`` that finds the source files and reads the templates.
             dates: The ``AutomaticDates``. Without it, only a page that says ``yes`` gets dates.
             remember: A function that is used as ``FileCache.of_file``. Give the one from a cache if several sites are made of
@@ -69,10 +72,14 @@ class Site:
         self.dates = dates or AutomaticDates()
         self.steps = config.get("steps") or Steps()
         self.reader = PageReader(self.searchpath, self.encoding, self.steps, remember)
-        self.converter = Converter(self.reader)
+        self.functions = config.get("functions", {})
+        self.filters = config.get("filters", {})
+        self.extensions = config.get("markdown", ())
+        self.converter = Converter(self.reader, self.extensions)
         self.output = Output(config["outpath"], self.encoding, self.steps)
         has_a_blog = os.path.isdir(self.path(application_default_blog_directory()))
         self.blog = Blog(self.__list_posts, has_a_blog, self.route, self.steps)
+        config.get("lent", {}).update(self.blog.helpers | {"source": self.searchpath})
         self.__meta = {}
         self.__places_without_sources = config["not_sources"]
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]

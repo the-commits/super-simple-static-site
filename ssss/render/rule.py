@@ -15,6 +15,11 @@ from ssss.render.specification import Binary, Matching
 from ssss.render.value import MarkdownName, MarkdownUrl, Name, OutputName
 
 
+ALWAYS_FROM_SSSS = ("site", "content", "page_url", "breadcrumbs", "markdown_url")
+NAMES_IN_TEMPLATES = (
+    "posts", "all_topics", "page_topics", "topic", "page_heading", "page_heading_id", "content_without_heading")
+
+
 class _PageRule(Rule):
     """What all pages made of Markdown have in common: they become HTML in a layout, and can get a Markdown copy.
 
@@ -55,7 +60,8 @@ class _PageRule(Rule):
         needed = {"content": converted.html, "page_url": site.route.page_url(published), "breadcrumbs": trail}
         page = site.steps.run("layout", name, lambda: site.meta(name) | needed)
         _refuse_missing(needed, page)
-        offered = site.blog.helpers | heading_apart(page) | {"page_topics": site.blog.topics_of_page(name)}
+        parts = heading_apart(page, can_have_id=bool(site.extensions))
+        offered = site.blog.helpers | parts | {"page_topics": site.blog.topics_of_page(name)}
         context = _without(site.variables, offered) | page
         is_shown = site.built.get(self.output(published).value()) == name
         if site.agent_ready and is_shown and not self.__is_taken(MarkdownName(published), site, name):
@@ -112,7 +118,7 @@ class MarkdownRule(Matching, _PageRule):
         Raises:
             UnicodeError: If the file has another encoding than the site. Errors in the tags come as Jinja raises them.
         """
-        return markdown_text(site.reader.text(name), site.meta(name), site.variables, site.blog.helpers)
+        return markdown_text(site.reader.text(name), site.meta(name), site.variables, _own_helpers(site), site.filters)
 
 
 class TopicRule(_PageRule):
@@ -153,8 +159,23 @@ class TopicRule(_PageRule):
         if name not in self.__texts:
             topic = site.generated[name]
             template = site.get_template(application_default_template_path() + ("topic.md" if topic else "topics.md"))
-            self.__texts[name] = template.render(site.blog.helpers | {"topic": topic})
+            self.__texts[name] = template.render(_own_helpers(site) | {"topic": topic})
         return self.__texts[name]
+
+
+def _own_helpers(site) -> dict:
+    """Find the functions of ssss that win over the front matter and the settings in the text of a page.
+
+    A page may say ``Posts: 5`` and list its posts too. Functions of plugins never win in this way, so a new one can't break a
+    page that already uses the name.
+
+    Args:
+        site: The ``Site``.
+
+    Returns:
+        The functions, by name. One that a plugin has replaced is left out.
+    """
+    return _without(site.functions, site.blog.helpers)
 
 
 def _refuse_missing(needed, page):

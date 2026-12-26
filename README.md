@@ -60,6 +60,7 @@ Then build the site with `ssss`. The post is at `/blog/my-post.html`, and in the
 | [Templates](https://github.com/the-commits/super-simple-static-site/blob/main/docs/templates.md) | Change how the site looks |
 | [Dates](https://github.com/the-commits/super-simple-static-site/blob/main/docs/dates.md), [topics](https://github.com/the-commits/super-simple-static-site/blob/main/docs/topics.md) and [breadcrumbs](https://github.com/the-commits/super-simple-static-site/blob/main/docs/breadcrumbs.md) | What ssss can do for a blog, and for a large site |
 | [Social media](https://github.com/the-commits/super-simple-static-site/blob/main/docs/social-media.md) and [AI agents](https://github.com/the-commits/super-simple-static-site/blob/main/docs/agent-ready.md) | How others show and read the site |
+| [Plugins](https://github.com/the-commits/super-simple-static-site/blob/main/docs/plugins.md) | Add functions, filters and files with a little Python (beta) |
 | [Browsers](https://github.com/the-commits/super-simple-static-site/blob/main/docs/browsers.md) | Where the pages work |
 
 To change ssss, or build on it, read [how it works](https://github.com/the-commits/super-simple-static-site/blob/main/docs/how-it-works.md) and [CONTRIBUTING.md](https://github.com/the-commits/super-simple-static-site/blob/main/CONTRIBUTING.md).

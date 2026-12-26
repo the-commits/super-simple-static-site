@@ -1,1 +1,1 @@
-{%- if page_heading %}<h1>{{ page_heading }}</h1>{% endif %}
+{%- if page_heading %}<h1{% if page_heading_id %} id="{{ page_heading_id }}"{% endif %}>{{ page_heading }}</h1>{% endif %}

@@ -9,8 +9,8 @@ from copy import deepcopy
 from typing import NamedTuple
 
 CHANGED = ("settings", "read", "meta", "markdown", "html", "layout", "write")
-WATCHED = ("build", "posts", "topics", "breadcrumbs", "copy", "sitemap", "feed", "llms", "robots", "agent_files", "dates",
-           "warning", "change", "show", "reload")
+WATCHED = ("build", "posts", "topics", "breadcrumbs", "copy", "sitemap", "feed", "llms", "robots", "agent_files", "files",
+           "dates", "warning", "change", "show", "reload")
 EVERY_STEP = "*"
 
 
@@ -55,6 +55,20 @@ class Steps:
         self.__clock = clock
         self.__seconds_inside = 0
         self.__warnings = set()
+
+    def with_more(self, hooks, listeners) -> "Steps":
+        """Add hooks and listeners, which are called after those that are here already.
+
+        Args:
+            hooks: Pairs of a step and a function, as when ``Steps`` is made.
+            listeners: The same for those who listen.
+
+        Returns:
+            New steps. The same ones if there is nothing to add.
+        """
+        if not hooks and not listeners:
+            return self
+        return Steps([*_pairs(self.__hooks), *hooks], [*_pairs(self.__listeners), *listeners], self.__clock)
 
     def changes(self, *steps) -> bool:
         """Tell if there is a hook for any of some steps.
@@ -175,6 +189,18 @@ class Steps:
         """
         for listener in (*self.__listeners.get(event.step, ()), *self.__listeners.get(EVERY_STEP, ())):
             listener(event)
+
+
+def _pairs(functions) -> list[tuple]:
+    """Write functions that are sorted by step as pairs again.
+
+    Args:
+        functions: A list of functions for each step.
+
+    Returns:
+        Pairs of a step and a function.
+    """
+    return [(step, function) for step, those in functions.items() for function in those]
 
 
 def _by_step(pairs, allowed, refusal) -> dict:

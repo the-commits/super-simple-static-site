@@ -24,7 +24,7 @@ from ssss.common.fs.directory import holds
 
 logger = logging.getLogger(__name__)
 
-SETTINGS = ("source", "output", "data", "encoding", "followlinks", "clean_urls", "dates", "agent_ready", "site")
+SETTINGS = ("source", "output", "data", "encoding", "followlinks", "clean_urls", "dates", "agent_ready", "plugins", "site")
 MORE_UNDER_SITE = ("content_signal", "icon", "icon_sizes", "image_height", "image_width", "locale", "me", "touch_icon")
 ALMOST_THE_SAME = 0.8
 TEXT_COUNTS_AS = {"followlinks": "yes", "clean_urls": "no", "agent_ready": "no", "seo": "yes"}
