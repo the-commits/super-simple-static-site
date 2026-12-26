@@ -9,7 +9,7 @@ from pathlib import Path
 from ssss.common.application import application_default_config_data
 from ssss.common.fs import find_config
 from ssss.common.fs.directory import create_directory_if_not_exists
-from ssss.common.io import warnings_told_to
+from ssss.common.io import warnings_told_in
 from ssss.common.steps import Steps
 from ssss.configuration.arguments import read_arguments
 from ssss.configuration.checks import refuse_missing_source
@@ -124,7 +124,7 @@ class Application:
             OSError: If the file can't be read.
             ValueError: If a setting can't be used.
         """
-        with warnings_told_to(lambda text: self.__steps.tell("warning", message=text)):
+        with warnings_told_in(self.__steps):
             said = self.__steps.run("settings", "", lambda: read_settings(self.__settings_file))
             settings = with_defaults(defaults, said)
             return settings, build_config(settings, self.__arguments, self.__settings_file) | {"steps": self.__steps}

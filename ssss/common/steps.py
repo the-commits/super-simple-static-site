@@ -71,6 +71,22 @@ class Steps:
         """
         return any(step in self.__hooks for step in steps)
 
+    def is_heard(self, step) -> bool:
+        """Tell if somebody listens for a step.
+
+        Args:
+            step: The name of the step.
+
+        Returns:
+            True if there is a listener for it, or for every step.
+
+        Example:
+            >>> steps = Steps(listeners=[("warning", print)])
+            >>> steps.is_heard("warning"), steps.is_heard("build")
+            (True, False)
+        """
+        return step in self.__listeners or EVERY_STEP in self.__listeners
+
     def run(self, step, page, make) -> object:
         """Run a step.
 

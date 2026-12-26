@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from threading import Lock
 
-from ssss.common.io import warnings_told_to
+from ssss.common.io import warnings_told_in
 from ssss.common.steps import Steps
 from ssss.generate.committed import Committed
 from ssss.generate.older_dates import moving_dates
@@ -52,6 +52,7 @@ class Preview:
         self.__encoding = None
         self.__site = None
         self.__untold = []
+        self.__warnings_told = set()
 
     def forget(self, changed=(), browsers_do=""):
         """Look at the source and the settings again before the next file is made. Call it when something has changed.
@@ -64,6 +65,7 @@ class Preview:
         """
         with self.__lock:
             self.__site = None
+            self.__warnings_told.clear()
             self.__untold += [("change", name, "") for name in changed]
             self.__untold += [("reload", "", browsers_do)] * bool(browsers_do)
 
@@ -88,7 +90,7 @@ class Preview:
             steps = self.config.get("steps") or Steps()
             while self.__untold:
                 steps.tell(*self.__untold.pop(0))
-            with warnings_told_to(lambda text: steps.tell("warning", message=text)):
+            with warnings_told_in(steps, self.__warnings_told):
                 return steps.run("show", name, lambda: self.__make(name))
 
     def __make(self, name):
@@ -117,7 +119,8 @@ class Preview:
         self.config = self.__read_config()
         if self.config["encoding"] != self.__encoding:
             self.__cache, self.__encoding = FileCache(), self.config["encoding"]
-        return open_site(*self.__what_to_build(self.__pages), self.__cache.of_file)
+        with warnings_told_in(self.config.get("steps") or Steps(), self.__warnings_told):
+            return open_site(*self.__what_to_build(self.__pages), self.__cache.of_file)
 
     def __what_to_build(self, directory):
         """Gather what a build needs.
