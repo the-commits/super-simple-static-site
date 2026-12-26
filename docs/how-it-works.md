@@ -52,7 +52,8 @@ These can be changed, and are run in this order for a page:
 | `write` | The finished text of any file. The name is that of the file in the built site |
 
 Everything that shows a page follows from them. A title that is changed in `meta` is the same on the page, in lists, breadcrumbs, topics, the feed and the sitemap. A date from a hook
-is shown but never written in the page, and ssss doesn't fill in another one. What ssss writes in a page depends only on what the page itself says.
+is shown but never written in the page, and ssss doesn't fill in another one. The dates in the page itself decide what ssss writes there. Only if it has none, and a hook gives one, is `Date` not written, and
+`Updated` is written if the text has changed after the date of the hook.
 
 These can only be watched, since they follow from the ones above:
 

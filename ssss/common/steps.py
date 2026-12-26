@@ -54,6 +54,7 @@ class Steps:
         self.__listeners = _by_step(listeners, (EVERY_STEP, *CHANGED, *WATCHED), " isn't a step. Choose ")
         self.__clock = clock
         self.__seconds_inside = 0
+        self.__warnings = set()
 
     def changes(self, *steps) -> bool:
         """Tell if there is a hook for any of some steps.
@@ -129,6 +130,20 @@ class Steps:
         started = self.__clock()
         self.__call_listeners(Event(step, page, 0, message))
         self.__seconds_inside += self.__clock() - started
+
+    def warn(self, text):
+        """Tell those who listen about a warning, unless they have been told since the last ``forget_warnings``.
+
+        Args:
+            text: The warning.
+        """
+        if text not in self.__warnings:
+            self.__warnings.add(text)
+            self.tell("warning", message=text)
+
+    def forget_warnings(self):
+        """Tell every warning again, since the site is built again or something has changed."""
+        self.__warnings.clear()
 
     def __changed(self, step, page, value):
         """Let the hooks of a step change its value.

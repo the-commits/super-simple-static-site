@@ -206,10 +206,19 @@ class LostText(Hooked):
                     self.assertIn(shown, built["one.html"])
                     self.assertIn(before + "Hello\n", built["one.md"])
 
+    def test_a_hook_that_changes_nothing_changes_nothing(self):
+        self.settings(agent_ready=True)
+        for separator in ("\u2028", "\x0c", "\x85", "\x0b"):
+            self.page("one.md", "Title: a" + separator + "b\n\nHello {{ 1 + 1 }}\n")
+            without = self.built_with()
+            self.assertEqual(self.built_with(("markdown", lambda text, page: text))["one.html"], without["one.html"])
+            self.assertEqual(without["one.html"].count("<p>"), 1, repr(separator))
+
     def test_a_layout_needs_what_ssss_gives_it(self):
-        for name in ("content", "page_url", "breadcrumbs"):
-            with self.assertRaisesRegex(ValueError, "a hook for layout has taken away " + name):
-                self.built_with(("layout", lambda page, _: {key: page[key] for key in page if key != name}))
+        for name, kind in (("content", "str"), ("page_url", "str"), ("breadcrumbs", "list")):
+            for hook in (lambda page, _: {key: page[key] for key in page if key != name}, lambda page, _: page | {name: None}):
+                with self.assertRaisesRegex(ValueError, "a hook for layout must keep " + name + ", as " + kind):
+                    self.built_with(("layout", hook))
 
 
 class Watched(Hooked):
@@ -285,6 +294,27 @@ class Told(Hooked):
                 preview.show(name)
             self.assertEqual(len(self.messages("warning")), 1, self.messages("warning"))
             preview.forget()
+
+    def test_a_warning_about_the_settings_is_told_once_until_something_changes(self):
+        self.settings(foo=1)
+        self.addCleanup(setattr, sys, "argv", sys.argv)
+        sys.argv = ["ssss"]
+        application, temporary = Application(self.steps), tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        preview = Preview(application.read_config_again, temporary.name)
+        for _ in range(2):
+            preview.show("index.html")
+            preview.show("rss.xml")
+            self.assertEqual(len(self.messages("warning")), 1, self.messages("warning"))
+            self.told.clear()
+            preview.forget()
+
+    def test_a_warning_is_told_again_in_the_next_build(self):
+        self.page("tea.md", "One")
+        self.page("tea.html", "Two")
+        for times in (1, 2):
+            build(Settings(self.read_config() | {"steps": self.steps}))
+            self.assertEqual(len(self.messages("warning")), times)
 
     def test_a_warning_reaches_the_terminal_of_a_program_that_has_not_chosen_where_to_log(self):
         self.page("tea.md", "One")

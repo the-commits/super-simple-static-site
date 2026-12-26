@@ -158,18 +158,18 @@ class TopicRule(_PageRule):
 
 
 def _refuse_missing(needed, page):
-    """Stop if a hook has taken away something that every layout can count on.
+    """Stop if a hook has taken away something that every layout can count on, or made something else of it.
 
     Args:
         needed: What must be there, by name.
         page: What the layout gets.
 
     Raises:
-        ValueError: If something is missing.
+        ValueError: If something is missing, or is of another type.
     """
-    missing = [name for name in needed if name not in page]
-    if missing:
-        raise ValueError("a hook for layout has taken away " + ", ".join(missing) + ". Change it instead")
+    for name, value in needed.items():
+        if not isinstance(page.get(name), type(value)):
+            raise ValueError("a hook for layout must keep " + name + ", as " + type(value).__name__)
 
 
 def _without(taken, offered) -> dict:

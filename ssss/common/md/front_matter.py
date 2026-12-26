@@ -125,7 +125,7 @@ def header_and_body(text) -> tuple[str, str]:
         >>> header_and_body("Title: Tea\n\nHello\n"), header_and_body("Hello\n")
         (('Title: Tea\n\n', 'Hello\n'), ('', 'Hello\n'))
     """
-    lines = text.splitlines(keepends=True)
+    lines = list(io.StringIO(text, newline=""))
     length = _length_of_header([line.rstrip("\r\n") for line in lines])
     return "".join(lines[:length]), "".join(lines[length:])
 
