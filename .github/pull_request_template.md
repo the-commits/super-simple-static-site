@@ -14,6 +14,6 @@
 ## Checklist
 
 - [ ] `poetry run flake8` passes with zero errors
-- [ ] `poetry run pytest --cov=ssss` passes with 100% coverage
+- [ ] `poetry run pytest -n auto --cov=ssss` passes with 100% coverage
 - [ ] The change follows the rules in `CONTRIBUTING.md`
 - [ ] Tests clean up any files or directories they create

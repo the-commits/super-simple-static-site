@@ -45,7 +45,7 @@ documentation too, for those who upgrade. Remove the lines after the next stable
 
 ```bash
 # Full test suite with coverage
-poetry run pytest --cov=ssss
+poetry run pytest -n auto --cov=ssss
 
 # Single test function
 poetry run pytest tests/test_ssss.py::test_ssss_no_args
