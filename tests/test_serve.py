@@ -304,9 +304,11 @@ class Changes(Served):
 
     def test_a_mistake_in_the_first_plugin_can_be_corrected(self):
         plugin = self.root / "plugins/mine.py"
-        plugin.parent.mkdir()
-        plugin.write_text("def plugin(add, settings): add.nothing()\n")
         listener = self.listen()
+        plugin.parent.mkdir()
+        listener.frame()
+        plugin.write_text("def plugin(add, settings): add.nothing()\n")
+        listener.frame()
         self.settings(plugins={"production": {"mine": None}})
         listener.frame()
         status, _, body = self.ask("/tea.html")
