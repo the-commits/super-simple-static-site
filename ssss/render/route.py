@@ -4,6 +4,7 @@
 """Where pages are published: at their place in the source, except for the blog, which can have an address of its own."""
 
 import re
+from functools import lru_cache
 from pathlib import PurePosixPath
 
 from ssss.common.application.variables import application_default_blog_directory, application_default_blog_url
@@ -92,8 +93,9 @@ def _path(url) -> PurePosixPath:
     return path
 
 
+@lru_cache(maxsize=None)
 def _moved(name, origin, destination) -> str:
-    """Move a path from one directory to another.
+    """Move a path from one directory to another. The answers are remembered, since each page is asked for many times.
 
     Args:
         name: The path.

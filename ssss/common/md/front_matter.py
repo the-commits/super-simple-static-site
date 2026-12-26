@@ -10,6 +10,7 @@ ends, also here, so that ssss never disagrees with it about what is text.
 import io
 import re
 from contextlib import suppress
+from functools import lru_cache
 
 import yaml
 
@@ -54,7 +55,20 @@ def yes_or_no(written) -> bool | None:
         >>> yes_or_no("Yes"), yes_or_no("off"), yes_or_no("2026-03-07"), yes_or_no(None)
         (True, False, None, None)
     """
-    value = yaml_value(written)
+    return _read_yes_or_no(written) if isinstance(written, str) else written if isinstance(written, bool) else None
+
+
+@lru_cache(maxsize=None)
+def _read_yes_or_no(text) -> bool | None:
+    """Read a text as yes or no. The answers are remembered, since YAML is slow and most pages say the same.
+
+    Args:
+        text: The text.
+
+    Returns:
+        True or False, or ``None`` if it is something else.
+    """
+    value = yaml_value(text)
     return value if isinstance(value, bool) else None
 
 
