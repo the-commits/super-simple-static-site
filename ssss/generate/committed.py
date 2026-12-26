@@ -4,13 +4,16 @@
 import io
 import os
 import subprocess
+from collections import Counter
 from collections.abc import Iterator
 from functools import cached_property
 from uuid import uuid4
 
-from ssss.common.md import without_byte_order_mark
+from ssss.common.md import meta_of, parse_date, without_byte_order_mark
+from ssss.render import Visible
 
-A_FILE = b":100"
+OLD, NEW = 0, 1
+A_FILE = b"100"
 SET_BY_GIT_IN_HOOKS = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_PREFIX")
 
 
@@ -25,18 +28,21 @@ class Committed:
         return self.__changed.get(name)
 
     def before_last_commit(self) -> dict[str, str]:
-        return self.__pages_before("HEAD^", "HEAD")
+        commits = "HEAD^", "HEAD"
+        removed = _only_visible(self.__pages("D", OLD, *commits))
+        added = _only_visible(self.__pages("A", NEW, *commits)) if removed else {}
+        return _before_new_name(removed, added) | self.__pages("M", OLD, *commits)
 
     def last_moment(self) -> str:
         return "".join(self.__git("rev-list", "-1", "--format=%cI", "HEAD", "--").decode().split()[-1:])
 
     @cached_property
     def __changed(self):
-        return self.__pages_before("HEAD")
+        return self.__pages("M", OLD, "HEAD")
 
-    def __pages_before(self, *commits) -> dict[str, str]:
+    def __pages(self, kind, side, *commits) -> dict[str, str]:
         here = self.__git("rev-parse", "--show-prefix").rstrip(b"\n")
-        blobs = {path: blob for path, blob in self.__changed_files(*commits)
+        blobs = {path: blob for path, blob in self.__files(kind, side, *commits)
                  if b"\n" not in path and self.__is_page(os.fsdecode(path[len(here):]))}
         if not blobs:
             return {}
@@ -47,10 +53,11 @@ class Committed:
         return {os.fsdecode(path[len(here):]): self.__text(found[path.lstrip(b" \t")])
                 for path in blobs if path.lstrip(b" \t") in found}
 
-    def __changed_files(self, *commits) -> Iterator[tuple[bytes, bytes]]:
-        listed = self.__git("-c", "diff.relative=false", "diff", "--raw", "--no-abbrev", "--no-renames", "--diff-filter=M",
-                            "-z", *commits, "--", ".").split(b"\0")
-        return ((path, about.split()[2]) for about, path in zip(listed[::2], listed[1::2]) if about.startswith(A_FILE))
+    def __files(self, kind, side, *commits) -> Iterator[tuple[bytes, bytes]]:
+        listed = self.__git("-c", "diff.relative=false", "diff", "--raw", "--no-abbrev", "--no-renames",
+                            "--diff-filter=" + kind, "-z", *commits, "--", ".").split(b"\0")
+        described = ((path, about[1:].split()) for about, path in zip(listed[::2], listed[1::2]))
+        return ((path, about[2 + side]) for path, about in described if about[side].startswith(A_FILE))
 
     def __text(self, page) -> str:
         return without_byte_order_mark(io.StringIO(page.decode(self.__encoding, "replace"), newline=None).read())
@@ -61,6 +68,21 @@ class Committed:
                                   capture_output=True, env=_environment(), input=asked).stdout
         except (OSError, subprocess.CalledProcessError):
             return b""
+
+
+def _only_visible(pages) -> dict[str, str]:
+    return {name: page for name, page in pages.items() if Visible().is_satisfied_by(name)}
+
+
+def _before_new_name(removed, added) -> dict[str, str]:
+    old, new = _only_ones_by_date(removed), _only_ones_by_date(added)
+    return {new[date]: removed[old[date]] for date in old.keys() & new.keys()}
+
+
+def _only_ones_by_date(pages) -> dict[str, str]:
+    dates = {name: meta_of(page).get("date") for name, page in pages.items()}
+    count = Counter(dates.values())
+    return {date: name for name, date in dates.items() if count[date] == 1 and parse_date(date)}
 
 
 def _environment() -> dict:
