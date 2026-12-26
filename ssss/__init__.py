@@ -19,7 +19,7 @@ import logging
 import sys
 
 from ssss.common.application import application_name
-from ssss.common.io import WarningCounter
+from ssss.common.io import EachWarningOnce, WarningCounter
 from ssss.configuration import application
 from ssss.generate import site
 from ssss.generate.older_dates import convert_dates
@@ -39,6 +39,8 @@ def main():
             program, see ``read_arguments``, and so can ``--strict``, see ``_judge``.
     """
     logging.basicConfig(format="%(message)s")
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(EachWarningOnce())
     logging.getLogger(application_name()).setLevel(logging.INFO)
     warnings = WarningCounter()
     logging.getLogger(application_name()).addHandler(warnings)
