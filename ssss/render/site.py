@@ -9,6 +9,7 @@ from functools import cached_property
 
 from ssss.common.application.variables import application_default_blog_directory, shared_static_files
 from ssss.render.blog import Blog
+from ssss.render.cache import read_again
 from ssss.render.dates import AutomaticDates
 from ssss.render.engine import errors_that_name
 from ssss.render.links import is_linked, stylesheets_linked_from_build
@@ -40,12 +41,13 @@ class Site:
         route: The ``Route`` that decides where pages are published.
         agent_ready: Whether pages get Markdown copies.
         dates: The ``AutomaticDates``, which also knows the dates that are new.
+        remember: The function that keeps what is read from files, or reads them each time.
         converter: The ``Converter`` from Markdown to HTML.
         output: The ``Output`` that files are written with.
         blog: The ``Blog``, with posts and topics.
     """
 
-    def __init__(self, config, engine, dates=None):
+    def __init__(self, config, engine, dates=None, remember=read_again):
         """Prepare a site. No page is read yet.
 
         Args:
@@ -54,6 +56,8 @@ class Site:
                 ones for binary and other files.
             engine: The ``Engine`` that finds the source files and reads the templates.
             dates: The ``AutomaticDates``. Without it, only a page that says ``yes`` gets dates.
+            remember: A function that is used as ``FileCache.of_file``. Give the one from a cache if several sites are made of
+                the same source, one after the other, with the same encoding.
         """
         self.searchpath = config["searchpath"]
         self.encoding = config["encoding"]
@@ -61,7 +65,8 @@ class Site:
         self.route = config["route"]
         self.agent_ready = config["agent_ready"]
         self.dates = dates or AutomaticDates()
-        self.converter = Converter()
+        self.remember = remember
+        self.converter = Converter(remember)
         self.output = Output(config["outpath"], self.encoding)
         self.blog = Blog(self.__list_posts, os.path.isdir(self.path(application_default_blog_directory())), self.route)
         self.__meta = {}

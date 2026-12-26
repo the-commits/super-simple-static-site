@@ -16,6 +16,7 @@ from ssss.common.application.variables import (
     shared_directory,
 )
 from ssss.common.md import converter, header_and_body, read_text
+from ssss.render.cache import read_again
 from ssss.render.engine import JinjaEngine
 from ssss.render.heading import heading_text
 
@@ -73,8 +74,14 @@ class Converter:
     itself needs it.
     """
 
-    def __init__(self):
-        """Start without any pages."""
+    def __init__(self, remember=read_again):
+        """Start without any pages.
+
+        Args:
+            remember: A function that is used as ``FileCache.of_file``. With one from a cache, a heading isn't searched for
+                again until its page changes.
+        """
+        self.__remember = remember
         self.__converted = {}
         self.__headings = {}
 
@@ -92,7 +99,7 @@ class Converter:
         """
         path = str(path)
         if path not in self.__headings:
-            self.__headings[path] = self.__heading_that_fits(path, encoding)
+            self.__headings[path] = self.__remember("heading", path, lambda: self.__heading_that_fits(path, encoding))
         return self.__headings[path]
 
     def __heading_that_fits(self, path, encoding):
