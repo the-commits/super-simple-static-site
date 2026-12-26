@@ -1,13 +1,26 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
+
+
+@lru_cache(maxsize=None)
+def new_site(*flags):
+    directory = tempfile.TemporaryDirectory()
+    run_ssss(directory.name, *flags).check_returncode()
+    return directory
+
+
+def run_ssss(directory, *args):
+    return subprocess.run([sys.executable, "-m", "ssss", *args], cwd=directory, capture_output=True, text=True)
 
 
 class Scaffolded(unittest.TestCase):
@@ -17,11 +30,11 @@ class Scaffolded(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.ssss(*self.SCAFFOLD)
+        shutil.copytree(new_site(*self.SCAFFOLD).name, self.root, dirs_exist_ok=True)
         self.settings(site={"url": "https://example.com", "title": "It's: \"mine\""}, dates={})
 
     def ssss(self, *args):
-        return subprocess.run([sys.executable, "-m", "ssss", *args], cwd=self.root, capture_output=True, text=True)
+        return run_ssss(self.root, *args)
 
     def settings(self, site=None, **top):
         path = self.root / "ssss.yml"

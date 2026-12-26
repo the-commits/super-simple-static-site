@@ -24,6 +24,7 @@ commitizen = "^4.13.9"
 pre-commit = "^4.5.1"
 flake8 = "^7.3.0"
 lightningcss = "^0.3.2"
+pytest-xdist = ">=3.8,<4"
 
 [tool.poetry.group.browsers]
 optional = true
