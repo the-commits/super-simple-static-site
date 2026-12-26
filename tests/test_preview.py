@@ -4,6 +4,7 @@
 import gc
 import os
 import random
+import re
 import shutil
 import sys
 import tempfile
@@ -11,6 +12,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from PIL import Image
 from scaffolded import Scaffolded
 
 from ssss.common.application import application_default_config_data
@@ -56,6 +58,22 @@ class SameAsABuild(Previewed):
         self.page("photo.png", "not really")
         self.page("own.txt", "{{ site.title }}")
         self.assert_same_as_a_build()
+
+    def test_smaller_copies_of_images(self):
+        self.settings(images={"sizes": [40, 80], "lazy": True})
+        for name in ("a.png", "blog/b.png"):
+            Image.effect_noise((99, 60), 90 + len(name)).save(self.root / "site/source" / name)
+        self.page("blog/tea.md", "Title: Tea\nDate: 2026-01-02\n\n![x](/a.png) ![x](b.png)\n")
+        self.assert_same_as_a_build()
+
+    def test_a_copy_is_there_when_its_page_was_shown(self):
+        self.settings(images={"sizes": [40]})
+        Image.effect_noise((99, 60), 90).save(self.root / "site/source/a.png")
+        self.page("a.md", "![x](/a.png)\n")
+        name = re.search(rb"resized/\S+", self.preview.show("a.html")).group().decode("utf-8")
+        self.assertTrue(self.preview.show(name).startswith(b"\x89PNG"))
+        self.assertFalse((self.shown / "whole").exists())
+        self.assertIsNone(self.preview.show("resized/missing.png"))
 
     def test_with_every_choice_that_moves_or_adds_files(self):
         self.settings(clean_urls=True, agent_ready=True, encoding="latin-1", site={"blog_url": "/news/all"})

@@ -16,6 +16,7 @@ from ssss.generate.site import bake, open_site
 from ssss.generate.special_files import is_special
 from ssss.render import OutputName
 from ssss.render.cache import FileCache
+from ssss.render.images import DIRECTORY as RESIZED
 
 
 class Preview:
@@ -103,7 +104,9 @@ class Preview:
         """
         if self.__site.render_one(name):
             return (self.__pages / name).read_bytes()
-        if is_special(name) or self.config.get("more_files"):
+        if name.startswith(RESIZED) and (self.__pages / name).is_file():
+            return (self.__pages / name).read_bytes()
+        if is_special(name) or name.startswith(RESIZED) or self.config.get("more_files"):
             return self.__from_whole_build(name)
         return self.__copy_of_page(name)
 
@@ -137,7 +140,9 @@ class Preview:
         return config, committed, moving_dates(config, config["automatic_dates"]).changes, self.__now
 
     def __from_whole_build(self, name):
-        """Find a special file, or one from a plugin, in a whole build, which is made the first time.
+        """Find a file that needs every page in a whole build, which is made the first time.
+
+        It is a special file, one from a plugin, or a smaller copy of an image on a page that hasn't been shown lately.
 
         Args:
             name: The path of the file.

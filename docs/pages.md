@@ -23,9 +23,22 @@ To let a page with many images open faster, add this to `ssss.yml`:
 ```yaml
 images:
   lazy: yes
+  sizes: yes
 ```
 
-- **All images but the first wait** until the reader comes near them. The first one is loaded at once, since it is often seen when the page opens.
+**`lazy` lets images wait until they are seen.** All but the first one on a page are loaded when the reader comes near them. The first one is loaded at once, since it is often
+seen when the page opens.
+
+**`sizes` makes smaller copies,** so that a phone doesn't load a photo that is made for a large screen. The browser chooses.
+
+- It needs one more library. Install `ssss[images]` instead of `ssss`, or run `uvx 'ssss[images]'`.
+- The copies are 480, 960 and 1600 pixels wide. Choose others with `sizes: [400, 800]`. An image is never made larger than it is.
+- Copies are made of JPEG, PNG and WebP files, but not of animated ones. They are written in `/resized/`, and don't tell where a photo was taken. The photo itself is published as it is.
+- The first build takes longer. After that the copies are kept in `~/.cache/ssss`, and those that haven't been used for 90 days are removed. On a build server, keep that directory
+  between builds if it takes too long.
+
+This is true for both:
+
 - **The page doesn't jump** when an image comes, since it says how large each one is. That works for PNG, JPEG, GIF and WebP
   files in your site, except for a PNG or WebP that is turned when it is shown.
 - **Only images written in Markdown are changed,** not those that you have written as HTML, and not those in layouts.

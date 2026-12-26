@@ -20,13 +20,14 @@ from ssss.common.application.variables import (
     application_special_files,
     application_starter_config_data,
 )
+from ssss.common.io import can_make_smaller_images
 from ssss.common.fs.directory import holds
 
 logger = logging.getLogger(__name__)
 
 SETTINGS = ("source", "output", "data", "encoding", "followlinks", "clean_urls", "dates", "agent_ready", "plugins",
             "images", "site")
-IMAGES = ("lazy",)
+IMAGES = ("lazy", "sizes")
 MORE_UNDER_SITE = ("content_signal", "icon", "icon_sizes", "image_height", "image_width", "locale", "me", "touch_icon")
 ALMOST_THE_SAME = 0.8
 TEXT_COUNTS_AS = {"followlinks": "yes", "clean_urls": "no", "agent_ready": "no", "seo": "yes"}
@@ -140,19 +141,36 @@ def refuse_unusable_dates(chosen):
 
 
 def refuse_unusable_images(chosen):
-    """Refuse ``images`` with an unknown name, or with something else than yes or no.
+    """Refuse ``images`` with an unknown name, or with something that can't be used.
 
     Args:
         chosen: The setting. It may be empty.
 
     Raises:
-        ValueError: If something can't be used.
+        ValueError: If something can't be used, or if ``sizes`` needs a library that isn't installed.
     """
-    for name, value in chosen.items():
+    for name in chosen:
         if name not in IMAGES:
             raise ValueError("images: " + str(name) + " isn't known. Choose " + " or ".join(IMAGES))
-        if not isinstance(value, bool | None):
-            raise ValueError("images: " + name + " must be yes or no, without quotes, not " + str(value))
+    lazy, sizes = chosen.get("lazy"), chosen.get("sizes")
+    if not isinstance(lazy, bool | None):
+        raise ValueError("images: lazy must be yes or no, without quotes, not " + str(lazy))
+    if not isinstance(sizes, bool | None) and not _are_widths(sizes):
+        raise ValueError("images: sizes must be yes, no, or widths in pixels, such as [480, 960], not " + str(sizes))
+    if sizes and not can_make_smaller_images():
+        raise ValueError("images: sizes needs Pillow. Install ssss[images] instead of ssss, or write uvx 'ssss[images]'")
+
+
+def _are_widths(sizes) -> bool:
+    """Tell if something is a list of widths.
+
+    Args:
+        sizes: What is written.
+
+    Returns:
+        True if it is a list with whole numbers from 1. It may be empty.
+    """
+    return isinstance(sizes, list) and all(type(width) is int and width > 0 for width in sizes)
 
 
 def refuse_missing_source(searchpath):

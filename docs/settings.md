@@ -27,7 +27,7 @@ site:
 | `dates` | off | Which [dates](dates.md#automatic-dates) ssss writes in the posts: `published` and `updated`, with `yes` or `no` for each |
 | `agent_ready` | `no` | `yes` adds [files for AI agents](agent-ready.md) to every build, as `--agent-ready` does for one (beta) |
 | `plugins` | none | [Plugins](plugins.md) that add to the site or change how it is built (beta) |
-| `images` | off | `lazy: yes` lets [images](pages.md#images) wait until they are seen |
+| `images` | off | `lazy: yes` lets [images](pages.md#images) wait until they are seen, and `sizes: yes` makes smaller copies of them |
 | `site` | | See below |
 
 ssss warns about any other name, such as `folowlinks`, since it does nothing. A name that starts with `x-` gives no warning: it is

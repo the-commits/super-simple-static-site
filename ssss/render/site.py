@@ -8,13 +8,14 @@ import os
 from functools import cached_property
 
 from ssss.common.application.variables import application_default_blog_directory, shared_static_files
-from ssss.common.md import LazyImages
+from ssss.common.fs.kept import KeptFiles, directory_for_kept_files
+from ssss.common.md import DescribedImages
 from ssss.common.steps import Steps
 from ssss.render.blog import Blog
 from ssss.render.cache import read_again
 from ssss.render.dates import AutomaticDates
 from ssss.render.engine import errors_that_name
-from ssss.render.images import ImageFiles
+from ssss.render.images import ImageFiles, SmallerCopies
 from ssss.render.links import is_linked, stylesheets_linked_from_build
 from ssss.render.listing import posts
 from ssss.render.output import Output
@@ -78,10 +79,9 @@ class Site:
         self.functions = config.get("functions", {})
         self.filters = config.get("filters", {})
         self.extensions = config.get("markdown", ())
-        files = ImageFiles(self.route, lambda built: self.__built_from_files.get(built), self.reader)
-        images = LazyImages(files.size_of) if config.get("images", {}).get("lazy") else None
-        self.converter = Converter(self.reader, self.extensions, config.get("in_markdown"), images)
         self.output = Output(config["outpath"], self.encoding, self.steps)
+        images = self.__describe_images(**config["images"]) if config.get("images") else None
+        self.converter = Converter(self.reader, self.extensions, config.get("in_markdown"), images)
         has_a_blog = os.path.isdir(self.path(application_default_blog_directory()))
         self.blog = Blog(self.__list_posts, has_a_blog, self.route, self.steps)
         config.get("lent", {}).update(self.blog.helpers | {"source": self.searchpath})
@@ -90,6 +90,21 @@ class Site:
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__topic_rule = TopicRule()
         self.__engine = engine
+
+    def __describe_images(self, lazy, sizes) -> DescribedImages:
+        """Prepare to tell browsers about the images in pages.
+
+        Args:
+            lazy: Whether browsers are to wait with images that aren't seen yet.
+            sizes: The widths of the smaller copies. Empty for no copies.
+
+        Returns:
+            The extension to Markdown that does it.
+        """
+        kept = KeptFiles(directory_for_kept_files() / "images")
+        copies = SmallerCopies(sizes, kept, self.path, self.output, self.steps)
+        files = ImageFiles(self.route, lambda built: self.__built_from_files.get(built), self.reader, copies.make)
+        return DescribedImages(files, lazy)
 
     @cached_property
     def names(self):

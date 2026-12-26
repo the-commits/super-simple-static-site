@@ -151,7 +151,7 @@ class Converter:
             extensions: More extensions to Markdown, from ``page_extension``.
             in_markdown: A function that calls the one it gets, which converts a page, and raises ``ValueError`` if an
                 extension has a mistake. It must be there if there are extensions.
-            images: The ``LazyImages``, if images are to be described for browsers.
+            images: The ``DescribedImages``, if images are to be described for browsers.
         """
         self.__extensions = extensions
         self.__in_markdown = in_markdown

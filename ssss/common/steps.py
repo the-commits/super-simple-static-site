@@ -9,8 +9,8 @@ from copy import deepcopy
 from typing import NamedTuple
 
 CHANGED = ("settings", "read", "meta", "markdown", "html", "layout", "write")
-WATCHED = ("build", "posts", "topics", "breadcrumbs", "copy", "sitemap", "feed", "llms", "robots", "agent_files", "files",
-           "dates", "warning", "change", "show", "reload")
+WATCHED = ("build", "posts", "topics", "breadcrumbs", "copy", "resize", "sitemap", "feed", "llms", "robots", "agent_files",
+           "files", "dates", "warning", "change", "show", "reload")
 EVERY_STEP = "*"
 
 

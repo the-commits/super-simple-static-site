@@ -185,7 +185,8 @@ class Lazy(Scaffolded):
 
     def test_mistakes_in_the_settings_are_refused(self):
         for images, told in ((True, "images must hold names and values"), ({"lazy": "yes"}, "images: lazy must be yes or no"),
-                             ({"lasy": True}, "images: lasy isn't known. Choose lazy"), (["lazy"], "images must hold")):
+                             ({"lasy": True}, "images: lasy isn't known. Choose lazy or sizes"),
+                             (["lazy"], "images must hold")):
             self.settings(images=images)
             result = self.ssss()
             self.assertEqual((result.returncode, told in result.stdout), (1, True), result.stdout)
