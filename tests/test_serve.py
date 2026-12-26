@@ -5,6 +5,7 @@ import base64
 import http.client
 import os
 import re
+import shutil
 import signal
 import socket
 import struct
@@ -58,6 +59,13 @@ class Watching(unittest.TestCase):
     def test_what_a_build_writes_is_no_change(self):
         self.write("built/index.html", "")
         self.assertEqual([self.watcher.changes() for _ in range(3)], [set()] * 3)
+
+    def test_a_new_directory_is_a_change_but_not_what_its_time_says(self):
+        (self.root / "notes").mkdir()
+        self.watcher.changes()
+        self.assertEqual(self.watcher.changes(), {str(self.root / "notes")})
+        (self.root / "notes/.page.md.swp").write_text("An editor saves in this way", encoding="utf-8")
+        self.assertEqual([self.watcher.changes() for _ in range(2)], [set()] * 2)
 
     def test_a_link_to_nowhere_and_a_missing_directory_are_no_mistakes(self):
         (self.root / "link.md").symlink_to("nowhere.md")
@@ -268,6 +276,16 @@ class Changes(Served):
     def test_one_who_missed_a_change_is_told_at_once(self):
         self.assertEqual(self.listen("older").frame()[1].split()[0], "reload")
 
+    def test_a_commit_is_told_since_it_can_change_dates(self):
+        self.stop()
+        git = ["git", "-c", "user.name=Someone", "-c", "user.email=someone@example.com", "-c", "commit.gpgsign=false"]
+        subprocess.run([*git, "init", "-q"], cwd=self.root, check=True)
+        self.start()
+        listener = self.listen()
+        for command in (["add", "-A"], ["commit", "-q", "-m", "Tea"]):
+            subprocess.run([*git, *command], cwd=self.root, check=True, capture_output=True)
+        self.assertTrue(listener.frame()[1].startswith("reload"))
+
     def test_a_mistake_is_shown_until_it_is_corrected(self):
         for file, wrong in (("site/source/tea.md", "# Tea\n\n{{ 1 / 0 }} <b>\n"), ("ssss.yml", "site: [\n")):
             path = self.root / file
@@ -347,6 +365,16 @@ class Program(Served):
         result = self.ssss("--serve", str(self.port))
         self.assertEqual(result.returncode, 1)
         self.assertIn("--serve " + str(self.port + 1), result.stdout)
+
+    def test_it_makes_no_directories_in_the_site(self):
+        self.stop()
+        shutil.rmtree(self.root / "site/source/blog")
+        shutil.rmtree(self.root / "site/build", ignore_errors=True)
+        before = set(self.root.rglob("*"))
+        self.start()
+        self.body("/")
+        self.body("/sitemap.xml")
+        self.assertEqual(set(self.root.rglob("*")), before)
 
     def test_a_suggested_port_can_be_used(self):
         self.assertEqual([another_port(port) for port in (8000, 65534, 65535, 80, 1023)], [8001, 65535, 8000, 8000, 8000])

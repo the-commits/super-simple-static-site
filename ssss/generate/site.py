@@ -38,7 +38,7 @@ def build(config):
     warn_about_forgotten_updates(config, committed, site, moving.entries)
 
 
-def bake(config, committed, moving) -> Site:
+def bake(config, committed, moving, now=None) -> Site:
     """Empty the output, render the pages and write the special files. Nothing is written in the source.
 
     Args:
@@ -46,6 +46,7 @@ def bake(config, committed, moving) -> Site:
         committed: The ``Committed`` for the source directory, which shows if a page has changed.
         moving: Dates from the older file that aren't written in the pages yet, a ``Change`` by ``Date`` or ``Updated`` for
             each source file. The pages are rendered as if they were.
+        now: The moment that new dates get, with a time zone. The current one if it is left out.
 
     Returns:
         The rendered ``Site``. It knows which dates are new.
@@ -55,19 +56,20 @@ def bake(config, committed, moving) -> Site:
         OSError: If a file can't be read or written, or a template is missing.
     """
     empty_output(config["outpath"], config["searchpath"])
-    site = open_site(config, committed, moving)
+    site = open_site(config, committed, moving, now)
     site.render()
     SpecialFiles(config, site.output.copies, site.meta_of_built).write()
     return site
 
 
-def open_site(config, committed, moving, remember=read_again) -> Site:
+def open_site(config, committed, moving, now=None, remember=read_again) -> Site:
     """Prepare a site. No page is read or written yet.
 
     Args:
         config: The settings, see ``build_config``.
         committed: The ``Committed`` for the source directory.
         moving: Dates from the older file, as in ``bake``.
+        now: The moment that new dates get, as in ``bake``.
         remember: A function that is used as ``FileCache.of_file``.
 
     Returns:
@@ -79,5 +81,5 @@ def open_site(config, committed, moving, remember=read_again) -> Site:
         followlinks=config["followlinks"],
         variables=config["env_globals"],
     )
-    dates = AutomaticDates(config["automatic_dates"], committed.before_change, moving=moving)
+    dates = AutomaticDates(config["automatic_dates"], committed.before_change, now, moving)
     return Site(config, engine, dates, remember)

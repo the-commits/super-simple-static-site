@@ -3,8 +3,10 @@
 
 import os
 import random
+import shutil
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 
 from scaffolded import Scaffolded
@@ -63,6 +65,22 @@ class SameAsABuild(Previewed):
         self.assertIsNone(self.preview.show("public/index.html"))
         self.assertIsNotNone(self.preview.show("index.html"))
 
+    def test_without_a_blog(self):
+        shutil.rmtree(self.root / "site/source/blog")
+        self.page("index.md", "{% for p in posts('blog') %}{{ p.title }}{% endfor %}Nothing yet")
+        shown = {name: self.preview.show(name) for name in ("index.html", "rss.xml", "sitemap.xml")}
+        self.assertFalse((self.root / "site/source/blog").exists())
+        self.assertIn(b"Nothing yet", shown["index.html"])
+        self.assert_same_as_a_build()
+
+    def test_a_page_that_another_file_replaces_has_no_copy(self):
+        self.settings(agent_ready=True, data=r".*\.(adoc|md)$")
+        self.page("tea.adoc", "# Hidden\n")
+        self.page("tea.html", "Shown")
+        self.assertIsNone(self.preview.show("tea.md"))
+        self.assertNotIn("tea.md", self.build(*self.FLAGS))
+        self.assert_same_as_a_build()
+
     def test_when_the_encoding_is_changed(self):
         self.page("blog/named.md", "Title: T\u00e9\n")
         self.page("blog/headed.md", "# T\u00e9\n")
@@ -97,6 +115,17 @@ class WhileSomeoneWrites(Previewed):
         for name in ("index.html", "blog/tea.html", "rss.xml"):
             self.assertIsNotNone(self.preview.show(name))
         self.assertEqual(self.files(), before)
+
+    def test_new_dates_are_the_same_everywhere_until_the_next_day(self):
+        moments = iter([datetime(2026, 3, 1, 23, 58).astimezone(), datetime(2026, 3, 1, 23, 59).astimezone(),
+                        datetime(2026, 3, 2, 0, 1).astimezone()])
+        self.settings(dates={"published": True})
+        self.page("_templates/blog.j2", "{{ date }}")
+        self.page("blog/tea.md", "Tea")
+        preview = Preview(self.read_config, self.shown, lambda: next(moments))
+        self.assertIn(b"2026-03-01 23:58", preview.show("blog/tea.html"))
+        self.assertIn(b"01 Mar 2026 23:58", preview.show("rss.xml"))
+        self.assertIn(b"2026-03-02 00:01", preview.show("blog/tea.html"))
 
     def test_only_what_is_asked_for_is_made(self):
         self.preview.show("index.html")

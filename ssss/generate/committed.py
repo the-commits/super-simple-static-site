@@ -13,6 +13,7 @@ import subprocess
 from collections import Counter
 from collections.abc import Iterator
 from functools import cached_property
+from pathlib import Path
 from uuid import uuid4
 
 from ssss.common.md import meta_of, parse_date, without_byte_order_mark
@@ -80,6 +81,15 @@ class Committed:
             The date and time with a time zone, in ISO form. Empty if there is no commit.
         """
         return "".join(self.__git("rev-list", "-1", "--format=%cI", "HEAD", "--").decode().split()[-1:])
+
+    def log(self) -> list[Path]:
+        """Find the file that git writes in when something is committed, or when another commit is checked out.
+
+        Returns:
+            The path of the file, alone in a list. It may not exist yet. Empty if the source directory isn't in a repository.
+        """
+        path = self.__git("rev-parse", "--git-path", "logs/HEAD").rstrip(b"\n")
+        return [Path(self.__directory, os.fsdecode(path))] if path else []
 
     @cached_property
     def __changed(self):

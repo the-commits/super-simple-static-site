@@ -4,6 +4,7 @@
 """Notice when files change, by comparing their times and sizes. It works in the same way on every system."""
 
 import os
+from stat import S_ISDIR
 
 
 class Watcher:
@@ -46,7 +47,8 @@ class Watcher:
         """Describe every file.
 
         Returns:
-            The times, size and identity of each file, by its path. Files that disappear meanwhile are left out.
+            The times, size and identity of each file, by its path. Files that disappear meanwhile are left out. Directories
+            are there too, but only to tell if they exist, since their times change whenever an editor saves in its own way.
         """
         places, left_out, followlinks = self.__places()
         left_out = {os.path.normpath(directory) for directory in left_out}
@@ -56,12 +58,13 @@ class Watcher:
                 state = os.stat(path)
             except OSError:
                 continue
-            found[path] = (state.st_mtime_ns, state.st_ctime_ns, state.st_size, state.st_ino)
+            is_directory = S_ISDIR(state.st_mode)
+            found[path] = () if is_directory else (state.st_mtime_ns, state.st_ctime_ns, state.st_size, state.st_ino)
         return found
 
 
 def _files(places, left_out, followlinks):
-    """List the files to look at.
+    """List the files and directories to look at.
 
     Args:
         places: Files and directories. Those that are missing have no files.
@@ -69,11 +72,12 @@ def _files(places, left_out, followlinks):
         followlinks: Whether links to directories are followed.
 
     Yields:
-        The path of each file, as text.
+        The path of each, as text.
     """
     for place in map(str, places):
         if not os.path.isdir(place):
             yield place
         for directory, below, files in os.walk(place, followlinks=followlinks):
             below[:] = [name for name in below if name[0] != "." and os.path.join(directory, name) not in left_out]
+            yield directory
             yield from (os.path.join(directory, name) for name in files if name[0] != ".")
