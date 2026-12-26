@@ -227,9 +227,8 @@ class Nearest(WithPlugins):
         self.assertIn("<p>b</p>", (self.root / "site/build/tea.html").read_text())
 
     def test_what_belongs_to_ssss_can_not_be_taken(self):
-        for name in ("content", "page_url", "breadcrumbs", "markdown_url", "site"):
-            self.adds("@add.function", "def " + name + "(): return 1")
-            self.assertIn(name + " always comes from ssss", self.refused())
+        self.adds("@add.function", "def content(): return 1")
+        self.assertIn("content always comes from ssss", self.refused())
         self.adds("@add.variables", "def variables(site): return {'site': 1}")
         self.assertIn("site always comes from ssss", self.refused())
 
@@ -281,7 +280,7 @@ class Finding(WithPlugins):
                            ("\nimport not_there_at_all\n", "(mine.py, line 2): it needs the module not_there_at_all"),
                            ("x = 1\n", "plugin mine has no function called plugin"),
                            ("plugin = 1\n", "plugin mine has no function called plugin"),
-                           ("def plugin():\n    pass\n", "plugin mine: TypeError"),
+                           ("def plugin():\n    pass\n", "plugin mine (mine.py, line 1): TypeError"),
                            ("def plugin(add, settings):\n    settings['tea']\n", "(mine.py, line 2): KeyError: 'tea'"),
                            ("def plugin(add, settings):\n    add.markdown('nothing')\n", "plugin mine (mine.py, line 2)"),
                            ("def plugin(add, settings):\n    add.markdown('toc', tea=1)\n", "plugin mine (mine.py, line 2)"),
@@ -350,6 +349,138 @@ class Finding(WithPlugins):
         self.settings(output="plugins")
         self.assertIn("plugins is emptied before every build, but holds the plugins", self.ssss().stdout)
         self.assertTrue((self.root / "plugins/gallery.py").exists())
+
+
+class Mistakes(WithPlugins):
+    def test_a_plugin_can_not_end_the_program(self):
+        for lines in (["import sys", "sys.exit()"], ["raise SystemExit(0)"]):
+            self.adds(*lines)
+            self.assertRegex(self.refused(), r"plugin mine \(mine.py, line \d\): SystemExit")
+        self.plugin("mine", "raise SystemExit(0)\n")
+        self.assertIn("plugin mine (mine.py, line 1): SystemExit", self.refused())
+        self.adds("@add.function", "def tea(): raise SystemExit(0)")
+        self.page("tea.md", "{{ tea() }}\n")
+        result = self.ssss()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("tea.md, line 1: plugin mine (mine.py, line 3): SystemExit", result.stdout)
+
+    def test_a_mistake_in_a_generator(self):
+        self.adds("@add.function", "def tea():", "    yield 'Green'", "    raise KeyError('milk')")
+        self.page("tea.md", "{% for kind in tea() %}{{ kind }}{% endfor %}\n")
+        self.assertIn("plugin mine (mine.py, line 5): KeyError: 'milk'", self.ssss().stdout)
+        self.adds("@add.function", "def tea(): yield from ('Green', 'Black')")
+        self.assertIn("GreenBlack", self.text(self.build(), "tea.html"))
+
+    def test_the_wrong_number_of_arguments(self):
+        self.plugin("mine", "\ndef plugin(): pass\n")
+        self.assertIn("plugin mine (mine.py, line 2): TypeError: plugin() takes 0", self.refused())
+        self.adds("@add.function", "def tea(kind): return kind")
+        self.page("tea.md", "{{ tea() }}\n")
+        self.assertRegex(self.ssss().stdout, r"plugin mine \(mine.py, line [23]\): TypeError: .*tea\(\) missing 1")
+        self.adds("import functools", "add.filter(functools.wraps(print)(functools.partial(int, 'x')))")
+        self.page("tea.md", "{{ 1 | print }}\n")
+        self.assertIn("tea.md, line 1: plugin mine: ", self.ssss().stdout)
+
+    def test_a_file_that_is_not_code(self):
+        self.plugin("mine", "a = 1\0\n")
+        self.assertRegex(self.refused(), r"plugin mine \(mine.py(, line \d)?\): .*null bytes")
+
+    def test_a_missing_file_is_not_something_to_install(self):
+        self.plugin("mine", "from .nothere import tea\n")
+        told = self.refused()
+        self.assertIn("plugin mine (mine.py, line 1): it needs nothere.py, which is missing", told)
+        self.assertNotIn("uvx", told)
+
+    def test_a_mistake_in_an_extension_to_markdown(self):
+        code = ("from markdown.extensions import Extension\nfrom markdown.preprocessors import Preprocessor\n\n"
+                "class Bad(Preprocessor):\n    def run(self, lines):\n"
+                "        return [{'Hi': 'Hi'}[line] for line in lines if line]\n\n"
+                "class Ours(Extension):\n    def extendMarkdown(self, md): md.preprocessors.register(Bad(md), 'bad', 1)\n\n"
+                "def plugin(add, settings): add.markdown(Ours())\n")
+        self.plugin("mine", code)
+        self.adds("add.markdown('toc')", name="other")
+        self.page("tea.md", "Title: Tea\n\nTea\n")
+        self.assertRegex(self.ssss().stdout, r"\.md: plugin mine \(mine.py, line 6\), in an extension to Markdown: KeyError")
+
+    def test_a_mistake_in_an_extension_that_comes_from_elsewhere(self):
+        self.adds("add.markdown('toc', slugify=lambda text, separator: {}[text])", "add.markdown('toc', slugify={}.get)",
+                  name="mine")
+        self.adds("add.markdown('nl2br')", "add.markdown('toc', slugify=dict)", name="other")
+        self.page("index.md", "# Tea\n")
+        self.assertRegex(self.ssss().stdout, r"\.md: plugin mine or plugin other, in an extension to Markdown: \w+Error")
+
+    def test_a_hook_that_gives_a_name_that_is_not_text(self):
+        self.adds("@add.hook('meta')", "def meta(meta, page): return meta | {5: 'x'}", hooks=True)
+        self.assertIn("plugin mine, in meta: it gave the name 5, which must be text", self.ssss().stdout)
+
+    def test_nothing_can_be_added_during_the_build(self):
+        for line in ("add.function(len)", "add.filter(len)", "add.files(len)", "add.variables(len)", "add.markdown('toc')",
+                     "add.event('html')(len)", "add.hook('html')(len)"):
+            self.adds("@add.function", "def tea():", "    " + line, hooks=True, events=True)
+            self.page("tea.md", "{{ tea() }}\n")
+            self.assertIn("(mine.py, line 4): nothing can be added when the site is being built", self.ssss().stdout)
+
+    def test_lists_can_not_be_asked_for_where_they_are_made(self):
+        self.page("blog/tea.md", "Date: 2026-01-02\n\n# Tea\n")
+        for step in ("read", "meta", "markdown", "html"):
+            self.adds("@add.hook('" + step + "')", "def change(value, page): add.posts('blog'); return value", hooks=True)
+            self.assertIn("line 3), in " + step + ": add.posts can't be used in a hook for " + step, self.ssss().stdout)
+        self.adds("@add.event('*')", "def listen(event): add.all_topics()", events=True)
+        self.assertIn("add.all_topics can't be used when a step is told", self.ssss().stdout)
+        self.adds("@add.hook('layout')", "def change(page, name): return page | {'title': str(len(add.posts('blog')))}",
+                  hooks=True)
+        self.assertIn("<title>2", self.text(self.build(), "blog/tea.html"))
+
+    def test_the_lists_of_the_site_can_not_be_changed(self):
+        self.page("blog/tea.md", "Title: Tea\nTopics: Drinks\n\nHi\n")
+        self.adds("@add.function", "def spoil(): add.all_topics().clear(); add.posts('blog').clear(); return 'Hi'")
+        page = self.shown("{{ spoil() }}{{ all_topics() | length }}{{ posts('blog') | length }}\n")
+        self.assertIn("<p>Hi12</p>", page)
+
+    def test_files_that_can_not_be_written(self):
+        for name in ("index.html/x", "a" * 300):
+            self.adds("@add.files", "def files(pages): return {'" + name + "': 'x'}")
+            self.assertRegex(self.ssss().stdout, "plugin mine: " + name + ": ")
+        for name in (".git/hooks/post-commit", "a/.GIT/x", "\\ud800"):
+            self.adds("@add.files", "def files(pages): return {'" + name + "': 'x'}")
+            self.assertRegex(self.ssss().stdout, "plugin mine: '.*' can't be a file in the site")
+
+    def test_files_have_the_encoding_of_the_site(self):
+        self.settings(encoding="latin-1")
+        self.adds("@add.files", "def files(pages): return {'tea.txt': 'Te\\u00e5', 'tea.bin': 'Te\\u00e5'.encode()}")
+        built = self.build()
+        self.assertEqual((built["tea.txt"], built["tea.bin"]), (b"Te\xe5", b"Te\xc3\xa5"))
+        self.adds("@add.files", "def files(pages): return {'tea.txt': '\\u20ac'}")
+        self.assertIn("plugin mine: tea.txt: ", self.ssss().stdout)
+
+    def test_a_stylesheet_of_ssss_is_kept(self):
+        self.page("_templates/default.j2", "{{ content }}")
+        self.page("_templates/blog.j2", "{{ content }}")
+        self.adds("@add.files", "def files(pages): return {'static/css/theme.css': 'mine'}")
+        result = self.ssss()
+        self.assertIn("static/css/theme.css is there already, and is kept", result.stdout + result.stderr)
+
+    def test_names_that_the_templates_read_are_refused(self):
+        for name in ("image", "me", "date", "language", "twitter", "author", "email", "page_topics", "page_heading", "topic"):
+            self.adds("@add.function", "def " + name + "(): return 'x'")
+            self.assertIn("plugin mine: ssss uses the name " + name + " for something else", self.refused())
+
+    def test_a_link_to_the_heading_itself_is_no_part_of_a_title(self):
+        self.adds("add.markdown('toc', permalink='#', permalink_class='own')")
+        self.settings(site={"breadcrumbs": True}, agent_ready=True)
+        self.page("blog/tea.md", "Date: 2026-01-02\n\n# Green [tea](/tea)\n\nHi\n")
+        built = self.build()
+        for name in ("blog/index.html", "blog/tea.html", "blog/tea.md", "rss.xml", "llms.txt"):
+            self.assertIn("Green tea", self.text(built, name), name)
+            self.assertNotIn("Green tea#", self.text(built, name), name)
+        self.adds("add.markdown('toc', anchorlink=True)")
+        self.assertIn("Green tea", self.text(self.build(), "llms.txt"))
+
+    def test_the_nearest_wins_in_the_feed_too(self):
+        self.settings(site={"tea": "Green"})
+        self.adds("@add.function", "def tea(): return 'Black'", "@add.variables", "def more(site): return {'year': 2026}")
+        self.page("_templates/rss.xml.j2", "<rss>{{ tea }} {{ year }} {{ posts | length }}</rss>")
+        self.assertEqual(self.text(self.build(), "rss.xml"), "<rss>Green 2026 1</rss>")
 
 
 class TheGuide(WithPlugins):

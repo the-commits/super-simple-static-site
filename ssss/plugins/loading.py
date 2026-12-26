@@ -33,4 +33,5 @@ def load_plugins(chosen, directory, serving) -> Offered:
         function, origin = find_plugin(name, directory)
         offers = Offers(offered, origin, chosen, only_watches)
         origin.guard(function)(offers, deepcopy(settings))
+        offers.close()
     return offered

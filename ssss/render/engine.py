@@ -12,8 +12,16 @@ from contextlib import contextmanager
 
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound, TemplateSyntaxError
 from jinja2.filters import FILTERS as DEFAULT_FILTERS
+from jinja2.meta import find_undeclared_variables
 
-from ssss.common.application.variables import application_default_encoding, application_default_followlinks, shared_directory
+from ssss.common.application.variables import (
+    application_default_encoding,
+    application_default_followlinks,
+    application_default_template_path,
+    read_shared_file,
+    shared_directory,
+    shared_files,
+)
 from ssss.common.md import iso_date, iso_moment, markdown_escape, readable_date
 from ssss.render.contract import Engine
 
@@ -30,6 +38,19 @@ def filter_names() -> set[str]:
         The names of those from Jinja and from ssss.
     """
     return {*DEFAULT_FILTERS, *FILTERS}
+
+
+def names_in_shared_templates() -> set[str]:
+    """List the names that the templates of ssss read.
+
+    Returns:
+        The names, such as ``image`` and ``posts``.
+    """
+    environment = Environment()
+    environment.filters.update(FILTERS)
+    templates = (environment.parse(read_shared_file(name)) for name in shared_files()
+                 if name.startswith(application_default_template_path()))
+    return set().union(*map(find_undeclared_variables, templates))
 
 
 @contextmanager

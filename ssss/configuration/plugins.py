@@ -6,9 +6,12 @@
 import logging
 import os
 from copy import deepcopy
+from functools import partial
 
 from ssss.common.fs.directory import holds
-from ssss.render import ALWAYS_FROM_SSSS, NAMES_IN_TEMPLATES, filter_names
+from ssss.common.application.variables import application_default_site
+from ssss.plugins import mistake_in_markdown
+from ssss.render import ALWAYS_FROM_SSSS, FUNCTIONS_OF_SSSS, filter_names, names_in_shared_templates
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +51,7 @@ def with_plugins(config, offered, directory) -> dict:
 
         - ``functions``, ``filters``: The functions and the filters, by name.
         - ``markdown``: The extensions to Markdown.
+        - ``markdown_mistake``: A function that takes an error from one of them, and gives one that names the plugin.
         - ``more_files``: Pairs of an ``Origin``, and a function that takes the pages and gives more files.
         - ``lent``: Where the site puts what plugins can use when the pages are made.
 
@@ -60,7 +64,9 @@ def with_plugins(config, offered, directory) -> dict:
     _tell_about_names(config, offered)
     return config | {
         "env_globals": offered.functions | config["env_globals"], "functions": offered.functions, "filters": offered.filters,
-        "markdown": tuple(offered.markdown), "more_files": offered.files, "lent": offered.lent,
+        "markdown": tuple(extension for _, extension in offered.markdown),
+        "markdown_mistake": partial(mistake_in_markdown, [origin for origin, _ in offered.markdown]),
+        "more_files": offered.files, "lent": offered.lent,
         "not_sources": (*config["not_sources"], directory)}
 
 
@@ -91,9 +97,10 @@ def _tell_about_names(config, offered):
     for (kind, name), origin in offered.origins.items():
         if kind == "functions":
             _refuse_names_of_ssss([name], origin)
+            _refuse_names_of_values(name, origin)
         if kind == "functions" and name in config["env_globals"]:
             logger.warning("%s: %s isn't used, since the settings have that name", origin, name)
-        elif name in (NAMES_IN_TEMPLATES if kind == "functions" else filter_names()):
+        elif name in (FUNCTIONS_OF_SSSS if kind == "functions" else filter_names()):
             logger.warning("%s: %s replaces the one in ssss", origin, name)
 
 
@@ -110,3 +117,17 @@ def _refuse_names_of_ssss(names, origin):
     for name in names:
         if name in ALWAYS_FROM_SSSS:
             raise ValueError(str(origin) + ": " + name + " always comes from ssss. Choose another name")
+
+
+def _refuse_names_of_values(name, origin):
+    """Refuse a function with the name of a value. Every page would get the function where a template asks for the value.
+
+    Args:
+        name: The name of the function.
+        origin: The ``Origin`` of the plugin.
+
+    Raises:
+        ValueError: If the name is one of those.
+    """
+    if name in (names_in_shared_templates() | {*application_default_site()}) - {*FUNCTIONS_OF_SSSS}:
+        raise ValueError(str(origin) + ": ssss uses the name " + name + " for something else. Choose another name")

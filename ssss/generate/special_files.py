@@ -11,6 +11,7 @@ import logging
 import re
 import shutil
 from html import unescape
+from functools import partial
 from pathlib import Path
 
 from ssss.common.application.variables import (
@@ -25,6 +26,7 @@ from ssss.generate.agents import AGENT_FILES, CATALOG, content_signal, generate_
 from ssss.generate.pages import built_pages, is_post
 from ssss.render import BlogRoute, JinjaEngine
 from ssss.render.engine import errors_that_name
+from ssss.render.heading import heading_text
 from ssss.render.listing import newest_first
 
 logger = logging.getLogger(__name__)
@@ -74,7 +76,8 @@ class SpecialFiles:
             UnicodeError: If a page has another encoding.
         """
         self.__steps = config.get("steps") or Steps()
-        self.__functions, self.__filters = config.get("functions"), config.get("filters")
+        self.__globals = config.get("env_globals") if "functions" in config else None
+        self.__filters = config.get("filters")
         self.__outpath = Path(config["outpath"])
         self.__searchpath = Path(config["searchpath"])
         self.__encoding = config.get("encoding", application_default_encoding())
@@ -84,7 +87,8 @@ class SpecialFiles:
         self.__agent_ready = config.get("agent_ready", False)
         self.__has_start_page_copy = "index.md" in copies
         route = config.get("route", BlogRoute())
-        self.pages = built_pages(self.__outpath, route, self.__encoding, copies, self.__texts["description"], meta_of_built)
+        self.pages = built_pages(self.__outpath, route, self.__encoding, copies, self.__texts["description"], meta_of_built,
+                                 partial(heading_text, can_link_to_itself=bool(config.get("markdown"))))
         self.__posts = newest_first(page for page in self.pages if is_post(page, route.url()))
 
     def write(self):
@@ -176,7 +180,7 @@ class SpecialFiles:
         if self.__is_your_own(name):
             return
         everywhere = {"site": self.__site, "url": self.__texts["url"]} | self.__left_out
-        engine = JinjaEngine(variables=self.__functions, autoescape=name.endswith(".xml"), filters=self.__filters)
+        engine = JinjaEngine(variables=self.__globals, autoescape=name.endswith(".xml"), filters=self.__filters)
         with errors_that_name(template_name):
             rendered = self.__steps.run("write", name, lambda: finish(engine.parse(template).render(everywhere | variables)))
         with errors_that_name(name):

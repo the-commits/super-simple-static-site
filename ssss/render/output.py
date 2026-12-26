@@ -8,7 +8,6 @@ import shutil
 
 from ssss.common.fs.directory import create_directory_if_not_exists
 from ssss.common.steps import Steps
-from ssss.render.value import Name
 
 
 class Output:
@@ -73,19 +72,17 @@ class Output:
         """
         return os.path.lexists(os.path.join(self.directory, name))
 
-    def write_as_given(self, name, content):
-        """Write a file that a plugin has made. A text goes through the step ``write``, and is written as UTF-8.
+    def write_bytes(self, name, content):
+        """Write a file that isn't a text, or that has another encoding than the site.
 
         Args:
-            name: The path in the built site, as text.
-            content: The text, or the bytes.
+            name: The path in the built site, as a ``Value``.
+            content: The bytes.
 
         Raises:
             OSError: If the file can't be written.
         """
-        is_text = isinstance(content, str)
-        content = self.__steps.run("write", name, lambda: content).encode("utf-8") if is_text else content
-        with open(self.__path(Name(name)), "wb") as file:
+        with open(self.__path(name), "wb") as file:
             file.write(content)
 
     def copy(self, file, name):

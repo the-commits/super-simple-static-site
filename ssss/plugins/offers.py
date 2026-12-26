@@ -3,11 +3,16 @@
 
 """What a plugin can offer. ``Offers`` is the ``add`` that every plugin gets."""
 
+import functools
+from copy import deepcopy
 from pathlib import Path
 
 from ssss.common.md import page_extension
 from ssss.common.steps import CHANGED, EVERY_STEP, WATCHED
 from ssss.plugins.files import checked_files
+
+STEPS_AFTER_THE_LISTS = ("layout", "write")
+WHEN_TOLD = "when a step is told"
 
 
 class Offered:
@@ -19,17 +24,19 @@ class Offered:
         variables: Functions that take the settings under ``site`` and give more of them.
         hooks: Pairs of a step and a function that changes its value.
         listeners: Pairs of a step and a function that is told when it is done.
-        markdown: Extensions to Markdown.
+        markdown: Pairs of an ``Origin`` and an extension to Markdown.
         files: Functions that take the pages and give more files.
         origins: Which plugin a function or filter comes from: its ``Origin``, by the kind and the name.
         replaced: What to warn about: texts that say which plugin has taken a name from another.
         lent: What the site lends to the plugins when its pages are made: ``posts``, ``all_topics`` and ``source``.
+        inside: What the plugins are doing now where lists can't be asked for, such as ``in a hook for html``.
     """
 
     def __init__(self):
         """Start with nothing."""
         self.functions, self.filters, self.origins, self.lent = {}, {}, {}, {}
         self.variables, self.hooks, self.listeners, self.markdown, self.files, self.replaced = [], [], [], [], [], []
+        self.inside = []
 
 
 class Offers:
@@ -51,6 +58,11 @@ class Offers:
         self.__origin = origin
         self.__chosen = chosen
         self.__only_watches = only_watches
+        self.__is_open = True
+
+    def close(self):
+        """Take nothing more, since the plugin has said what it has. What came later would never be used."""
+        self.__is_open = False
 
     def variables(self, function):
         """Add variables to the site.
@@ -146,15 +158,16 @@ class Offers:
         Raises:
             Exception: If there is no such extension or setting, as Python-Markdown raises it.
         """
+        self.__refuse_late()
         self.__refuse_dev("an extension to Markdown")
-        self.__offered.markdown.append(page_extension(extension, settings))
+        self.__offered.markdown.append((self.__origin, page_extension(extension, settings)))
 
     def files(self, function):
         """Add files to the built site. They are written last, and a file that is there already is kept.
 
         Args:
             function: It takes a list of all pages, each a dict as in ``sitemap.xml.j2``, and returns the content of each new
-                file by its path in the site. A text is written as UTF-8, and bytes as they are.
+                file by its path in the site. A text is written in the encoding of the site, and bytes as they are.
 
         Returns:
             The function.
@@ -173,7 +186,7 @@ class Offers:
         Returns:
             The posts, newest first.
         """
-        return self.__lent("posts")(directory)
+        return self.__list("posts")(directory)
 
     def all_topics(self) -> list[dict]:
         """List the topics of the blog, as ``all_topics`` does in a page. It can only be used when the pages are made.
@@ -181,7 +194,7 @@ class Offers:
         Returns:
             The topics.
         """
-        return self.__lent("all_topics")()
+        return deepcopy(self.__list("all_topics")())
 
     @property
     def source(self) -> Path:
@@ -191,6 +204,26 @@ class Offers:
             The full path.
         """
         return Path(self.__lent("source"))
+
+    def __list(self, name):
+        """Find a list that the site has lent to the plugins, unless it is being made at this moment.
+
+        A post without a title is converted for the lists, to find its heading. A hook that asks for the list then would start
+        it all over again, and never come to an end.
+
+        Args:
+            name: The name of the list.
+
+        Returns:
+            The function that gives it.
+
+        Raises:
+            ValueError: If it can't be used now.
+        """
+        if self.__offered.inside:
+            raise ValueError("add." + name + " can't be used " + self.__offered.inside[-1] + ", since the lists may not be "
+                             "ready. Use it in a function, in files, or in a hook for " + " or ".join(STEPS_AFTER_THE_LISTS))
+        return self.__lent(name)
 
     def __lent(self, name):
         """Find what the site has lent to the plugins.
@@ -249,6 +282,7 @@ class Offers:
         Raises:
             ValueError: If they are off, or if the step isn't one of those.
         """
+        self.__refuse_late()
         if not isinstance(step, str):
             raise ValueError("name the step, such as @add." + kind + '("html")')
         if not is_on:
@@ -266,7 +300,10 @@ class Offers:
             Returns:
                 The same function.
             """
-            functions.append((step, self.__hook(function, step) if kind == "hook" else self.__guarded(function, step)))
+            if kind == "event":
+                functions.append((step, self.__without_lists(self.__guarded(function, step), WHEN_TOLD)))
+            else:
+                functions.append((step, self.__hook(function, step)))
             return function
         return take
 
@@ -281,6 +318,8 @@ class Offers:
             The function to call in the step.
         """
         guarded = self.__guarded(function, step)
+        if step not in STEPS_AFTER_THE_LISTS:
+            guarded = self.__without_lists(guarded, "in a hook for " + step)
 
         def changed(value, page):
             """Call the hook.
@@ -296,15 +335,43 @@ class Offers:
                 ValueError: If the hook raises an error, or returns another kind of value.
             """
             place = page + ": " if page else ""
+            old_names = {*value} if isinstance(value, dict) else set()
             try:
                 new = guarded(value, page)
             except ValueError as e:
                 raise ValueError(place + str(e)) from e
-            if not isinstance(new, type(value)):
-                raise ValueError(place + str(self.__origin) + ", in " + step + ": it gave " + type(new).__name__
-                                 + " instead of " + type(value).__name__ + ". Let it return the value")
+            mistake = _mistake_in(new, type(value), old_names)
+            if mistake:
+                raise ValueError(place + str(self.__origin) + ", in " + step + ": it gave " + mistake)
             return new
         return changed
+
+    def __without_lists(self, function, place):
+        """Let a function be called where the lists of the site may not be ready.
+
+        Args:
+            function: The function.
+            place: Where it is called, for the message if it asks for a list.
+
+        Returns:
+            A function that does the same.
+        """
+        @functools.wraps(function)
+        def called(*arguments):
+            """Call the function, and remember meanwhile where it is.
+
+            Args:
+                *arguments: What it gets.
+
+            Returns:
+                What it returns.
+            """
+            self.__offered.inside.append(place)
+            try:
+                return function(*arguments)
+            finally:
+                self.__offered.inside.pop()
+        return called
 
     def __guarded(self, function, step=""):
         """Refuse what isn't a function, and let the others tell where their mistakes are.
@@ -319,9 +386,19 @@ class Offers:
         Raises:
             ValueError: If it can't be called.
         """
+        self.__refuse_late()
         if not callable(function):
             raise ValueError("a function is needed, not " + str(function))
         return self.__origin.guard(function, step)
+
+    def __refuse_late(self):
+        """Refuse what is added after the function ``plugin`` has ended.
+
+        Raises:
+            ValueError: If it has.
+        """
+        if not self.__is_open:
+            raise ValueError("nothing can be added when the site is being built. Do it directly in plugin(add, settings)")
 
     def __refuse_dev(self, what):
         """Refuse what a plugin for ``dev`` may not do, since ``--serve`` must show what will be published.
@@ -334,3 +411,26 @@ class Offers:
         """
         if self.__only_watches:
             raise ValueError("it adds " + what + ", but a plugin under dev may only listen to events. Move it to production")
+
+
+def _mistake_in(new, kind, old_names) -> str:
+    """Tell what is wrong with a value that a hook returned.
+
+    Args:
+        new: The value.
+        kind: The type that it must have.
+        old_names: The names that it had, if it is a dict.
+
+    Returns:
+        What it is and what it should be. Empty if nothing is wrong.
+
+    Example:
+        >>> _mistake_in(None, str, set())
+        'NoneType instead of str. Let it return the value'
+        >>> _mistake_in({"title": "Tea", 5: "x"}, dict, {"title"}), _mistake_in("Tea", str, set())
+        ('the name 5, which must be text', '')
+    """
+    if not isinstance(new, kind):
+        return type(new).__name__ + " instead of " + kind.__name__ + ". Let it return the value"
+    wrong = [name for name in new if not isinstance(name, str) and name not in old_names] if kind is dict else []
+    return "the name " + repr(wrong[0]) + ", which must be text" if wrong else ""

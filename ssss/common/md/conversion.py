@@ -15,7 +15,7 @@ def converter(*extensions) -> markdown.Markdown:
     r"""Give a converter that knows nothing of the page before.
 
     To prepare one takes about as long as to convert a short page, so the same is given each time. Use it at once, and not in
-    two threads at the same time.
+    two threads at the same time. It also works after a page that couldn't be converted.
 
     Args:
         *extensions: The names of the extensions to Markdown, such as ``tables``, or what ``page_extension`` gives.
@@ -27,7 +27,9 @@ def converter(*extensions) -> markdown.Markdown:
         >>> converter("meta").convert("Title: Pets\n\n*Cats*")
         '<p><em>Cats</em></p>'
     """
-    return _prepared(*extensions).reset()
+    prepared = _prepared(*extensions)
+    prepared.parser.state.clear()
+    return prepared.reset()
 
 
 @lru_cache(maxsize=PREPARED_AT_MOST)
