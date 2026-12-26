@@ -4,6 +4,7 @@
 """Make the files of a site one at a time, when they are asked for, exactly as a build would."""
 
 import shutil
+from datetime import datetime
 from pathlib import Path
 from threading import Lock
 
@@ -25,13 +26,14 @@ class Preview:
         config: The settings as they were when they last could be read.
     """
 
-    def __init__(self, read_config, directory):
+    def __init__(self, read_config, directory, clock=lambda: datetime.now().astimezone()):
         """Prepare the preview, and read the settings. No page is read yet.
 
         Args:
             read_config: A function without arguments that reads the settings of the build, see ``build_config``. It is called
                 again after each change.
             directory: An empty directory outside the site, where the preview may write and remove files.
+            clock: A function without arguments that tells the time, with a time zone.
 
         Raises:
             ValueError: If a setting can't be used.
@@ -39,6 +41,8 @@ class Preview:
         """
         self.config = read_config()
         self.__read_config = read_config
+        self.__clock = clock
+        self.__now = None
         self.__pages = Path(directory, "pages")
         self.__whole = Path(directory, "whole")
         self.__lock = Lock()
@@ -65,7 +69,9 @@ class Preview:
             OSError: If a file can't be read or written, or a template is missing.
         """
         with self.__lock:
-            if self.__site is None:
+            now = self.__clock()
+            if self.__site is None or now.date() != self.__now.date():
+                self.__now, self.__site = now, None
                 self.__site = self.__open()
             if self.__site.render_one(name):
                 return (self.__pages / name).read_bytes()
@@ -93,11 +99,12 @@ class Preview:
             directory: Where to build.
 
         Returns:
-            The settings, the older versions of the pages, and the dates that aren't written in the pages yet.
+            The settings, the older versions of the pages, the dates that aren't written in the pages yet, and the moment for
+            new dates, which is the same for all files until something changes or a new day comes.
         """
         config = self.config | {"outpath": directory}
         committed = Committed(config["searchpath"], config["encoding"], config["rules"][0].is_satisfied_by)
-        return config, committed, moving_dates(config, config["automatic_dates"]).changes
+        return config, committed, moving_dates(config, config["automatic_dates"]).changes, self.__now
 
     def __from_whole_build(self, name):
         """Find a special file in a whole build, which is made the first time.

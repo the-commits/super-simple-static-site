@@ -83,7 +83,8 @@ class Application:
         self.config = build_config(self.data, self.__arguments, self.__settings_file)
         if not self.__starts_a_site():
             refuse_missing_source(self.config["searchpath"])
-        if not self.only_customizes() and not self.only_converts_dates():
+        only_shows_the_site = self.port() is not None and not self.__starts_a_site()
+        if not self.only_customizes() and not self.only_converts_dates() and not only_shows_the_site:
             create_structure(self.config)
         if self.__arguments.scaffold:
             create_content(self.config)

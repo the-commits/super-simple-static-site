@@ -57,7 +57,8 @@ class _PageRule(Rule):
         context = _without(site.variables, offered) | page
         context["page_url"] = site.route.page_url(published)
         context["breadcrumbs"] = trail
-        if site.agent_ready and not self.__is_taken(MarkdownName(published), site, name):
+        is_shown = site.built.get(self.output(published).value()) == name
+        if site.agent_ready and is_shown and not self.__is_taken(MarkdownName(published), site, name):
             context["markdown_url"] = MarkdownUrl(published).value()
             copy = _described(published, context, site) + "\n" + without_front_matter(text)
             site.output.write_copy(MarkdownName(published), copy)

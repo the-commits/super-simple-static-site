@@ -11,6 +11,7 @@ from threading import Thread
 
 from ssss.common.application import application_name
 from ssss.configuration.arguments import HIGHEST_PORT, USUAL_PORT
+from ssss.generate.committed import Committed
 from ssss.serve.preview import Preview
 from ssss.serve.server import Server
 from ssss.serve.watcher import Watcher
@@ -40,7 +41,9 @@ def serve(read_config, port):
     server = _open(port)
     with server, TemporaryDirectory(prefix=application_name() + "-", ignore_cleanup_errors=True) as directory:
         server.preview = Preview(lambda: _with_url(read_config(), server.url), directory)
-        watcher = Watcher(lambda: _places(server.preview.config))
+        config = server.preview.config
+        commits = Committed(config["searchpath"], config["encoding"], config["rules"][0].is_satisfied_by).log()
+        watcher = Watcher(lambda: _places(server.preview.config, commits))
         Thread(target=_watch, args=(watcher, server), daemon=True).start()
         logger.info("The site is shown at %s until you press Ctrl+C", server.url)
         _tell_only_what_is_new()
@@ -103,17 +106,19 @@ def _with_url(config, url) -> dict:
     return config | {"env_globals": variables | {"url": url, "site": variables["site"] | {"url": url}}}
 
 
-def _places(config) -> tuple[list, list, bool]:
+def _places(config, commits) -> tuple[list, list, bool]:
     """Tell where to look for changes.
 
     Args:
         config: The settings of the build.
+        commits: The file that git changes for each commit, in a list. The date of a post can depend on the last commit.
 
     Returns:
-        The source and the settings, then the output, which is left out, and last whether links to directories are followed.
+        The source, the settings and that file, then the output, which is left out, and last whether links to directories are
+        followed.
     """
     output, *settings = config["not_sources"]
-    return [config["searchpath"], *settings], [output], config["followlinks"]
+    return [config["searchpath"], *settings, *commits], [output], config["followlinks"]
 
 
 def _watch(watcher, server):
