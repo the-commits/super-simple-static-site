@@ -15,7 +15,7 @@ from ssss.render.blog import Blog
 from ssss.render.cache import read_again
 from ssss.render.dates import AutomaticDates
 from ssss.render.engine import errors_that_name
-from ssss.render.images import ImageFiles, SmallerCopies
+from ssss.render.images import NAME_OF_A_COPY, ImageFiles, SmallerCopies
 from ssss.render.links import is_linked, stylesheets_linked_from_build
 from ssss.render.listing import posts
 from ssss.render.output import Output
@@ -101,7 +101,7 @@ class Site:
         Returns:
             The extension to Markdown that does it.
         """
-        kept = KeptFiles(directory_for_kept_files() / "images")
+        kept = KeptFiles(directory_for_kept_files() / "images", NAME_OF_A_COPY)
         copies = SmallerCopies(sizes, kept, self.path, self.output, self.steps)
         files = ImageFiles(self.route, lambda built: self.__built_from_files.get(built), self.reader, copies.make)
         return DescribedImages(files, lazy)

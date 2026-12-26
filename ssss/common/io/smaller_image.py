@@ -7,7 +7,8 @@ import warnings
 from importlib.util import find_spec
 from io import BytesIO
 
-from ssss.common.io.image_size import ON_ITS_SIDE
+from ssss.common.io.exif import orientation
+from ssss.common.io.image_size import EXIF, ON_ITS_SIDE, part_of_png
 
 KINDS = {b"\xff\xd8": "JPEG", b"\x89PNG": "PNG", b"RIFF": "WEBP"}
 ENDINGS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
@@ -16,6 +17,9 @@ HOW_TO_SAVE = {
     "PNG": {},
     "WEBP": {"quality": 80},
 }
+COLOURS_OF_PNG = (b"gAMA", b"cHRM", b"sRGB", b"cICP")
+HOW_TO_TURN = {2: "FLIP_LEFT_RIGHT", 3: "ROTATE_180", 4: "FLIP_TOP_BOTTOM", 5: "TRANSPOSE", 6: "ROTATE_270", 7: "TRANSVERSE",
+               8: "ROTATE_90"}
 FULL_COLOURS = ("L", "LA", "RGB", "RGBA", "CMYK")
 FEW_COLOURS = ("P", "1")
 MOST_COLOURS_IN_A_PALETTE = 256
@@ -45,7 +49,8 @@ def ending_of_smaller(content) -> str:
 def smaller_image(content, width) -> bytes | None:
     """Make a smaller copy of an image, in the same format.
 
-    What a camera has written about the photo, such as the place, isn't in the copy. Its colours are the same.
+    What a camera has written about the photo, such as the place, isn't in the copy. Its colours are the same. It is turned
+    when browsers would turn the image, which ``image_size`` also does. Pillow itself turns more images than browsers do.
 
     Args:
         content: The image, as bytes. It must be a JPEG, PNG or WebP.
@@ -64,9 +69,12 @@ def smaller_image(content, width) -> bytes | None:
         with warnings.catch_warnings(action="ignore"), Image.open(BytesIO(content), formats=[kind]) as image:
             if _is_animated(image, kind) or image.mode not in (*FULL_COLOURS, *FEW_COLOURS):
                 return None
-            return _smaller(image, width, kind)
-    except (OSError, SyntaxError, Image.DecompressionBombError) as e:
-        raise ValueError(str(e)) from e
+            colours = {"icc_profile": image.info.get("icc_profile"), "pnginfo": _colours_of_png(content, kind)}
+            return _smaller(image, width, kind, HOW_TO_SAVE[kind] | colours)
+    except Image.DecompressionBombError as e:
+        raise ValueError("it has too many pixels") from e
+    except Exception as e:
+        raise ValueError(str(e) or type(e).__name__) from e
 
 
 def _kind(content) -> str:
@@ -94,28 +102,50 @@ def _is_animated(image, kind) -> bool:
     return kind != "JPEG" and getattr(image, "is_animated", False)
 
 
-def _smaller(image, width, kind) -> bytes:
+def _colours_of_png(content, kind) -> object:
+    """Read how the colours of a PNG image are meant.
+
+    Args:
+        content: The image, as bytes.
+        kind: The name of its kind.
+
+    Returns:
+        What Pillow writes in the copy, so that both look the same. It is empty for other kinds.
+    """
+    from PIL.PngImagePlugin import PngInfo
+
+    said = PngInfo()
+    for name in COLOURS_OF_PNG if kind == "PNG" else ():
+        part = part_of_png(BytesIO(content), name)
+        if part:
+            said.add(name, part)
+    return said
+
+
+def _smaller(image, width, kind, how) -> bytes:
     """Make a smaller copy of an open image.
 
     Args:
         image: The image, from Pillow.
         width: The width of the copy when it is shown.
         kind: The name of its kind.
+        how: How to save it, as Pillow wants it.
 
     Returns:
         The copy.
     """
-    from PIL import ExifTags, ImageOps
+    from PIL import Image
 
-    is_on_its_side = image.getexif().get(ExifTags.Base.Orientation) in ON_ITS_SIDE
-    colours = image.info.get("icc_profile")
+    turned = orientation(image.info.get("exif", b"").removeprefix(EXIF))
     copy = _with_full_colours(image)
-    copy.thumbnail((image.width, width) if is_on_its_side else (width, image.height))
-    copy = ImageOps.exif_transpose(copy)
+    copy.thumbnail((image.width, width) if turned in ON_ITS_SIDE else (width, image.height))
+    if turned in HOW_TO_TURN:
+        copy = copy.transpose(Image.Transpose[HOW_TO_TURN[turned]])
     if image.mode in FEW_COLOURS:
         copy = copy.quantize(MOST_COLOURS_IN_A_PALETTE)
+    copy.info = {}
     saved = BytesIO()
-    copy.save(saved, kind, icc_profile=colours, exif=b"", **HOW_TO_SAVE[kind])
+    copy.save(saved, kind, **how)
     return saved.getvalue()
 
 

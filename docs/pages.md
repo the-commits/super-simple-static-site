@@ -29,11 +29,12 @@ images:
 **`lazy` lets images wait until they are seen.** All but the first one on a page are loaded when the reader comes near them. The first one is loaded at once, since it is often
 seen when the page opens.
 
-**`sizes` makes smaller copies,** so that a phone doesn't load a photo that is made for a large screen. The browser chooses.
+**`sizes` makes smaller copies,** so that a phone doesn't load a photo that is made for a large screen. The browser chooses. It counts with an image that is as wide as
+the window, or as the image itself if that is less.
 
 - It needs one more library. Install `ssss[images]` instead of `ssss`, or run `uvx 'ssss[images]'`.
 - The copies are 480, 960 and 1600 pixels wide. Choose others with `sizes: [400, 800]`. An image is never made larger than it is.
-- Copies are made of JPEG, PNG and WebP files, but not of animated ones. They are written in `/resized/`, and don't tell where a photo was taken. The photo itself is published as it is.
+- Copies are made of JPEG, PNG and WebP files, but not of animated ones. They are written in `/resized/`, and don't tell where a photo was taken or anything else that the camera wrote. The photo itself is published as it is.
 - The first build takes longer. After that the copies are kept in `~/.cache/ssss`, and those that haven't been used for 90 days are removed. On a build server, keep that directory
   between builds if it takes too long.
 

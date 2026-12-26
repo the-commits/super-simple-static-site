@@ -104,9 +104,9 @@ class Preview:
         """
         if self.__site.render_one(name):
             return (self.__pages / name).read_bytes()
-        if name.startswith(RESIZED) and (self.__pages / name).is_file():
+        if name.startswith(RESIZED + "/") and (self.__pages / name).is_file():
             return (self.__pages / name).read_bytes()
-        if is_special(name) or name.startswith(RESIZED) or self.config.get("more_files"):
+        if is_special(name) or name.startswith(RESIZED + "/") or self.config.get("more_files"):
             return self.__from_whole_build(name)
         return self.__copy_of_page(name)
 

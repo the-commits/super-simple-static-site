@@ -4,11 +4,13 @@
 """Keep files between builds, outside the site, so that slow work is done once."""
 
 import os
+import re
 import tempfile
 import time
 from contextlib import suppress
 from pathlib import Path
 
+UNFINISHED = "unfinished-"
 SECONDS_UNUSED = 90 * 24 * 60 * 60
 
 
@@ -24,18 +26,20 @@ def directory_for_kept_files() -> Path:
 class KeptFiles:
     """Keeps files by names that say what they hold, so that one with the right name is never out of date.
 
-    Files that haven't been used for 90 days are removed when a new one is kept. If a file can't be saved, it is made again the
-    next time.
+    Files that haven't been used for 90 days are removed when a new one is kept. Other files in the same directory are left
+    alone. If a file can't be saved, it is made again the next time.
     """
 
-    def __init__(self, directory):
+    def __init__(self, directory, pattern):
         """Choose where to keep files. Nothing is written yet.
 
         Args:
-            directory: The directory, as a ``Path``. Only these files may be in it. If the path isn't a full one, since the
-                computer has no home directory, nothing is kept.
+            directory: The directory, as a ``Path``. If it isn't a full path, since the computer has no home directory, nothing
+                is kept.
+            pattern: A regular expression for the names of all files that are kept.
         """
         self.__directory = directory
+        self.__pattern = re.compile(pattern + "|" + UNFINISHED + r"\w+")
         self.__is_cleaned = not directory.is_absolute()
 
     def get(self, name, make) -> bytes | None:
@@ -51,8 +55,9 @@ class KeptFiles:
         file = self.__directory / name
         with suppress(OSError):
             content = file.read_bytes()
-            os.utime(file)
             if content:
+                with suppress(OSError):
+                    os.utime(file)
                 return content
         content = make()
         if content and self.__directory.is_absolute():
@@ -72,9 +77,14 @@ class KeptFiles:
         """
         self.__directory.mkdir(parents=True, exist_ok=True)
         self.__clean()
-        with tempfile.NamedTemporaryFile(dir=self.__directory, delete=False) as unfinished:
-            unfinished.write(content)
-        os.replace(unfinished.name, file)
+        number, unfinished = tempfile.mkstemp(dir=self.__directory, prefix=UNFINISHED)
+        try:
+            with open(number, "wb") as opened:
+                opened.write(content)
+            os.replace(unfinished, file)
+        except OSError:
+            os.unlink(unfinished)
+            raise
 
     def __clean(self):
         """Remove the files that nobody has used for long. It is done once.
@@ -84,6 +94,7 @@ class KeptFiles:
         """
         if not self.__is_cleaned:
             self.__is_cleaned = True
+            long_ago = time.time() - SECONDS_UNUSED
             for file in self.__directory.iterdir():
-                if file.is_file() and file.stat().st_mtime < time.time() - SECONDS_UNUSED:
+                if self.__pattern.fullmatch(file.name) and file.is_file() and file.stat().st_mtime < long_ago:
                     file.unlink()
