@@ -36,7 +36,7 @@ class Site:
         self.__meta = {}
         self.__posts = {}
         self.__posts_by_topic = {}
-        self.__places_without_sources = (self.outpath, *config["files_of_ssss"])
+        self.__places_without_sources = (self.outpath, config["settings_file"], config["older_dates_file"])
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__topic_rule = TopicRule()
         self.__engine = engine
@@ -110,6 +110,10 @@ class Site:
 
     def is_page(self, name):
         return any(isinstance(rule, MarkdownRule) and rule.is_satisfied_by(name) for rule in self.__rules)
+
+    def heading_of(self, name):
+        has_a_heading = self.is_page(name) and name not in self.generated
+        return self.converter.heading_in_source(self.path(name), self.encoding) if has_a_heading else ""
 
     def path(self, name):
         return os.path.join(self.searchpath, name)

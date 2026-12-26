@@ -57,7 +57,6 @@ This creates:
 
 ```
 ssss.yml                          # configuration file
-ssss.dates.yml                    # the dates of the posts, commit it
 site/
   source/
     index.md                      # starter content
@@ -109,7 +108,7 @@ ssss --config path/to/custom.yml
 
 ## Configuration
 
-Configure your site via `ssss.yml`. The `site` section defines site-wide variables accessible in all templates and content files:
+Configure your site via `ssss.yml`, see [all settings](https://github.com/the-commits/super-simple-static-site/blob/main/docs/settings.md). The `site` section defines site-wide variables accessible in all templates and content files:
 
 ```yaml
 site:
@@ -167,7 +166,7 @@ Set `followlinks: false` in `ssss.yml` to leave out symlinked directories, also 
 Files are read and pages written in UTF-8, or in the `encoding` in `ssss.yml`, e.g. `latin-1`.
 
 ssss has a local copy of [Blades CSS](https://github.com/open-sveti/blades). It works in all [maintained browsers](https://github.com/the-commits/super-simple-static-site/blob/main/docs/browsers.md).
-ssss can [date the posts](https://github.com/the-commits/super-simple-static-site/blob/main/docs/dates.md#automatic-dates) by itself. Commit `ssss.dates.yml`, where it keeps the dates.
+ssss can [date the posts](https://github.com/the-commits/super-simple-static-site/blob/main/docs/dates.md#automatic-dates) in their front matter.
 [Breadcrumbs](https://github.com/the-commits/super-simple-static-site/blob/main/docs/breadcrumbs.md) can be turned on for the whole site, and off for single pages.
 Posts with `Topics: Rust, The web` in their front matter get [pages that list each topic](https://github.com/the-commits/super-simple-static-site/blob/main/docs/topics.md).
 
@@ -249,6 +248,9 @@ ssss --help
 | `--scaffold` | Create config, directories, and starter files, then build |
 | `--init` | Create config and directories only |
 | `--config`, `-c` | Path to a configuration file |
+| `--read-only` | Build without writing dates in the pages, for a server that builds what others commit |
+| `--agent-ready` | (beta) Also write [files for AI agents](https://github.com/the-commits/super-simple-static-site/blob/main/docs/agent-ready.md) |
+| `--convert-dates` | Move the dates that ssss 3.7.0 kept in `ssss.dates.yml` to the pages, without building |
 | `--customize [FILE]` | Copy one of ssss's templates to the site, to change it. Without a name: list them |
 | `--no-seo` | Omit SEO meta tags ([older sites](https://github.com/the-commits/super-simple-static-site/blob/main/docs/templates.md#sites-made-before-360) need a change). With `--scaffold`, also from later builds (`seo: false` in `ssss.yml`) |
 | `--no-llm` | Omit `llms.txt` |

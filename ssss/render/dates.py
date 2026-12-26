@@ -1,67 +1,63 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
-import hashlib
-import os
 from datetime import date, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
+from typing import NamedTuple
 
 from ssss.common.application.variables import application_default_blog_directory
-from ssss.common.md import one_line, parse_date, parse_moment, yes_or_no
+from ssss.common.md import meta_of, parse_date, parse_moment, without_front_matter, yes_or_no
 
-KEYS = {"published": "date", "updated": "updated"}
+
+class Change(NamedTuple):
+    before: str | None
+    after: str
 
 
 class AutomaticDates:
-    def __init__(self, known=None, chosen=None, searchpath="", now=None):
-        self.__known = dict(known or {})
+    def __init__(self, chosen=None, committed_before_change=lambda name: None, now=None, moving=None):
+        self.new = {}
+        self.__moving = moving or {}
         self.__chosen = chosen or {}
-        self.__searchpath = Path(searchpath)
-        self.__current = {}
+        self.__committed_before_change = committed_before_change
         self.__now = (now or datetime.now().astimezone()).isoformat(" ", "minutes")
 
-    def dated(self, name, meta, read_words):
-        automatic = [field for field in KEYS if self.__is_automatic(field, name, meta)]
-        written = {key: "" if _is_a_choice(key, value) else value for key, value in meta.items()}
-        if not automatic:
-            return written
-        entry = self.__current[name] = self.__entry(name, written, "published" in automatic, _mark(meta, read_words()))
-        dates = written | {KEYS[field]: entry[field] for field in automatic if field in entry}
-        is_too_early = "updated" in automatic and not _is_on_a_later_day(dates.get("updated"), dates.get("date"))
-        return dates | {"updated": ""} if is_too_early else dates
+    def dated(self, name, meta, read_page):
+        meta = meta | {key.lower(): change.after for key, change in self.__moving.get(name, {}).items()}
+        dates = {key: "" if yes_or_no(meta[key]) is not None else meta[key] for key in ("date", "updated") if key in meta}
+        if self.__fills_in("published", name, meta.get("date")):
+            dates["date"] = self.__write(name, "Date", meta.get("date"))
+        if self.__is_updated(name, meta.get("updated"), dates.get("date"), read_page):
+            dates["updated"] = self.__write(name, "Updated", meta.get("updated"))
+        return meta | dates
 
-    def kept(self):
-        return self.__known | self.__current
+    def __fills_in(self, field, name, said) -> bool:
+        return is_automatic(self.__chosen, field, name, said)
 
-    def __is_automatic(self, field, name, meta):
-        said = meta.get(KEYS[field])
-        return yes_or_no(said) is True or (not said and self.__chosen.get(field, False) and _is_post(name))
+    def __is_updated(self, name, said, published, read_page) -> bool:
+        is_a_date = parse_date(said) is not None
+        if not self.__fills_in("updated", name, None if is_a_date else said) or not is_on_a_later_day(self.__now, published):
+            return False
+        before = self.__committed_before_change(name)
+        is_new = before is not None and meta_of(before).get("updated") != said
+        if before is None or (is_new and is_a_date):
+            return False
+        return (is_new and yes_or_no(said) is True) or words_of(before) != words_of(read_page())
 
-    def __entry(self, name, written, is_published_automatically, mark):
-        known = self.__known.get(name) or self.__taken_from_moved_page(mark)
-        entry = ({"published": self.__now} if is_published_automatically else {}) | known | {"text": mark}
-        published = entry["published"] if is_published_automatically else written.get("date")
-        is_updated = known and known["text"] != mark and _is_on_a_later_day(self.__now, published)
-        return entry | {"updated": self.__now} if is_updated else entry
-
-    def __taken_from_moved_page(self, mark):
-        moved = (name for name, entry in self.__known.items() if entry["text"] == mark and not self.__is_there(name))
-        return self.__known.pop(next(moved, None), {})
-
-    def __is_there(self, name):
-        file = self.__searchpath / name
-        return file.exists() and file.name in os.listdir(file.parent)
+    def __write(self, name, key, said) -> str:
+        self.new.setdefault(name, {})[key] = Change(said, self.__now)
+        return self.__now
 
 
-def _is_a_choice(key, value) -> bool:
-    return key in KEYS.values() and yes_or_no(value) is not None
+def is_automatic(chosen, field, name, said) -> bool:
+    return yes_or_no(said) is True or (not said and chosen.get(field, False) and _is_post(name))
 
 
-def _is_on_a_later_day(written, published) -> bool:
+def is_on_a_later_day(written, published) -> bool:
     moment, first = parse_moment(written), parse_moment(published)
-    if moment and first and moment.tzinfo and first.tzinfo:
+    if moment and moment.tzinfo and first and first.tzinfo:
         return first.astimezone(moment.tzinfo).date() < moment.date()
-    return not parse_date(published) or parse_date(published) < (parse_date(written) or date.max)
+    return (parse_date(published) or date.min) < parse_date(written)
 
 
 def _is_post(name) -> bool:
@@ -69,6 +65,6 @@ def _is_post(name) -> bool:
     return file.parent.as_posix() == application_default_blog_directory() and file.stem != "index"
 
 
-def _mark(meta, words) -> str:
-    texts = (str(one_line(meta.get("title")) or ""), str(one_line(meta.get("description")) or ""), words.strip())
-    return hashlib.sha256("\n".join(texts).encode("utf-8")).hexdigest()[:16]
+def words_of(page) -> tuple:
+    meta = meta_of(page)
+    return meta.get("title"), meta.get("description"), without_front_matter(page)

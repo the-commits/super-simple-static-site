@@ -20,16 +20,21 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version-file: .python-version
-      - name: Install dependencies
-        run: |
-          python -m pip install poetry
-          poetry install
+      - uses: ./.github/actions/tools
       - name: Build 10,000 posts with 3 images each
         run: poetry run python scripts/build-large-site --posts 10000 --images 3 --max-seconds 300
+
+  compare-versions:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/tools
+      - name: Build the same sites with the last stable version and with this one
+        run: poetry run python scripts/compare-versions
 
   build:
 
@@ -37,61 +42,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version-file: .python-version
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install flake8 poetry
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-      - name: Check SPDX license headers
-        run: |
-          python -c '
-          import os, sys
-          from pathlib import Path
-
-          lic = None
-          with open("pyproject.toml", "r", encoding="utf-8") as f:
-              for line in f:
-                  if line.strip().startswith("license ="):
-                      lic = line.split("=")[1].strip().strip("\"").strip("\x27")
-                      break
-
-          if lic != "AGPL-3.0-or-later":
-              print(f"pyproject.toml license is {lic}, expected AGPL-3.0-or-later", file=sys.stderr)
-              sys.exit(1)
-
-          license_text = Path("LICENSE").read_text(encoding="utf-8")
-          if "GNU AFFERO GENERAL PUBLIC LICENSE" not in license_text:
-              print("LICENSE file does not contain AGPL v3 text", file=sys.stderr)
-              sys.exit(1)
-
-          EXPECTED = "SPDX-License-Identifier: AGPL-3.0-or-later"
-          missing = []
-          for root, dirs, files in os.walk("."):
-              if "venv" in root or ".git" in root or "__pycache__" in root or "site/build" in root:
-                  continue
-              for file in files:
-                  if file.endswith(".py"):
-                      filepath = Path(root) / file
-                      if EXPECTED not in filepath.read_text(encoding="utf-8"):
-                          missing.append(str(filepath))
-
-          if missing:
-              print(f"Python files missing SPDX header: {missing}", file=sys.stderr)
-              sys.exit(1)
-
-          print("SPDX license header assertion passed successfully.")
-          '
+      - uses: ./.github/actions/tools
       - name: Lint with flake8
-        run: |
-          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-          flake8 ssss scripts/* tests --count --extend-ignore=F401 --max-complexity=7 --max-line-length=127 --statistics
+        run: poetry run flake8 --count
       - name: Test with pytest via poetry
         run: |
-          poetry install
           poetry build
           poetry run pytest --cov=ssss --cov-branch --cov-report=xml
       - name: Upload coverage reports to Codecov

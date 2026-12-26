@@ -1,53 +1,75 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
+import codecs
 import logging
-import os
-from itertools import starmap
 from pathlib import Path
 
-import yaml
-
-from ssss.common.md import parse_date
+from ssss.common.fs.file import overwrite_file
+from ssss.common.md import read_meta, with_front_matter
 
 logger = logging.getLogger(__name__)
 
-ABOUT_THE_FILE = "# ssss keeps the dates of the pages here. Commit this file together with the pages.\n"
 
-
-def read_dates(file) -> dict:
-    if not os.path.exists(file):
-        return {}
-    with open(file, "r", encoding="utf-8") as text:
+def write_dates(searchpath, encoding, new):
+    for name, dates in new.items():
+        keys = " and ".join(dates)
         try:
-            dates = yaml.safe_load(text) or {}
-        except (yaml.YAMLError, ValueError) as e:
-            raise ValueError(str(file) + ": " + str(e)) from e
-    if not isinstance(dates, dict) or not all(starmap(_is_usable, dates.items())):
-        raise ValueError(str(file) + " is where ssss keeps the dates of the pages, but it holds something else.")
-    return {name: {field: str(value) for field, value in entry.items()} for name, entry in dates.items()}
+            _write(Path(searchpath, name), encoding, dates)
+            logger.info("Wrote %s in %s. Commit it with the page", keys, name)
+        except (OSError, ValueError) as e:
+            logger.warning("%s is not saved in %s, and becomes new again in the next build: %s", keys, name, e)
 
 
-def keep_dates(file, dates):
-    if dates == read_dates(file):
-        return
-    text = (ABOUT_THE_FILE + yaml.safe_dump(dates, allow_unicode=True)).encode("utf-8")
+def warn_about_unsaved_dates(new):
+    for name in (name for name, dates in new.items() if "Date" in dates):
+        logger.warning("%s has no Date of its own, and is new in every build. "
+                       "Build it without --read-only, and commit it", name)
+
+
+def change_dates(searchpath, encoding, changes) -> dict:
+    reasons = {}
+    page_called = {name: _page_at(Path(searchpath, name)) for name in changes}
+    for name, page in page_called.items():
+        if page not in reasons:
+            reasons[page] = _reason_not_to_write(Path(searchpath, name), encoding, changes[name])
+    return {name: reasons[page] for name, page in page_called.items() if reasons[page]}
+
+
+def _page_at(path) -> object:
     try:
-        _replace(Path(os.path.realpath(file)), text)
-        logger.info("Wrote dates to %s. Commit it together with the pages", os.path.basename(file))
-    except OSError as e:
-        logger.warning("The dates in %s are not saved, and become new again in the next build: %s", os.path.basename(file), e)
+        page = path.stat()
+        return page.st_dev, page.st_ino
+    except OSError:
+        return path
 
 
-def _is_usable(name, entry) -> bool:
-    return isinstance(name, str) and isinstance(entry, dict) and "text" in entry and all(
-        parse_date(str(entry[field])) for field in ("published", "updated") if field in entry)
-
-
-def _replace(file, text):
-    unfinished = file.with_name("." + file.name + ".new")
+def _reason_not_to_write(path, encoding, dates) -> Exception | None:
     try:
-        unfinished.write_bytes(text)
-        os.replace(unfinished, file)
-    finally:
-        unfinished.unlink(missing_ok=True)
+        return _write(path, encoding, dates)
+    except (OSError, ValueError) as e:
+        return e
+
+
+def _write(path, encoding, dates):
+    meta = read_meta(path, encoding)
+    unsaved = {key: change for key, change in dates.items() if meta.get(key.lower()) != change.after}
+    if any(meta.get(key.lower()) != change.before for key, change in unsaved.items()):
+        raise ValueError("someone wrote another date during the build")
+    if unsaved:
+        _write_lines(path, encoding, unsaved)
+
+
+def _write_lines(path, encoding, dates):
+    before = path.read_bytes()
+    encoding = _without_a_mark_of_its_own(encoding) if not before.startswith(codecs.BOM_UTF8) else encoding
+    text = before.decode(encoding)
+    if text.encode(encoding) != before:
+        raise UnicodeError("the page would not stay the same in " + encoding)
+    for key, change in dates.items():
+        text = with_front_matter(text, key, change.after)
+    overwrite_file(path, text.encode(encoding))
+
+
+def _without_a_mark_of_its_own(encoding) -> str:
+    return "utf-8" if codecs.lookup(encoding).name == "utf-8-sig" else encoding

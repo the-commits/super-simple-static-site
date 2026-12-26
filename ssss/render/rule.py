@@ -20,14 +20,15 @@ class _PageRule(Rule):
     def render(self, site, name):
         published = site.route.published(name)
         text = self.text(site, name)
+        trail = breadcrumbs(site, name, site.meta(name))
         page = site.meta(name) | {"content": site.converter.html(text)}
         offered = site.helpers | heading_apart(page) | {"page_topics": site.topics_of_page(name)}
         context = _without(site.variables, offered) | page
         context["page_url"] = site.route.page_url(published)
-        context["breadcrumbs"] = breadcrumbs(site, name, context)
+        context["breadcrumbs"] = trail
         if site.agent_ready and not self.__is_taken(MarkdownName(published), site, name):
             context["markdown_url"] = MarkdownUrl(published).value()
-            copy = _described(published, context, site.variables) + "\n" + without_front_matter(text)
+            copy = _described(published, context, site) + "\n" + without_front_matter(text)
             site.write_copy(MarkdownName(published), copy)
         site.write(self.output(published), site.get_template(find_template(site, name)), context)
 
@@ -39,8 +40,7 @@ class _PageRule(Rule):
 class MarkdownRule(Matching, _PageRule):
     def meta(self, site, name):
         path = site.path(name)
-        return site.dates.dated(name, read_meta(path, site.encoding),
-                                lambda: without_front_matter(read_text(path, site.encoding)))
+        return site.dates.dated(name, read_meta(path, site.encoding), lambda: read_text(path, site.encoding))
 
     def text(self, site, name):
         return markdown_text(site.path(name), site.encoding, site.meta(name), site.variables, site.helpers)
@@ -69,11 +69,11 @@ def _without(taken, offered) -> dict:
 def _described(name, page, site) -> str:
     return front_matter({
         "title": page.get("title") or heading_text(page["content"]) or title_from_name(Path(name).stem),
-        "description": page.get("description", site.get("description")),
+        "description": page.get("description", site.variables.get("description")),
         "date": iso_moment(page.get("date")),
         "updated": iso_moment(page.get("updated")),
-        "url": site["url"].rstrip("/") + page["page_url"],
-    })
+        "url": site.variables["url"].rstrip("/") + page["page_url"],
+    }, site.encoding)
 
 
 class _KeptRule(Rule):

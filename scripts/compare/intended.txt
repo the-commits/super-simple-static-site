@@ -1,0 +1,2 @@
+addresses/articles/heading.html  breadcrumbs say the heading of a page without a title
+addresses/docs/*.html            breadcrumbs say the heading of a page without a title

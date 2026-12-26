@@ -19,14 +19,25 @@ poetry run pre-commit install --hook-type commit-msg
 5. **Test first.** See the test fail, then make it pass. Everything in `ssss/` is covered, every branch too.
 6. **A page has one address**, the same in links, canonical, sitemap and feed.
 7. **What people wrote is theirs.** Never empty a directory that ssss didn't build, and ask before overwriting a file.
+   In a page, ssss writes only the lines `Date` and `Updated`, and only when the site or the page says yes.
 8. **The documentation is true.** Change it together with the code, and try its examples.
 9. **Merge only when every check is green.** Only Safari may be missing.
 10. **Refactoring changes the code, never the result.** Every site is built exactly as before.
+11. **`ssss.yml` is for the whole site, and the only YAML file.** What is about one page is said in the front matter of that
+    page, never in `ssss.yml` or in a file beside it.
+12. **Tests are not enough: try it yourself.** Run the change on real sites before you merge it: a new one, one from each
+    older version that people use, and one with many pages. A site must never lose files, dates or addresses in an update. If
+    the update can't do it for them, stop and say what to do.
 
 Rule 5 is also for size: `scripts/build-large-site` builds 10,000 posts with 3 images each, twice, and checks the result, the
 time and the memory. Run it before you open a pull request. CI runs it too.
 
-`tests/test_rules.py` and flake8 check rules 1 to 3 and the type hints, and tests of the built sites check rules 6 and 7. The limits of 25 and
+Rules 10 and 12 are also for upgrades: `scripts/compare-versions` builds seven kinds of sites with the last stable version and with
+your change, and shows every difference. CI runs it too. A difference that you mean goes in `scripts/compare/intended.txt`: the
+name of the file, where `*` stands for anything, and why, such as `*/rss.xml  the newest post is first`. Say it in the
+documentation too, for those who upgrade. Remove the lines after the next stable version.
+
+`tests/test_rules.py` and flake8 check rules 1 to 3 and the type hints, and tests of the built sites check rules 6, 7 and 11. The limits of 25 and
 200 lines are not for tests.
 
 ## Running Tests
@@ -53,15 +64,11 @@ poetry run pytest tests/test_fs.py::Fullpath::test_empty_full_path
 
 ## Linting
 
-Two flake8 passes are required, and both must produce zero errors:
-
 ```bash
-# Syntax errors and undefined names, everywhere
-flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-
-# Style and complexity
-flake8 ssss scripts/* tests --count --extend-ignore=F401 --max-complexity=7 --max-line-length=127 --statistics
+poetry run flake8
 ```
+
+It must say nothing. The settings are in `.flake8`, and the versions of all tools are in `poetry.lock`. CI uses the same.
 
 ## Code Style
 
