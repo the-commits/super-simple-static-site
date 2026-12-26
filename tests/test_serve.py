@@ -374,7 +374,8 @@ class Strangers(Served):
         self.start()
         self.assertEqual(self.body("/data/a.txt"), b"A")
         path, up = str(secret)[1:], "..%2f" * 20
-        for address in ("//" + path, "/%2f" + path, "/" + up + path, "/data/" + up + path, "/../pages/index.html", "/data", "/%00"):
+        for address in ("//" + path, "/%2f" + path, "/" + up + path, "/data/" + up + path,
+                        "/../pages/index.html", "/data", "/%00"):
             self.assertEqual(self.ask(address)[0], 404, address)
 
 
