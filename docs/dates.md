@@ -47,6 +47,10 @@ text of a page without a new one, and says which line to write. It needs the com
 as one from `git archive`, can't be checked, and neither can a clone with only one commit, which `actions/checkout` makes
 unless you set `fetch-depth: 2`.
 
+**Rename a post in one commit and change its text in the next.** In the same commit it doesn't get an `Updated`, also if you
+build first. The build after the commit warns, if the post has the same `Date` as before, and no other page that was added or
+removed in that commit has it. A new post that takes over the `Date` of a removed one looks the same, so then ignore the warning.
+
 This pre-commit hook builds for you. It also adds everything else that you have changed in `site/source` to the commit:
 
 ```sh
