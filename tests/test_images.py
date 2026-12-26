@@ -19,9 +19,9 @@ def segment(marker, content):
     return bytes([0xff, marker]) + struct.pack(">H", len(content) + 2) + content
 
 
-def exif(orientation, order="<"):
-    entries = struct.pack(order + "HHIHH", 0x0112, 3, 1, orientation, 0)
-    return b"Exif\0\0" + (b"II" if order == "<" else b"MM") + struct.pack(order + "HIH", 42, 8, 1) + entries
+def exif(orientation, order="<", names=(0x0100, 0x0112)):
+    entries = b"".join(struct.pack(order + "HHIHH", name, 3, 1, orientation, 0) for name in names)
+    return b"Exif\0\0" + (b"II" if order == "<" else b"MM") + struct.pack(order + "HIH", 42, 8, len(names)) + entries
 
 
 def jpeg(width, height, *before, start=0xc0):
@@ -58,7 +58,7 @@ class SizeOfAnImage(unittest.TestCase):
         for order in "<>":
             for orientation, size in ((1, (640, 480)), (3, (640, 480)), (6, (480, 640)), (8, (480, 640))):
                 self.assertEqual(self.size(jpeg(640, 480, segment(0xe1, exif(orientation, order)))), size)
-        for odd in (b"Exif\0\0", b"Exif\0\0II*\0", b"http://ns.adobe.com/", exif(6)[:20]):
+        for odd in (b"Exif\0\0", b"Exif\0\0II*\0", b"http://ns.adobe.com/", exif(6)[:20], exif(6, names=(0x0100,))):
             self.assertEqual(self.size(jpeg(640, 480, segment(0xe1, odd))), (640, 480))
 
     def test_what_nobody_can_say_the_size_of(self):
