@@ -18,11 +18,15 @@ class Strict(Scaffolded):
     def setUp(self):
         super().setUp()
         self.source = self.root / "site/source"
-        os.environ["LC_ALL"] = "C"
-        self.addCleanup(os.environ.pop, "LC_ALL")
+        self.set_environment(LC_ALL="C")
         self.settings(dates={"published": True, "updated": True})
         self.page("blog/tea.md", POST + "Tea\n")
         self.ssss()
+
+    def set_environment(self, **variables):
+        before = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(before)))
+        os.environ.update(variables)
 
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True, env=os.environ | SOMEONE)
@@ -100,15 +104,12 @@ class NotChecked(Strict):
     def test_without_git(self):
         self.assert_strict(3, "Updated wasn't checked", "not a git repository")
         with tempfile.TemporaryDirectory() as empty:
-            path, os.environ["PATH"] = os.environ["PATH"], empty
-            self.addCleanup(os.environ.__setitem__, "PATH", path)
+            self.set_environment(PATH=empty)
             self.assert_strict(3, "Updated wasn't checked", "git")
-            os.environ["PATH"] = path
 
     def test_when_the_owner_is_another(self):
         self.commit()
-        os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1"
-        self.addCleanup(os.environ.pop, "GIT_TEST_ASSUME_DIFFERENT_OWNER")
+        self.set_environment(GIT_TEST_ASSUME_DIFFERENT_OWNER="1", GIT_CONFIG_SYSTEM=os.devnull)
         self.assert_strict(3, "safe.directory")
 
     def test_when_git_does_not_have_every_post(self):
@@ -144,8 +145,7 @@ class NotChecked(Strict):
     def test_a_reason_is_told_also_where_it_can_not_be_printed(self):
         self.commit()
         self.page("blog/å.md", POST + "Tea\n")
-        os.environ["PYTHONIOENCODING"] = "ascii"
-        self.addCleanup(os.environ.pop, "PYTHONIOENCODING")
+        self.set_environment(PYTHONIOENCODING="ascii")
         self.assert_strict(3, "blog/\\xe5.md isn't in the last commit")
 
     def test_when_a_filter_is_missing(self):
