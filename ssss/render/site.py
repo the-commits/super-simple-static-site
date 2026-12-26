@@ -8,11 +8,13 @@ import os
 from functools import cached_property
 
 from ssss.common.application.variables import application_default_blog_directory, shared_static_files
+from ssss.common.md import LazyImages
 from ssss.common.steps import Steps
 from ssss.render.blog import Blog
 from ssss.render.cache import read_again
 from ssss.render.dates import AutomaticDates
 from ssss.render.engine import errors_that_name
+from ssss.render.images import ImageFiles
 from ssss.render.links import is_linked, stylesheets_linked_from_build
 from ssss.render.listing import posts
 from ssss.render.output import Output
@@ -57,8 +59,8 @@ class Site:
 
         Args:
             config: The settings: ``searchpath``, ``outpath``, ``encoding``, ``env_globals``, ``route``, ``rules``,
-                ``agent_ready`` and ``not_sources``. It can have ``steps``, and what plugins offer: ``functions``, ``filters``,
-                ``markdown`` with ``in_markdown``, and ``lent``. The rules are asked in their order, and before the
+                ``agent_ready`` and ``not_sources``. It can have ``steps``, ``images``, and what plugins offer: ``functions``,
+                ``filters``, ``markdown`` with ``in_markdown``, and ``lent``. The rules are asked in their order, and before the
                 ones for binary and other files.
             engine: The ``Engine`` that finds the source files and reads the templates.
             dates: The ``AutomaticDates``. Without it, only a page that says ``yes`` gets dates.
@@ -76,7 +78,9 @@ class Site:
         self.functions = config.get("functions", {})
         self.filters = config.get("filters", {})
         self.extensions = config.get("markdown", ())
-        self.converter = Converter(self.reader, self.extensions, config.get("in_markdown"))
+        files = ImageFiles(self.route, lambda built: self.__built_from_files.get(built), self.reader)
+        images = LazyImages(files.size_of) if config.get("images", {}).get("lazy") else None
+        self.converter = Converter(self.reader, self.extensions, config.get("in_markdown"), images)
         self.output = Output(config["outpath"], self.encoding, self.steps)
         has_a_blog = os.path.isdir(self.path(application_default_blog_directory()))
         self.blog = Blog(self.__list_posts, has_a_blog, self.route, self.steps)

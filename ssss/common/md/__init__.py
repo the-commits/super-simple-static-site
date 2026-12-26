@@ -6,6 +6,7 @@
 from .conversion import PAGE_EXTENSIONS
 from .conversion import converter
 from .conversion import page_extension
+from .images import LazyImages
 from .dates import iso_date
 from .dates import iso_moment
 from .dates import iso_moment_with_offset

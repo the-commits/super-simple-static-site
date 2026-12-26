@@ -98,6 +98,20 @@ class PageReader:
         """
         return make() if self.steps.changes(*steps) else self.__remember(kind, self.__path(name), make)
 
+    def of_file(self, kind, name, make) -> object:
+        """Keep something that is made from a file that isn't a page, such as an image, until the file changes.
+
+        Args:
+            kind: What it is, as in ``FileCache.of_file``.
+            name: The source file.
+            make: A function that takes the full path of the file and makes it.
+
+        Returns:
+            What the function gives.
+        """
+        path = self.__path(name)
+        return self.__remember(kind, path, lambda: make(path))
+
     def __path(self, name):
         """Find the full path of a source file.
 
@@ -129,7 +143,7 @@ class Converter:
     it.
     """
 
-    def __init__(self, reader, extensions=(), in_markdown=None):
+    def __init__(self, reader, extensions=(), in_markdown=None, images=None):
         """Start without any pages.
 
         Args:
@@ -137,9 +151,11 @@ class Converter:
             extensions: More extensions to Markdown, from ``page_extension``.
             in_markdown: A function that calls the one it gets, which converts a page, and raises ``ValueError`` if an
                 extension has a mistake. It must be there if there are extensions.
+            images: The ``LazyImages``, if images are to be described for browsers.
         """
         self.__extensions = extensions
         self.__in_markdown = in_markdown
+        self.__images = images
         self.__reader = reader
         self.__steps = reader.steps
         self.__converted = {}
@@ -226,9 +242,13 @@ class Converter:
         Raises:
             ValueError: If an extension has a mistake.
         """
+        extensions = self.__extensions
+        if self.__images:
+            self.__images.page = name
+            extensions = (self.__images, *extensions)
         if not self.__extensions:
-            return to_html(text)
+            return to_html(text, *extensions)
         try:
-            return self.__in_markdown(lambda: to_html(text, *self.__extensions))
+            return self.__in_markdown(lambda: to_html(text, *extensions))
         except ValueError as e:
             raise ValueError(name + ": " + str(e)) from e

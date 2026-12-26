@@ -25,6 +25,7 @@ from ssss.configuration.checks import (
     refuse_taken_blog_url,
     refuse_unknown_encoding,
     refuse_unusable_dates,
+    refuse_unusable_images,
     refuse_wrong_kinds,
     warn_about_subdirectory,
     warn_about_unknown_names,
@@ -99,6 +100,7 @@ def build_config(settings, arguments, settings_file) -> dict:
         - ``env_globals``: The variables that every template can use: ``site``, each name in it, ``charset``, and the three
           above that start with ``no_``.
         - ``agent_ready``: Whether files for AI agents are written.
+        - ``images``: The setting ``images``, or an empty dict.
         - ``automatic_dates``: The setting ``dates``, or an empty dict.
         - ``read_only``: Whether the source must stay as it is.
         - ``strict``: Whether a warning is a fault. Then ``read_only`` is true too.
@@ -119,6 +121,8 @@ def build_config(settings, arguments, settings_file) -> dict:
     site |= {"blog_url": route.url()} | ({"seo": False} if arguments.no_seo else {})
     refuse_taken_blog_url(route.url(), places["searchpath"])
     warn_about_subdirectory(site["url"])
+    images = _names_and_values(settings.get("images"), "images")
+    refuse_unusable_images(images)
     agent_ready = arguments.agent_ready or settings.get("agent_ready") is True
     if agent_ready:
         check_agent_settings(site)
@@ -126,7 +130,7 @@ def build_config(settings, arguments, settings_file) -> dict:
     older_dates_file = Path(settings_file).with_suffix(".dates.yml")
     variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out
     return places | reading | left_out | {
-        "route": route, "env_globals": variables, "agent_ready": agent_ready,
+        "route": route, "env_globals": variables, "agent_ready": agent_ready, "images": images,
         "automatic_dates": _automatic_dates(settings), "read_only": arguments.read_only or arguments.strict,
         "strict": arguments.strict, "older_dates_file": older_dates_file,
         "not_sources": (places["outpath"], settings_file, older_dates_file)}
