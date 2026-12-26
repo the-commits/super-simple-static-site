@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v3.8.0b3 (2026-12-26)
+
+### Feat
+
+- name pages without a title after their heading in breadcrumbs
+- move the dates from 3.7.0 to the pages, and build without writing in them
+- write the dates of a post in its front matter
+
+### Fix
+
+- warn also when Updated was removed together with a change
+- build a source that nobody may write in, also without its empty directories
+- warn about a post that got a new name and a new text in the same commit
+- never give a page new readers when its dates are saved
+- save the dates of a page through a copy with a name of its own
+- never stop a build when git can't say when the last commit was made
+- write Updated above Date, and follow a renamed page with a date of its own
+- notice a change that was committed without a build, and keep dates that can't be written
+- build first, and move the dates from 3.7 to the pages last
+- say which letter the encoding lacks, and where it can come from
+- write dates in pages that start with a tag, and never leave a page half written
+
 ## v3.7.7 (2026-12-25)
 
 ### Fix
