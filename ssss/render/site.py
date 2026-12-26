@@ -58,7 +58,7 @@ class Site:
         Args:
             config: The settings: ``searchpath``, ``outpath``, ``encoding``, ``env_globals``, ``route``, ``rules``,
                 ``agent_ready`` and ``not_sources``. It can have ``steps``, and what plugins offer: ``functions``, ``filters``,
-                ``markdown`` with ``markdown_mistake``, and ``lent``. The rules are asked in their order, and before the
+                ``markdown`` with ``in_markdown``, and ``lent``. The rules are asked in their order, and before the
                 ones for binary and other files.
             engine: The ``Engine`` that finds the source files and reads the templates.
             dates: The ``AutomaticDates``. Without it, only a page that says ``yes`` gets dates.
@@ -76,7 +76,7 @@ class Site:
         self.functions = config.get("functions", {})
         self.filters = config.get("filters", {})
         self.extensions = config.get("markdown", ())
-        self.converter = Converter(self.reader, self.extensions, config.get("markdown_mistake"))
+        self.converter = Converter(self.reader, self.extensions, config.get("in_markdown"))
         self.output = Output(config["outpath"], self.encoding, self.steps)
         has_a_blog = os.path.isdir(self.path(application_default_blog_directory()))
         self.blog = Blog(self.__list_posts, has_a_blog, self.route, self.steps)

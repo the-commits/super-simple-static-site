@@ -6,9 +6,14 @@ import sys
 import unittest
 
 import yaml
+from jinja2 import Environment, nodes
+from jinja2.meta import find_undeclared_variables
 
 from scaffolded import Scaffolded
+from ssss.common.application.variables import read_shared_file, shared_files
 from ssss.common.io import html_charset
+from ssss.render import ALWAYS_FROM_SSSS, FUNCTIONS_OF_SSSS, VALUES_IN_TEMPLATES
+from ssss.render.engine import FILTERS
 
 STYLESHEET = "static/css/blades.min.css"
 
@@ -97,6 +102,25 @@ class FilesOfYourOwn(Scaffolded):
     def test_a_page_cannot_include_shared_files(self):
         self.page("index.md", '{% include "_templates/default.j2" %}')
         self.assertIn("only layouts can include", self.ssss().stdout)
+
+
+class NamesForPlugins(unittest.TestCase):
+    ALWAYS_GIVEN_WHEN_RENDERED = set()
+
+    def test_a_new_name_in_a_template_never_takes_one_from_a_plugin(self):
+        environment = Environment()
+        environment.filters.update(FILTERS)
+        known = {*ALWAYS_FROM_SSSS, *VALUES_IN_TEMPLATES, *FUNCTIONS_OF_SSSS, *self.ALWAYS_GIVEN_WHEN_RENDERED}
+        read = set()
+        for name in shared_files():
+            if name.startswith("_templates/"):
+                template = environment.parse(read_shared_file(name))
+                set_here = {target.name for assign in template.find_all(nodes.Assign) for target in assign.find_all(nodes.Name)
+                            if target.ctx == "store"}
+                read |= find_undeclared_variables(template)
+                self.assertEqual(find_undeclared_variables(template) - known - set_here, set(), name + " reads a new name. A "
+                                 "plugin may have a function called that. Read it from site, or give it in every rendering")
+        self.assertLessEqual({*VALUES_IN_TEMPLATES}, read | {"blog_url", "email"})
 
 
 class Charset(Scaffolded):

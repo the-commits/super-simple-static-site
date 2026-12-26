@@ -17,6 +17,10 @@ from ssss.render.value import MarkdownName, MarkdownUrl, Name, OutputName
 
 ALWAYS_FROM_SSSS = ("site", "content", "page_url", "breadcrumbs", "markdown_url")
 FUNCTIONS_OF_SSSS = ("posts", "all_topics")
+VALUES_IN_TEMPLATES = (
+    "author", "blog_url", "charset", "content_without_heading", "date", "description", "email", "fediverse", "image",
+    "image_alt", "image_height", "image_width", "language", "locale", "me", "no_feed", "no_llm", "no_sitemap", "page_heading",
+    "page_heading_id", "page_topics", "pages", "title", "topic", "twitter", "updated", "url")
 
 
 class _PageRule(Rule):
