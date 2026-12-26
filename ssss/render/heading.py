@@ -9,7 +9,10 @@ from html import escape, unescape
 COMMENT = r"<!--(?:(?!-->).)*-->"
 FIRST_HEADING = re.compile(r"((?:\s|" + COMMENT + r")*)<h1>(.*?)</h1>\s*", re.DOTALL | re.IGNORECASE)
 HEADING_FROM_MARKDOWN = re.compile(r"<h1>(.*?)</h1>", re.DOTALL)
+TO_THE_LAST_END_FROM_MARKDOWN = re.compile(r".*</h1>", re.DOTALL)
 ANY_OTHER_HEADING = re.compile(r"<h1(?:\s[^>]*)?>(.*?)</h1>", re.DOTALL | re.IGNORECASE)
+TO_THE_LAST_END = re.compile(r".*</h1>", re.DOTALL | re.IGNORECASE)
+HEADINGS = ((HEADING_FROM_MARKDOWN, TO_THE_LAST_END_FROM_MARKDOWN), (ANY_OTHER_HEADING, TO_THE_LAST_END))
 TAG = re.compile(r"<[^>]+>")
 LINE_BREAK = re.compile(r"\s*\n\s*")
 WRITTEN_LINE_BREAK = re.compile(r"<br(?:[\s/][^>]*)?>", re.IGNORECASE)
@@ -35,8 +38,12 @@ def heading_text(content) -> str:
         ('Cats', '')
     """
     shown = re.sub(COMMENT, "", content, flags=re.DOTALL)
-    found = HEADING_FROM_MARKDOWN.search(shown) or ANY_OTHER_HEADING.search(shown)
-    return _without_markup(found.group(1)) if found else ""
+    for heading, to_the_last_end in HEADINGS:
+        with_an_end = to_the_last_end.match(shown)
+        found = with_an_end and heading.search(with_an_end.group())
+        if found:
+            return _without_markup(found.group(1))
+    return ""
 
 
 def _without_markup(heading) -> str:

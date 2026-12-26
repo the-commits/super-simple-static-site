@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import unittest
 from collections import Counter
 from datetime import date
 
@@ -21,6 +23,7 @@ from ssss.configuration.arguments import read_arguments
 from ssss.configuration.settings import build_config, read_settings, with_defaults
 from ssss.generate.site import build
 from ssss.generate.special_files import is_special
+from ssss.render.heading import heading_text
 from ssss.serve.preview import Preview
 
 LAYOUT = ("<title>{{ title }}</title>{% for post in posts('blog') %}[{{ post.title }}|{{ post.date }}|{{ post.page_url }}]"
@@ -171,6 +174,23 @@ class RunOnce(Hooked):
         built = self.built_with(("html", count))
         self.assertEqual(set(times.values()), {1}, times)
         self.assertIn("Docs 1/A 1/B 1/</nav>", built["docs/a/b.html"])
+
+    def test_a_page_is_converted_once_also_when_its_heading_is_asked_for_afterwards(self):
+        self.page("docs/tea.md", "# Tea\n\nHi\n")
+        self.page("zebra.md", "Title: Z\n\n{% for post in posts('docs') %}[{{ post.title }}]{% endfor %}\n")
+        pages = []
+        built = self.built_with(("html", lambda html, page: pages.append(page) or html))
+        self.assertEqual(pages.count("docs/tea.md"), 1, pages)
+        self.assertIn("[Tea]", built["zebra.html"])
+
+
+class LongText(unittest.TestCase):
+    def test_a_heading_is_found_at_once_among_thousands_that_never_end(self):
+        for text, heading in (("<h1>" * 20000, ""), ("<h1>Tea</h1>" + "<h1>" * 20000, "Tea"),
+                              ("<h1>" * 20000 + "Tea</H1>", "Tea")):
+            started = time.process_time()
+            self.assertEqual(heading_text(text), heading)
+            self.assertLess(time.process_time() - started, 1)
 
 
 class LostText(Hooked):
