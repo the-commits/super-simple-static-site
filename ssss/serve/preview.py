@@ -49,7 +49,7 @@ class Preview:
         self.__whole = Path(directory, "whole")
         self.__lock = Lock()
         self.__cache = FileCache()
-        self.__encoding = None
+        self.__read_as = None
         self.__site = None
         self.__untold = []
 
@@ -103,7 +103,7 @@ class Preview:
         """
         if self.__site.render_one(name):
             return (self.__pages / name).read_bytes()
-        if is_special(name):
+        if is_special(name) or self.config.get("more_files"):
             return self.__from_whole_build(name)
         return self.__copy_of_page(name)
 
@@ -116,8 +116,9 @@ class Preview:
         for made_before in (self.__pages, self.__whole):
             shutil.rmtree(made_before, ignore_errors=True)
         self.config = self.__read_config()
-        if self.config["encoding"] != self.__encoding:
-            self.__cache, self.__encoding = FileCache(), self.config["encoding"]
+        read_as = self.config["encoding"], self.config.get("markdown")
+        if read_as != self.__read_as:
+            self.__cache, self.__read_as = FileCache(), read_as
         with warnings_told_in(self.config.get("steps") or Steps()):
             return open_site(*self.__what_to_build(self.__pages), self.__cache.of_file)
 
@@ -136,7 +137,7 @@ class Preview:
         return config, committed, moving_dates(config, config["automatic_dates"]).changes, self.__now
 
     def __from_whole_build(self, name):
-        """Find a special file in a whole build, which is made the first time.
+        """Find a special file, or one from a plugin, in a whole build, which is made the first time.
 
         Args:
             name: The path of the file.

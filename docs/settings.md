@@ -26,6 +26,7 @@ site:
 | `clean_urls` | `no` | `yes` leaves out `.html` in addresses, for a web server that also answers without it |
 | `dates` | off | Which [dates](dates.md#automatic-dates) ssss writes in the posts: `published` and `updated`, with `yes` or `no` for each |
 | `agent_ready` | `no` | `yes` adds [files for AI agents](agent-ready.md) to every build, as `--agent-ready` does for one (beta) |
+| `plugins` | none | [Plugins](plugins.md) that add to the site or change how it is built (beta) |
 | `site` | | See below |
 
 ssss warns about any other name, such as `folowlinks`, since it does nothing. A name that starts with `x-` gives no warning: it is

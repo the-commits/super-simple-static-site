@@ -13,11 +13,11 @@ from .dates import Change
 from .dates import is_automatic
 from .dates import is_on_a_later_day
 from .dates import words_of
-from .engine import JinjaEngine
+from .engine import JinjaEngine, filter_names
 from .listing import posts
 from .page import find_template
 from .route import BlogRoute
-from .rule import CopyRule, MarkdownRule, PlainRule
+from .rule import ALWAYS_FROM_SSSS, NAMES_IN_TEMPLATES, CopyRule, MarkdownRule, PlainRule
 from .site import Site
 from .specification import Binary, Matching, Visible
 from .value import CleanPageUrl, MarkdownName, MarkdownUrl, Name, OutputName, PageUrl, Url

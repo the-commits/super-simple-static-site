@@ -8,6 +8,7 @@ import shutil
 
 from ssss.common.fs.directory import create_directory_if_not_exists
 from ssss.common.steps import Steps
+from ssss.render.value import Name
 
 
 class Output:
@@ -60,6 +61,32 @@ class Output:
         """
         self.copies.add(name.value())
         self.write(name, lambda: text)
+
+    def has(self, name) -> bool:
+        """Tell if there is a file or a directory with a certain name.
+
+        Args:
+            name: The path in the built site, as text.
+
+        Returns:
+            True if there is.
+        """
+        return os.path.lexists(os.path.join(self.directory, name))
+
+    def write_as_given(self, name, content):
+        """Write a file that a plugin has made. A text goes through the step ``write``, and is written as UTF-8.
+
+        Args:
+            name: The path in the built site, as text.
+            content: The text, or the bytes.
+
+        Raises:
+            OSError: If the file can't be written.
+        """
+        is_text = isinstance(content, str)
+        content = self.__steps.run("write", name, lambda: content).encode("utf-8") if is_text else content
+        with open(self.__path(Name(name)), "wb") as file:
+            file.write(content)
 
     def copy(self, file, name):
         """Copy a file, such as an image, without changing its content.

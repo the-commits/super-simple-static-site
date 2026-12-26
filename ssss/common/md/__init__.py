@@ -3,7 +3,9 @@
 
 """Markdown pages as people write them: the front matter, the dates and the text, before anything is made of them."""
 
+from .conversion import PAGE_EXTENSIONS
 from .conversion import converter
+from .conversion import page_extension
 from .dates import iso_date
 from .dates import iso_moment
 from .dates import iso_moment_with_offset

@@ -14,8 +14,10 @@ from ssss.common.steps import Steps
 from ssss.configuration.arguments import read_arguments
 from ssss.configuration.checks import refuse_missing_source
 from ssss.configuration.default import config_file_path
+from ssss.configuration.plugins import directory_of_plugins, with_plugins, with_variables
 from ssss.configuration.settings import build_config, read_settings, with_defaults
 from ssss.configuration.starter import create_content, create_structure, customize, write_starter_settings
+from ssss.plugins import chosen_plugins, load_plugins
 
 
 class Application:
@@ -114,20 +116,29 @@ class Application:
     def __read(self, defaults) -> tuple[dict, dict]:
         """Read the settings, in the step ``settings``. All checks are made on what the hooks want them to be.
 
+        The plugins are loaded first, since they can have hooks for that step too.
+
         Args:
             defaults: The default settings.
 
         Returns:
-            The settings as they are in the file, with default values, and then those of the build, with the ``steps``.
+            The settings as they are in the file, with default values, and then those of the build, with the ``steps`` and what
+            the plugins offer.
 
         Raises:
             OSError: If the file can't be read.
-            ValueError: If a setting can't be used.
+            ValueError: If a setting or a plugin can't be used.
         """
-        with warnings_told_in(self.__steps):
-            said = self.__steps.run("settings", "", lambda: read_settings(self.__settings_file))
+        written = read_settings(self.__settings_file)
+        chosen, directory = chosen_plugins(written.get("plugins")), directory_of_plugins(self.__settings_file)
+        offered = load_plugins(chosen, directory, serving=self.port() is not None)
+        steps = self.__steps.with_more(offered.hooks, offered.listeners)
+        with warnings_told_in(steps):
+            said = steps.run("settings", "", lambda: written)
+            defaults = with_variables(defaults, with_defaults(defaults, said), offered)
             settings = with_defaults(defaults, said)
-            return settings, build_config(settings, self.__arguments, self.__settings_file) | {"steps": self.__steps}
+            config = build_config(settings, self.__arguments, self.__settings_file) | {"steps": steps}
+            return settings, with_plugins(config, offered, directory) if chosen.production or chosen.dev else config
 
     def port(self) -> int | None:
         """Tell where to show the site while it is written.

@@ -4,6 +4,7 @@
 import os
 import random
 import shutil
+import sys
 import tempfile
 import time
 from datetime import datetime
@@ -12,6 +13,7 @@ from pathlib import Path
 from scaffolded import Scaffolded
 
 from ssss.common.application import application_default_config_data
+from ssss.configuration.application import Application
 from ssss.configuration.arguments import read_arguments
 from ssss.configuration.settings import build_config, read_settings, with_defaults
 from ssss.render.cache import NEWLY_SAVED
@@ -105,6 +107,63 @@ class SameAsABuild(Previewed):
         for number in range(14):
             chosen.choice(changes)()
             self.assert_same_as_a_build("change " + str(number) + ": ")
+
+
+class WithPlugins(Previewed):
+    CODE = """
+def plugin(add, settings):
+    add.markdown("toc", permalink="WORD")
+
+    @add.function
+    def tea(): return "WORD"
+
+    @add.hook("html")
+    def end(html, page): return html + "WORD"
+
+    @add.files
+    def files(pages): return {"data/titles.txt": "WORD" + ",".join(page["title"] for page in pages)}
+"""
+    WATCHING = """
+def plugin(add, settings):
+    @add.event("*")
+    def log(event):
+        with open(settings["file"], "a") as file: file.write(event.step + " " + event.page + "\\n")
+"""
+
+    def setUp(self):
+        super().setUp()
+        sys.argv = ["ssss", "--serve", "--read-only"]
+        self.addCleanup(setattr, sys, "argv", ["ssss"])
+        (self.root / "plugins").mkdir()
+        self.settings(plugins={"hooks": True, "events": True, "production": {"tea": None},
+                               "dev": {"log": {"file": str(self.root / "log.txt")}}})
+        (self.root / "plugins/log.py").write_text(self.WATCHING.replace("\\\\", "\\"))
+        self.write("one")
+        self.page("a.md", "# Green\n\n{{ tea() }}\n")
+        self.preview = Preview(Application().read_config_again, self.shown)
+
+    def write(self, word):
+        (self.root / "plugins/tea.py").write_text(self.CODE.replace("WORD", word))
+
+    def test_the_same_as_a_build_also_when_a_plugin_changes(self):
+        for word in ("one", "two", "six"):
+            self.write(word)
+            self.assert_same_as_a_build(word)
+            self.assertIn(word.encode(), self.preview.show("a.html"))
+            self.assertTrue(self.preview.show("data/titles.txt").startswith(word.encode()))
+        self.assertIsNone(self.preview.show("data/nothing.txt"))
+        self.assertIn("html a.md\n", (self.root / "log.txt").read_text())
+
+    def test_a_dev_plugin_may_only_watch(self):
+        for line in ("@add.function", "@add.filter", "@add.variables", "@add.files", "@add.hook('html')"):
+            (self.root / "plugins/log.py").write_text(
+                "def plugin(add, settings):\n    " + line + "\n    def x(*a): return 1\n")
+            self.preview.forget()
+            with self.assertRaisesRegex(ValueError, r"plugin log \(log.py, line 2\).*Move it to production"):
+                self.preview.show("a.html")
+        (self.root / "plugins/log.py").write_text("def plugin(add, settings): add.markdown('toc')")
+        with self.assertRaisesRegex(ValueError, "Move it to production"):
+            self.preview.show("a.html")
 
 
 class WhileSomeoneWrites(Previewed):

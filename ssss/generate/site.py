@@ -13,6 +13,7 @@ from ssss.generate.dates import (
     write_dates,
 )
 from ssss.generate.forgotten import warn_about_forgotten_updates
+from ssss.generate.more_files import write_more_files
 from ssss.generate.older_dates import moving_dates, save_moved_dates, with_new_dates
 from ssss.generate.output import empty_output
 from ssss.generate.special_files import SpecialFiles
@@ -86,7 +87,7 @@ def _save_dates(config, moving, new):
 
 
 def bake(config, committed, moving, now=None) -> Site:
-    """Empty the output, render the pages and write the special files. Nothing is written in the source.
+    """Empty the output, render the pages, and write the special files and those of plugins. Nothing is written in the source.
 
     Args:
         config: The settings, see ``build_config``.
@@ -105,7 +106,10 @@ def bake(config, committed, moving, now=None) -> Site:
     empty_output(config["outpath"], config["searchpath"])
     site = open_site(config, committed, moving, now)
     site.render()
-    SpecialFiles(config, site.output.copies, site.meta_of_built).write()
+    special_files = SpecialFiles(config, site.output.copies, site.meta_of_built)
+    special_files.write()
+    if config.get("more_files"):
+        site.steps.run("files", "", lambda: write_more_files(config["more_files"], special_files.pages, site.output))
     return site
 
 
@@ -127,6 +131,7 @@ def open_site(config, committed, moving, now=None, remember=read_again) -> Site:
         encoding=config["encoding"],
         followlinks=config["followlinks"],
         variables=config["env_globals"],
+        filters=config.get("filters"),
     )
     dates = AutomaticDates(config["automatic_dates"], committed.before_change, now, moving)
     return Site(config, engine, dates, remember)
