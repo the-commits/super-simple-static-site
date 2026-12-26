@@ -90,6 +90,45 @@ class WithDates(Scaffolded):
         self.page("blog/" + name + ".md", "\n".join(("Title: " + name, *lines, "", "Text", "")))
 
 
+HOW_TO_WRITE_IT = ". Write it as 2026-12-24 or 2026-12-24 18:00"
+
+
+class Unreadable(WithDates):
+    def warnings_for(self, front_matter, name="blog/tea.md"):
+        self.page(name, front_matter + "\n\nTea\n")
+        result = self.ssss()
+        (self.root / "site/source" / name).unlink()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return [line for line in result.stderr.splitlines() if "can't be read" in line]
+
+    def test_a_date_that_does_not_exist_is_warned_about_on_every_page(self):
+        for written in ("soon", "2026-02-30", "9999-99-99", "2026/12/24"):
+            for name in ("blog/tea.md", "tea.md", "blog/old/tea.md"):
+                self.assertEqual(self.warnings_for("Date: " + written, name),
+                                 [name + ": Date can't be read, so it doesn't count: " + written
+                                  + HOW_TO_WRITE_IT])
+
+    def test_a_time_that_does_not_exist_is_warned_about(self):
+        for written in ("2026-12-20 10:00+01:99", "2026-12-20 25:00", "2026-12-20 soon", "20 Dec 2026 10:00 +0199",
+                        "December 24, 2026 6:00 PM", "Thu, 24 Dec 2026 18:00:00 +01:00", "24 Dec 2026 18:00 CET",
+                        "24 Dec 2026 18:00 +1", "24 Dec 2026 18:00 - 20:00"):
+            self.assertEqual(self.warnings_for("Date: " + written),
+                             ["blog/tea.md: the time in Date can't be read as it is written: " + written + HOW_TO_WRITE_IT])
+
+    def test_each_date_of_a_page_is_warned_about_once(self):
+        self.assertEqual(len(self.warnings_for("Date: soon\nUpdated: later")), 2)
+
+    def test_what_can_be_read_is_not_warned_about(self):
+        for written in ("24 Dec 2026 18:00", "24 Dec 2026 18:00:30 GMT", "24 Dec 2026 18:00 EST", "24 Dec 2026 18:00 Z",
+                        "December 24, 2026 18:00", "2026-1-2", "2026-01-02 9.05", "2026-01-02T09:05:30Z",
+                        "Fri, 02 Jan 2026 09:05:00 +0100",
+                        "January 2, 2026", "yes", "no", ""):
+            self.assertEqual(self.warnings_for("Date: " + written + "\nUpdated: " + written), [], written)
+
+    def test_a_page_that_is_not_published_is_not_warned_about(self):
+        self.assertEqual(self.warnings_for("Date: soon", "blog/_draft.md"), [])
+
+
 class EndOfTime(WithDates):
     def test_a_changed_post_from_there_never_stops_the_build(self):
         for written in ("0001-01-01 00:00+14:00", "9999-12-31 23:59-12:00"):

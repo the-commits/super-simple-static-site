@@ -17,6 +17,7 @@ from functools import lru_cache
 
 ISO_DAY = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
 CLOCK = re.compile(r"([01]?\d|2[0-3])[:.](\d\d)((?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d(?::?[0-5]\d)?)?)")
+CLOCK_WITH_A_ZONE = re.compile(r"\d[:.]\d\d(?:[:.]\d\d)?\s*(?:[+-]\d{4}|UTC?|GMT|Z|[ECMP][SD]T)?")
 HAS_A_CLOCK = re.compile(r"\d[:.]\d\d")
 OFFSET_WITH_TOO_MANY_MINUTES = re.compile(r"\d[:.]\d\d\s*[+-]\d\d:?[6-9]\d(?!\d)")
 OFFSETS = (timedelta(hours=-12), timedelta(hours=14))
@@ -171,6 +172,31 @@ def rss_date(value) -> str:
     """
     day = parse_date(value)
     return format_datetime(_in_utc_unless_told(parse_moment(value) or datetime.combine(day, time.min))) if day else ""
+
+
+def unreadable_part(value) -> str:
+    """Tell what in a date can't be read, so that its writer can be told.
+
+    Args:
+        value: What the front matter says: a text, a list of lines where only the first counts, or ``None``.
+
+    Returns:
+        ``date`` if it isn't a date. ``time`` if the day can be read but not everything that follows it, such as ``PM``. An
+        empty text if everything can be read, or if nothing is written.
+
+    Example:
+        >>> unreadable_part("2026-02-30"), unreadable_part("2026-03-07 25:00"), unreadable_part("March 7, 2026")
+        ('date', 'time', '')
+    """
+    text = _text(value)
+    if not parse_date(text):
+        return "date" if text else ""
+    if ISO_DAY.match(text):
+        is_read = parse_moment(text) or not ISO_DAY.sub("", text)
+    else:
+        clock = HAS_A_CLOCK.search(text)
+        is_read = not clock or (parse_moment(text) and CLOCK_WITH_A_ZONE.fullmatch(text, clock.start()))
+    return "" if is_read else "time"
 
 
 def _text(value) -> str:
