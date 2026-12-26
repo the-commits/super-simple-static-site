@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from functools import partial
 from io import BytesIO
 from pathlib import Path
+from zlib import crc32
 
 from PIL import Image, ImageChops, ImageCms, ImageOps, ImageStat
 from PIL.PngImagePlugin import PngInfo
@@ -138,6 +139,11 @@ class SmallerImage(unittest.TestCase):
         for content in (photo[:len(photo) // 2], photo[:20], b"\x89PNG", b"RIFF"):
             with self.assertRaises(ValueError):
                 smaller_image(content, 32)
+        huge = bytearray(saved(noise(), "PNG"))
+        huge[16:24] = struct.pack(">II", 40000, 40000)
+        huge[29:33] = struct.pack(">I", crc32(huge[12:29]))
+        with self.assertRaisesRegex(ValueError, "too many pixels"):
+            smaller_image(bytes(huge), 32)
 
 
 def image_size_of(content):
