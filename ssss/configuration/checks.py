@@ -24,7 +24,9 @@ from ssss.common.fs.directory import holds
 
 logger = logging.getLogger(__name__)
 
-SETTINGS = ("source", "output", "data", "encoding", "followlinks", "clean_urls", "dates", "agent_ready", "plugins", "site")
+SETTINGS = ("source", "output", "data", "encoding", "followlinks", "clean_urls", "dates", "agent_ready", "plugins",
+            "images", "site")
+IMAGES = ("lazy",)
 MORE_UNDER_SITE = ("content_signal", "icon", "icon_sizes", "image_height", "image_width", "locale", "me", "touch_icon")
 ALMOST_THE_SAME = 0.8
 TEXT_COUNTS_AS = {"followlinks": "yes", "clean_urls": "no", "agent_ready": "no", "seo": "yes"}
@@ -135,6 +137,22 @@ def refuse_unusable_dates(chosen):
     """
     if set(chosen) - {"published", "updated"} or not all(isinstance(value, bool | None) for value in chosen.values()):
         raise ValueError("dates must say yes or no to published and updated, without quotes, not " + str(chosen))
+
+
+def refuse_unusable_images(chosen):
+    """Refuse ``images`` with an unknown name, or with something else than yes or no.
+
+    Args:
+        chosen: The setting. It may be empty.
+
+    Raises:
+        ValueError: If something can't be used.
+    """
+    for name, value in chosen.items():
+        if name not in IMAGES:
+            raise ValueError("images: " + str(name) + " isn't known. Choose " + " or ".join(IMAGES))
+        if not isinstance(value, bool | None):
+            raise ValueError("images: " + name + " must be yes or no, without quotes, not " + str(value))
 
 
 def refuse_missing_source(searchpath):
