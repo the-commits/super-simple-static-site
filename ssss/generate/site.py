@@ -10,6 +10,7 @@ from ssss.generate.older_dates import moving_dates, save_moved_dates, with_new_d
 from ssss.generate.output import empty_output
 from ssss.generate.special_files import SpecialFiles
 from ssss.render import AutomaticDates, JinjaEngine, Site
+from ssss.render.cache import read_again
 
 
 def build(config):
@@ -27,8 +28,7 @@ def build(config):
     """
     moving = moving_dates(config, config["automatic_dates"])
     committed = Committed(config["searchpath"], config["encoding"], config["rules"][0].is_satisfied_by)
-    site = bake(config, committed, moving.changes)
-    SpecialFiles(config.config, site.output.copies, site.meta_of_built).write()
+    site = bake(config.config, committed, moving.changes)
     if config["read_only"]:
         warn_about_unsaved_dates(site.dates.new)
     else:
@@ -39,29 +39,45 @@ def build(config):
 
 
 def bake(config, committed, moving) -> Site:
-    """Empty the output and render the pages.
+    """Empty the output, render the pages and write the special files. Nothing is written in the source.
 
     Args:
-        config: The settings, from ``Application``.
+        config: The settings, see ``build_config``.
         committed: The ``Committed`` for the source directory, which shows if a page has changed.
         moving: Dates from the older file that aren't written in the pages yet, a ``Change`` by ``Date`` or ``Updated`` for
             each source file. The pages are rendered as if they were.
 
     Returns:
-        The rendered ``Site``. It knows which dates are new, and what the special files need.
+        The rendered ``Site``. It knows which dates are new.
 
     Raises:
         ValueError: If the output holds files that ssss didn't build, or if something in the source has an error.
         OSError: If a file can't be read or written, or a template is missing.
     """
-    dates = AutomaticDates(config["automatic_dates"], committed.before_change, moving=moving)
     empty_output(config["outpath"], config["searchpath"])
+    site = open_site(config, committed, moving)
+    site.render()
+    SpecialFiles(config, site.output.copies, site.meta_of_built).write()
+    return site
+
+
+def open_site(config, committed, moving, remember=read_again) -> Site:
+    """Prepare a site. No page is read or written yet.
+
+    Args:
+        config: The settings, see ``build_config``.
+        committed: The ``Committed`` for the source directory.
+        moving: Dates from the older file, as in ``bake``.
+        remember: A function that is used as ``FileCache.of_file``.
+
+    Returns:
+        The ``Site``.
+    """
     engine = JinjaEngine(
         config["searchpath"],
         encoding=config["encoding"],
         followlinks=config["followlinks"],
         variables=config["env_globals"],
     )
-    site = Site(config, engine, dates)
-    site.render()
-    return site
+    dates = AutomaticDates(config["automatic_dates"], committed.before_change, moving=moving)
+    return Site(config, engine, dates, remember)

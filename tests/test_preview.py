@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+import os
+import random
+import tempfile
+import time
+from pathlib import Path
+
+from scaffolded import Scaffolded
+
+from ssss.common.application import application_default_config_data
+from ssss.configuration.arguments import read_arguments
+from ssss.configuration.settings import build_config, read_settings, with_defaults
+from ssss.render.cache import NEWLY_SAVED
+from ssss.serve.preview import Preview
+
+LAYOUT = "<title>{{ title }}</title>{% for post in posts('blog') %}{{ post.title }}|{% endfor %}{{ content }}"
+
+
+class Previewed(Scaffolded):
+    FLAGS = ("--read-only",)
+
+    def setUp(self):
+        super().setUp()
+        os.chdir(self.root)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.shown = Path(temporary.name)
+        self.preview = Preview(self.read_config, self.shown)
+
+    def read_config(self):
+        settings = with_defaults(application_default_config_data(), read_settings("ssss.yml"))
+        return build_config(settings, read_arguments(self.FLAGS), "ssss.yml")
+
+    def files(self):
+        return {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in self.root.rglob("*") if path.is_file()}
+
+    def assert_same_as_a_build(self, told=""):
+        built = self.build(*self.FLAGS)
+        self.preview.forget()
+        for name in random.sample(sorted(built), len(built)):
+            if name != ".ssss":
+                self.assertEqual(self.preview.show(name), built[name], told + name)
+
+
+class SameAsABuild(Previewed):
+    def test_every_file(self):
+        self.page("blog/tea.md", "Title: Tea\nDate: 2026-01-02\nTopics: Drinks\n\nHello\n")
+        self.page("photo.png", "not really")
+        self.page("own.txt", "{{ site.title }}")
+        self.assert_same_as_a_build()
+
+    def test_with_every_choice_that_moves_or_adds_files(self):
+        self.settings(clean_urls=True, agent_ready=True, encoding="latin-1", site={"blog_url": "/news/all"})
+        self.page("blog/tea.md", "Topics: Drinks\n\n# Tea & milk\n")
+        self.page("rss.xml", "my own")
+        self.assert_same_as_a_build()
+
+    def test_an_older_build_in_the_source_is_no_source(self):
+        self.settings(output="site/source/public", source="site/source")
+        self.assertEqual(self.ssss().returncode, 0)
+        self.assertIsNone(self.preview.show("public/index.html"))
+        self.assertIsNotNone(self.preview.show("index.html"))
+
+    def test_when_the_encoding_is_changed(self):
+        self.page("blog/named.md", "Title: T\u00e9\n")
+        self.page("blog/headed.md", "# T\u00e9\n")
+        time.sleep(NEWLY_SAVED / 10 ** 9)
+        self.assert_same_as_a_build("utf-8: ")
+        self.settings(encoding="latin-1")
+        self.assert_same_as_a_build("latin-1: ")
+
+    def test_after_many_changes(self):
+        chosen = random.Random(158)
+        blog = self.root / "site/source/blog"
+        changes = (
+            lambda: self.page("blog/" + chosen.choice("abc") + ".md", "Topics: Tea\n\n# " + str(chosen.random())),
+            lambda: self.page("blog/" + chosen.choice("abc") + ".md", "Title: {{ 1 + 1 }}\nTopics: Rust\n    Tea\n\nHi"),
+            lambda: self.page("_templates/blog.j2", LAYOUT + str(chosen.random())),
+            lambda: (self.root / "site/source/_templates/blog.j2").unlink(missing_ok=True),
+            lambda: self.settings(site={"title": str(chosen.random())}),
+            lambda: self.settings(clean_urls=chosen.choice([True, False]), encoding=chosen.choice(["utf-8", "latin-1"])),
+            lambda: (blog / "a.md").rename(blog / "d.md") if (blog / "a.md").exists() else None,
+            lambda: (blog / "b.md").unlink(missing_ok=True),
+        )
+        for number in range(14):
+            chosen.choice(changes)()
+            self.assert_same_as_a_build("change " + str(number) + ": ")
+
+
+class WhileSomeoneWrites(Previewed):
+    def test_nothing_is_written_in_the_site(self):
+        self.settings(dates={"published": True, "updated": True})
+        self.page("blog/tea.md", "# Tea\n")
+        before = self.files()
+        for name in ("index.html", "blog/tea.html", "rss.xml"):
+            self.assertIsNotNone(self.preview.show(name))
+        self.assertEqual(self.files(), before)
+
+    def test_only_what_is_asked_for_is_made(self):
+        self.preview.show("index.html")
+        self.assertEqual([path.name for path in self.shown.rglob("*") if path.is_file()], ["index.html"])
+
+    def test_a_missing_file_costs_no_build(self):
+        for name in ("favicon.ico", "nowhere/index.html", "../ssss.yml", "", "_templates/blog.j2", "static"):
+            self.assertIsNone(self.preview.show(name), name)
+        self.assertEqual([path for path in self.shown.rglob("*") if path.is_file()], [])
+
+    def test_a_mistake_says_where_and_goes_away_when_it_is_corrected(self):
+        self.page("tea.md", "# Tea\n\n{{ 1 / 0 }}\n")
+        with self.assertRaisesRegex(ValueError, r"tea\.md.*3"):
+            self.preview.show("tea.html")
+        self.assertIsNotNone(self.preview.show("index.html"))
+        self.page("tea.md", "# Tea\n")
+        self.preview.forget()
+        self.assertIn(b"Tea", self.preview.show("tea.html"))
+
+    def test_so_does_a_mistake_in_the_settings(self):
+        written = (self.root / "ssss.yml").read_text(encoding="utf-8")
+        (self.root / "ssss.yml").write_text("site: [", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "ssss.yml"):
+            self.preview.show("index.html")
+        (self.root / "ssss.yml").write_text(written, encoding="utf-8")
+        self.assertIsNotNone(self.preview.show("index.html"))
+
+    def test_a_change_is_seen_when_it_is_told(self):
+        self.page("tea.md", "# Green\n")
+        self.assertIn(b"Green", self.preview.show("tea.html"))
+        self.page("tea.md", "# Black\n")
+        self.preview.forget()
+        self.assertIn(b"Black", self.preview.show("tea.html"))

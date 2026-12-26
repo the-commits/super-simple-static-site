@@ -20,6 +20,7 @@ SKILL_NAME = "read-site"
 SKILLS = "/.well-known/agent-skills/"
 SKILL = SKILLS + SKILL_NAME + "/SKILL.md"
 CATALOG = "/.well-known/ai-catalog.json"
+AGENT_FILES = (SKILL, SKILLS + "index.json", CATALOG)
 
 
 def content_signal(chosen) -> str:

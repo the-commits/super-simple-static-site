@@ -166,8 +166,7 @@ class OwnPages(WithTopics):
     def test_posts_are_read_once(self):
         source = self.root / "site/source"
         site = Site({"searchpath": str(source), "outpath": str(self.root), "encoding": "utf-8", "env_globals": {},
-                     "route": BlogRoute(), "agent_ready": False, "settings_file": "ssss.yml",
-                     "older_dates_file": "ssss.dates.yml",
+                     "route": BlogRoute(), "agent_ready": False, "not_sources": (str(self.root),),
                      "rules": [MarkdownRule(r".*\.md")]}, JinjaEngine(str(source)))
         self.assertEqual(len(site.blog.posts("blog")), 1)
         (source / "blog/first-post.md").unlink()
