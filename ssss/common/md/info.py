@@ -117,10 +117,7 @@ def meta_of(text) -> dict:
         {'title': 'Green tea and black', 'topics': ['Tea', 'Drinks']}
     """
     header = "".join(takewhile(str.strip, io.StringIO(text, newline=None)))
-    meta_md = converter("meta")
-    meta_md.convert(header)
-
-    meta = dict(meta_md.Meta)
+    meta = _values_in(header)
     for key, value in meta.items():
         if isinstance(value, list) and len(value) == 1:
             meta[key] = value[0]
@@ -131,6 +128,27 @@ def meta_of(text) -> dict:
         if isinstance(meta.get(moment), list):
             meta[moment] = next(filter(str.strip, meta[moment]), "")
     return meta
+
+
+def _values_in(header) -> dict:
+    r"""Read the lines of front matter as the Markdown library does.
+
+    Only its first two steps are run. The others make HTML, which takes long for a long text with many unfinished links.
+
+    Args:
+        header: The front matter, or a text that has none.
+
+    Returns:
+        The keys in small letters, each with a list of its lines.
+
+    Example:
+        >>> _values_in("Title: Tea\nTopics: Tea\n    Drinks")
+        {'title': ['Tea'], 'topics': ['Tea', 'Drinks']}
+    """
+    md, lines = converter("meta"), header.split("\n")
+    for step in ("normalize_whitespace", "meta"):
+        lines = md.preprocessors[step].run(lines)
+    return md.Meta
 
 
 def _read_header(path, encoding) -> str:
