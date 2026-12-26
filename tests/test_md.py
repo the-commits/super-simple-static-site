@@ -2,6 +2,7 @@
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
 import tempfile
+import time
 import unittest
 from datetime import date
 from pathlib import Path
@@ -271,6 +272,13 @@ class ReadMeta(unittest.TestCase):
         body = ("x" * 100 + "\n") * 2000
         self.path.write_bytes("Title: Header only\n\n".encode("utf-8") + body.encode("utf-8") + b"\xff\xfe")
         self.assertEqual(read_meta(self.path), {"title": "Header only"})
+
+
+class LongParagraphs(unittest.TestCase):
+    def test_the_text_is_not_converted_to_read_the_front_matter(self):
+        started = time.process_time()
+        self.assertEqual(meta_of("Title: Tea\n" + "[a](" * 3000 + "\n\nText\n"), {"title": "Tea"})
+        self.assertLess(time.process_time() - started, 0.5)
 
 
 if __name__ == "__main__":
