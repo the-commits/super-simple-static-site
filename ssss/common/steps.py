@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+"""The steps of a build, where others can change a value or be told that something is done."""
+
+import time
+from collections import defaultdict
+from copy import deepcopy
+from typing import NamedTuple
+
+CHANGED = ("settings", "read", "meta", "markdown", "html", "layout", "write")
+WATCHED = ("build", "posts", "topics", "breadcrumbs", "copy", "sitemap", "feed", "llms", "robots", "agent_files", "dates",
+           "warning", "change", "show", "reload")
+EVERY_STEP = "*"
+
+
+class Event(NamedTuple):
+    """Tells that a step is done. It holds only plain data, so that it can be sent to another program.
+
+    Attributes:
+        step: The name of the step.
+        page: The source file that the step was for. Empty if it was for the whole site.
+        seconds: How long the step took, without the steps inside it.
+    """
+
+    step: str
+    page: str
+    seconds: float
+
+
+class Steps:
+    """Runs the steps of a build, with the hooks that change their values and the listeners that are told about them.
+
+    A hook gets a copy of the value and the name of the page, and returns the value to use instead. A listener gets an
+    ``Event`` when the step is done, and can't change anything.
+    """
+
+    def __init__(self, hooks=(), listeners=(), clock=time.perf_counter):
+        """Prepare the steps. Without hooks and listeners they cost almost nothing.
+
+        Args:
+            hooks: Pairs of a step in ``CHANGED`` and a function that takes the value and the page. Those for the same step are
+                called in their order, each with what the one before it returned.
+            listeners: Pairs of a step, or ``*`` for every step, and a function that takes an ``Event``.
+            clock: A function that gives the time in seconds.
+
+        Raises:
+            ValueError: If there is no such step, or if a hook is for a step that can only be watched.
+        """
+        self.__hooks = _by_step(hooks, CHANGED, " can't be changed. Choose one of ")
+        self.__listeners = _by_step(listeners, (EVERY_STEP, *CHANGED, *WATCHED), " isn't a step. Choose ")
+        self.__clock = clock
+        self.__seconds_inside = 0
+
+    def run(self, step, page, make) -> object:
+        """Run a step.
+
+        Args:
+            step: Its name, one of ``CHANGED`` or ``WATCHED``.
+            page: The source file that it is for. Empty if it is for the whole site.
+            make: A function without arguments that does the work, and returns the value of the step.
+
+        Returns:
+            The value, as the hooks want it.
+
+        Raises:
+            ValueError: If a hook returns another kind of value. Errors in the work, in a hook or in a listener come as they
+                are, and then nobody is told that the step is done.
+
+        Example:
+            >>> steps = Steps(hooks=[("markdown", lambda text, page: text.replace(":)", "\N{SLIGHTLY SMILING FACE}"))])
+            >>> steps.run("markdown", "tea.md", lambda: "Tea :)") == "Tea \N{SLIGHTLY SMILING FACE}"
+            True
+        """
+        if not self.__listeners:
+            return self.__changed(step, page, make())
+        started, before = self.__clock(), self.__seconds_inside
+        self.__seconds_inside = 0
+        try:
+            value = self.__changed(step, page, make())
+            self.__tell(Event(step, page, self.__clock() - started - self.__seconds_inside))
+            return value
+        finally:
+            self.__seconds_inside = before + self.__clock() - started
+
+    def __changed(self, step, page, value):
+        """Let the hooks of a step change its value.
+
+        Args:
+            step: The name of the step.
+            page: The source file.
+            value: What the step has made.
+
+        Returns:
+            The value that the last hook returned, or the same value if there are no hooks.
+
+        Raises:
+            ValueError: If a hook returns another kind of value.
+        """
+        for hook in self.__hooks.get(step, ()):
+            changed = hook(deepcopy(value), page)
+            if not isinstance(changed, type(value)):
+                raise ValueError("a hook for " + step + " gave " + type(changed).__name__ + " instead of "
+                                 + type(value).__name__ + ". Let it return the value")
+            value = changed
+        return value
+
+    def __tell(self, event):
+        """Tell those who listen that a step is done.
+
+        Args:
+            event: The ``Event``.
+        """
+        for listener in (*self.__listeners.get(event.step, ()), *self.__listeners.get(EVERY_STEP, ())):
+            listener(event)
+
+
+def _by_step(pairs, allowed, refusal) -> dict:
+    """Sort functions by the step they are for.
+
+    Args:
+        pairs: Pairs of a step and a function.
+        allowed: The steps to choose from.
+        refusal: What to say between the wrong name and the ones that are allowed.
+
+    Returns:
+        A list of functions for each step, in the order they were given.
+
+    Raises:
+        ValueError: If a step isn't allowed.
+    """
+    functions = defaultdict(list)
+    for step, function in pairs:
+        if step not in allowed:
+            raise ValueError(step + refusal + ", ".join(allowed).replace("*, ", "* or one of "))
+        functions[step].append(function)
+    return dict(functions)
