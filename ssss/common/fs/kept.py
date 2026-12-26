@@ -10,7 +10,7 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
-UNFINISHED = "unfinished-"
+UNFINISHED = {"prefix": "unfinished-", "suffix": ".ssss"}
 SECONDS_UNUSED = 90 * 24 * 60 * 60
 
 
@@ -39,7 +39,7 @@ class KeptFiles:
             pattern: A regular expression for the names of all files that are kept.
         """
         self.__directory = directory
-        self.__pattern = re.compile(pattern + "|" + UNFINISHED + r"\w+")
+        self.__pattern = re.compile(pattern + r"|unfinished-\w+\.ssss")
         self.__is_cleaned = not directory.is_absolute()
 
     def get(self, name, make) -> bytes | None:
@@ -77,7 +77,7 @@ class KeptFiles:
         """
         self.__directory.mkdir(parents=True, exist_ok=True)
         self.__clean()
-        number, unfinished = tempfile.mkstemp(dir=self.__directory, prefix=UNFINISHED)
+        number, unfinished = tempfile.mkstemp(dir=self.__directory, **UNFINISHED)
         try:
             with open(number, "wb") as opened:
                 opened.write(content)

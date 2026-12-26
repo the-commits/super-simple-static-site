@@ -73,6 +73,8 @@ def smaller_image(content, width) -> bytes | None:
             return _smaller(image, width, kind, HOW_TO_SAVE[kind] | colours)
     except Image.DecompressionBombError as e:
         raise ValueError("it has too many pixels") from e
+    except Image.UnidentifiedImageError as e:
+        raise ValueError("it can't be read as an image") from e
     except Exception as e:
         raise ValueError(str(e) or type(e).__name__) from e
 
@@ -115,8 +117,9 @@ def _colours_of_png(content, kind) -> object:
     from PIL.PngImagePlugin import PngInfo
 
     said = PngInfo()
+    before_the_image = content.partition(b"IDAT")[0]
     for name in COLOURS_OF_PNG if kind == "PNG" else ():
-        part = part_of_png(BytesIO(content), name)
+        part = part_of_png(BytesIO(before_the_image), name)
         if part:
             said.add(name, part)
     return said
@@ -159,5 +162,5 @@ def _with_full_colours(image) -> object:
         The same image, or one with full colours if it has a palette, or one colour that is transparent.
     """
     if "transparency" in image.info:
-        return image.convert("RGBA")
+        return image.convert("LA" if image.mode == "L" else "RGBA")
     return image.convert("RGB") if image.mode in FEW_COLOURS else image

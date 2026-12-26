@@ -67,6 +67,9 @@ class SmallerImage(unittest.TestCase):
             small = opened(smaller_image(saved(Image.new(mode, (64, 48)), kind, **options), 32))
             self.assertEqual(small.convert("RGBA").getpixel((5, 5))[3], 0)
 
+    def test_grey_stays_grey_when_one_shade_is_transparent(self):
+        self.assertEqual(opened(smaller_image(saved(noise(mode="L"), "PNG", transparency=0), 320)).mode, "LA")
+
     def test_two_colours_become_a_palette(self):
         self.assertEqual(opened(smaller_image(saved(Image.new("1", (64, 48), 1), "PNG"), 32)).mode, "P")
 
@@ -123,6 +126,13 @@ class SmallerImage(unittest.TestCase):
         for name, content in chunks.items():
             self.assertIn(name + content, small)
 
+    def test_colours_that_browsers_do_not_read_are_left_out(self):
+        content = saved(noise(), "PNG")
+        end = content.index(b"IEND") - 4
+        late = struct.pack(">I", 4) + b"gAMA" + struct.pack(">I", 100000)
+        content = content[:end] + late + struct.pack(">I", crc32(late[4:])) + content[end:]
+        self.assertNotIn(b"gAMA", smaller_image(content, 320))
+
     def test_a_photo_with_more_pictures_after_it(self):
         photo = saved(noise(), "MPO", save_all=True, append_images=[noise((64, 48))])
         self.assertEqual((ending_of_smaller(photo), opened(smaller_image(photo, 320)).size), (".jpg", (320, 240)))
@@ -142,6 +152,8 @@ class SmallerImage(unittest.TestCase):
         huge = bytearray(saved(noise(), "PNG"))
         huge[16:24] = struct.pack(">II", 40000, 40000)
         huge[29:33] = struct.pack(">I", crc32(huge[12:29]))
+        with self.assertRaisesRegex(ValueError, "^it can't be read as an image$"):
+            smaller_image(b"\x89PNG", 32)
         with self.assertRaisesRegex(ValueError, "too many pixels"):
             smaller_image(bytes(huge), 32)
 
@@ -179,13 +191,13 @@ class Kept(unittest.TestCase):
     def test_what_nobody_uses_is_removed(self):
         long_ago = time.time() - SECONDS_UNUSED - 9
         kept = self.kept(self.directory)
-        for name in ("used", "unused", "holiday.jpg"):
+        for name in ("used", "unused", "holiday.jpg", "unfinished-notes", "unfinished-a.ssss"):
             kept.get(name, self.make)
             os.utime(self.directory / name, (long_ago, long_ago))
         (self.directory / "directory").mkdir()
         self.kept(self.directory).get("used", self.make)
         self.kept(self.directory).get("another", self.make)
-        self.assertEqual(sorted(os.listdir(self.directory)), ["another", "directory", "holiday.jpg", "used"])
+        self.assertEqual(sorted(os.listdir(self.directory)), ["another", "directory", "holiday.jpg", "unfinished-notes", "used"])
 
     def test_a_file_that_can_only_be_read_is_used(self):
         self.kept(self.directory).get("a", self.make)
