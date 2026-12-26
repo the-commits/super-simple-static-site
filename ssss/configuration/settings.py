@@ -15,6 +15,7 @@ from ssss.common.application.variables import (
     application_default_followlinks,
     application_default_output,
     application_default_source,
+    application_default_widths,
     application_starter_config_data,
 )
 from ssss.common.fs.directory import get_full_path
@@ -98,9 +99,9 @@ def build_config(settings, arguments, settings_file) -> dict:
         - ``no_sitemap``, ``no_feed``, ``no_llm``: Whether these files are left out.
         - ``route``: Where the blog is published, and what the addresses of pages look like.
         - ``env_globals``: The variables that every template can use: ``site``, each name in it, ``charset``, the three above
-          that start with ``no_``, and ``ssss_lazy_images`` if images are lazy.
+          that start with ``no_``, and ``ssss_describes_images`` if ``images`` is on.
         - ``agent_ready``: Whether files for AI agents are written.
-        - ``images``: The setting ``images``, or an empty dict.
+        - ``images``: ``lazy`` and ``sizes``, or an empty dict if both are off.
         - ``automatic_dates``: The setting ``dates``, or an empty dict.
         - ``read_only``: Whether the source must stay as it is.
         - ``strict``: Whether a warning is a fault. Then ``read_only`` is true too.
@@ -127,8 +128,8 @@ def build_config(settings, arguments, settings_file) -> dict:
         check_agent_settings(site)
     left_out = _left_out(arguments, places["searchpath"])
     older_dates_file = Path(settings_file).with_suffix(".dates.yml")
-    lazy = {"ssss_lazy_images": True} if images.get("lazy") else {}
-    variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out | lazy
+    described = {"ssss_describes_images": True} if images else {}
+    variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out | described
     return places | reading | left_out | {
         "route": route, "env_globals": variables, "agent_ready": agent_ready, "images": images,
         "automatic_dates": _automatic_dates(settings), "read_only": arguments.read_only or arguments.strict,
@@ -221,14 +222,17 @@ def _images(settings) -> dict:
         settings: All settings.
 
     Returns:
-        What ``images`` says. Empty if it is missing, and then images are written as they always were.
+        ``lazy``, which is True or False, and ``sizes``, which is a list of widths. Empty if both are off, and then images are
+        written as they always were.
 
     Raises:
         ValueError: If it says something that can't be used.
     """
     chosen = _names_and_values(settings.get("images"), "images")
     refuse_unusable_images(chosen)
-    return chosen
+    lazy, sizes = bool(chosen.get("lazy")), chosen.get("sizes") or []
+    sizes = application_default_widths() if sizes is True else sizes
+    return {"lazy": lazy, "sizes": sizes} if lazy or sizes else {}
 
 
 def _with_empty_text_for_blanks(site) -> dict:

@@ -213,6 +213,15 @@ def application_default_source() -> str:
     return "site/source"
 
 
+def application_default_widths() -> list[int]:
+    """Give the widths of the smaller copies of images, for ``sizes: yes``.
+
+    Returns:
+        The widths in pixels: about those of a phone, a tablet and a computer.
+    """
+    return [480, 960, 1600]
+
+
 def application_default_followlinks() -> bool:
     """Say if symbolic links to directories in the source are followed when ``ssss.yml`` has no ``followlinks``.
 

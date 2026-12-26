@@ -65,6 +65,7 @@ These can only be watched, since they follow from the ones above:
 | `topics` | The topics of the blog are found |
 | `breadcrumbs` | The breadcrumbs of a page are made |
 | `copy` | A binary file is copied |
+| `resize` | The smaller copies of an image are written |
 | `sitemap` | `sitemap.xml` is written |
 | `feed` | `rss.xml` and `feed.xml` are written |
 | `llms` | `llms.txt` is written |

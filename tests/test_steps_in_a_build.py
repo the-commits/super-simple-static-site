@@ -14,6 +14,7 @@ import unittest
 from collections import Counter
 from datetime import date
 
+from PIL import Image
 from scaffolded import Scaffolded
 
 from ssss.common.application import application_default_config_data
@@ -236,6 +237,13 @@ class Watched(Hooked):
                            ("agent_files", ""), ("dates", "")):
             self.assertEqual(told.count((step, page)), 1, step)
         self.assertEqual(told[-1], ("build", ""))
+
+    def test_images_that_are_made_smaller(self):
+        self.settings(images={"sizes": [16]})
+        self.page("a.md", "![x](/a.png) ![x](/a.png) ![x](/small.png)\n")
+        for name, width in (("a.png", 64), ("small.png", 8)):
+            Image.new("RGB", (width, 8)).save(self.root / "site/source" / name)
+        self.assertEqual([page for step, page in self.told_about() if step == "resize"], ["a.png"])
 
     def test_what_is_left_out_is_not_told(self):
         self.FLAGS = ("--no-feed", "--read-only")
