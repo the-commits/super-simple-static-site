@@ -4,7 +4,11 @@
 import os
 from pathlib import Path
 
-from ssss.common.application.variables import application_default_data, application_default_encoding
+from ssss.common.application.variables import (
+    application_default_blog_directory,
+    application_default_data,
+    application_default_encoding,
+)
 from ssss.common.md import parse_date, read_meta, sortable_moment, title_from_name
 from ssss.render.engine import JinjaEngine
 from ssss.render.page import Converter
@@ -44,7 +48,7 @@ def _post_directory(searchpath, directory) -> Path:
     post_directory = Path(os.path.normpath(searchpath / directory))
     if post_directory != searchpath and searchpath not in post_directory.parents:
         raise ValueError("posts() directory is outside the source directory: " + str(directory))
-    if not post_directory.is_dir():
+    if not post_directory.is_dir() and post_directory != searchpath / application_default_blog_directory():
         raise FileNotFoundError("posts() directory not found: " + str(post_directory))
     return post_directory
 

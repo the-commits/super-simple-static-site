@@ -4,6 +4,7 @@
 import os
 import re
 import resource
+import shutil
 import subprocess
 import sys
 from datetime import datetime
@@ -257,6 +258,15 @@ class Updated(WithAutomaticDates):
         self.page("_projects/a.md", self.HEADER + "Updated: yes\n\nOther\n")
         self.ssss()
         self.assertRegex((self.source / "_projects/a.md").read_text(encoding="utf-8"), "Updated: " + A_MOMENT)
+
+    def test_a_source_that_nobody_may_write_in_is_built_as_git_gives_it(self):
+        self.page("index.md", "{% for p in posts('blog') %}{{ p.title }}{% endfor %}")
+        for directory in ("_templates", "blog"):
+            shutil.rmtree(self.source / directory)
+        shutil.rmtree(self.root / "site/build", ignore_errors=True)
+        before = set(self.source.rglob("*"))
+        self.assertIn("rss.xml", self.build("--read-only"))
+        self.assertEqual(set(self.source.rglob("*")), before)
 
     def test_a_link_that_leads_to_another_page_is_not_a_change_of_text(self):
         link = self.source / "blog/a.md"
