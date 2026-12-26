@@ -64,8 +64,9 @@ class SizeOfAnImage(unittest.TestCase):
     def test_what_nobody_can_say_the_size_of(self):
         turned = webp(b"VP8X", b"\x08" + bytes(9))
         for content in (b"", b"text", b"<svg/>", png(640, 480)[:20], png(0, 5), b"\xff\xd8", b"\xff\xd8\xff",
-                        b"\xff\xd8\xff\xda\0\2", b"\xff\xd8\xff\xe0\0\0", jpeg(640, 480)[:8], b"GIF89a", webp(b"VP8 ", b""), webp(b"VP8L", b""),
-                        webp(b"VP8X", b""), webp(b"ALPH", bytes(20)), b"\xff\xd8junk", turned):
+                        b"\xff\xd8\xff\xda\0\2", b"\xff\xd8\xff\xe0\0\0", jpeg(640, 480)[:8], b"GIF89a",
+                        webp(b"VP8 ", b""), webp(b"VP8L", b""), webp(b"VP8X", b""), webp(b"ALPH", bytes(20)),
+                        b"\xff\xd8junk", turned):
             self.assertIsNone(self.size(content), content)
 
 
@@ -135,6 +136,14 @@ class Lazy(Scaffolded):
         for images in (None, {}, {"lazy": False}):
             self.settings(images=images)
             self.assertEqual(self.images("![One](/a.png)\n"), ['<img alt="One" src="/a.png" />'])
+
+    def test_large_images_stay_inside_the_page(self):
+        (self.root / "site/source/_templates/default.j2").unlink()
+        self.page("tea.md", "![One](/a.png)\n")
+        rule = "img[decoding][width][height] { max-width: 100%; height: auto; }"
+        self.assertIn(rule, self.text(self.build(), "static/css/ssss.css"))
+        self.settings(images={"lazy": False})
+        self.assertNotIn("img[", self.text(self.build(), "static/css/ssss.css"))
 
     def test_mistakes_in_the_settings_are_refused(self):
         for images, told in ((True, "images must hold names and values"), ({"lazy": "yes"}, "images: lazy must be yes or no"),

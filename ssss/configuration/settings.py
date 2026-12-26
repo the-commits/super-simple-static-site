@@ -97,8 +97,8 @@ def build_config(settings, arguments, settings_file) -> dict:
         - ``followlinks``: Whether symbolic links to directories are followed.
         - ``no_sitemap``, ``no_feed``, ``no_llm``: Whether these files are left out.
         - ``route``: Where the blog is published, and what the addresses of pages look like.
-        - ``env_globals``: The variables that every template can use: ``site``, each name in it, ``charset``, and the three
-          above that start with ``no_``.
+        - ``env_globals``: The variables that every template can use: ``site``, each name in it, ``charset``, the three above
+          that start with ``no_``, and ``lazy_images`` if images are lazy.
         - ``agent_ready``: Whether files for AI agents are written.
         - ``images``: The setting ``images``, or an empty dict.
         - ``automatic_dates``: The setting ``dates``, or an empty dict.
@@ -121,14 +121,14 @@ def build_config(settings, arguments, settings_file) -> dict:
     site |= {"blog_url": route.url()} | ({"seo": False} if arguments.no_seo else {})
     refuse_taken_blog_url(route.url(), places["searchpath"])
     warn_about_subdirectory(site["url"])
-    images = _names_and_values(settings.get("images"), "images")
-    refuse_unusable_images(images)
+    images = _images(settings)
     agent_ready = arguments.agent_ready or settings.get("agent_ready") is True
     if agent_ready:
         check_agent_settings(site)
     left_out = _left_out(arguments, places["searchpath"])
     older_dates_file = Path(settings_file).with_suffix(".dates.yml")
-    variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out
+    lazy = {"lazy_images": True} if images.get("lazy") else {}
+    variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out | lazy
     return places | reading | left_out | {
         "route": route, "env_globals": variables, "agent_ready": agent_ready, "images": images,
         "automatic_dates": _automatic_dates(settings), "read_only": arguments.read_only or arguments.strict,
@@ -211,6 +211,23 @@ def _automatic_dates(settings) -> dict:
     """
     chosen = _names_and_values(settings.get("dates"), "dates")
     refuse_unusable_dates(chosen)
+    return chosen
+
+
+def _images(settings) -> dict:
+    """Find what to do with the images in pages.
+
+    Args:
+        settings: All settings.
+
+    Returns:
+        What ``images`` says. Empty if it is missing, and then images are written as they always were.
+
+    Raises:
+        ValueError: If it says something that can't be used.
+    """
+    chosen = _names_and_values(settings.get("images"), "images")
+    refuse_unusable_images(chosen)
     return chosen
 
 
