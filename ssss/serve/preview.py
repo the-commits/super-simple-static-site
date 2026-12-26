@@ -151,8 +151,7 @@ class Preview:
             unfinished.mkdir()
             bake(*self.__what_to_build(unfinished))
             unfinished.rename(self.__whole)
-        file = self.__whole / name
-        return file.read_bytes() if file.is_file() else None
+        return _file_in(self.__whole, name)
 
     def __copy_of_page(self, name):
         """Find the Markdown copy of a page. It is written together with the page.
@@ -166,3 +165,18 @@ class Preview:
         if name.endswith(".md"):
             self.__site.render_one(OutputName(name).value())
         return (self.__pages / name).read_bytes() if name in self.__site.output.copies else None
+
+
+def _file_in(directory, name) -> bytes | None:
+    """Read a file, but only if it is in a certain directory. The name comes from a browser, and can lead anywhere.
+
+    Args:
+        directory: The directory, as a ``Path``.
+        name: The path of the file, counted from the directory.
+
+    Returns:
+        What the file holds. ``None`` if there is no such file in the directory.
+    """
+    file = directory / name
+    is_in_the_directory = file.is_file() and file.resolve().is_relative_to(directory.resolve())
+    return file.read_bytes() if is_in_the_directory else None

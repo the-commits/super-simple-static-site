@@ -364,6 +364,19 @@ class Strangers(Served):
                         "/%00"):
             self.assertEqual(self.ask(address)[0], 404, address)
 
+    def test_files_outside_the_site_are_not_found_with_files_from_plugins(self):
+        self.stop()
+        secret = self.root / "secret.txt"
+        secret.write_text("secret")
+        (self.root / "plugins").mkdir()
+        (self.root / "plugins/more.py").write_text("def plugin(add, settings): add.files(lambda pages: {'data/a.txt': 'A'})\n")
+        self.settings(plugins={"production": {"more": None}})
+        self.start()
+        self.assertEqual(self.body("/data/a.txt"), b"A")
+        path, up = str(secret)[1:], "..%2f" * 20
+        for address in ("//" + path, "/%2f" + path, "/" + up + path, "/data/" + up + path, "/../pages/index.html", "/data", "/%00"):
+            self.assertEqual(self.ask(address)[0], 404, address)
+
 
 class Program(Served):
     def test_it_ends_without_leftovers(self):
