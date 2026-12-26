@@ -26,6 +26,7 @@ from ssss.configuration.checks import (
     refuse_taken_blog_url,
     refuse_unknown_encoding,
     refuse_unusable_dates,
+    refuse_file_in_the_way,
     refuse_unusable_images,
     refuse_wrong_kinds,
     warn_about_subdirectory,
@@ -34,6 +35,7 @@ from ssss.configuration.checks import (
 )
 from ssss.generate.agents import check_agent_settings
 from ssss.render import BlogRoute, MarkdownRule
+from ssss.render.images import DIRECTORY as DIRECTORY_OF_COPIES
 
 LEFT_OUT = {"no_sitemap": "sitemap.xml", "no_feed": "rss.xml", "no_llm": "llms.txt"}
 
@@ -122,7 +124,7 @@ def build_config(settings, arguments, settings_file) -> dict:
     site |= {"blog_url": route.url()} | ({"seo": False} if arguments.no_seo else {})
     refuse_taken_blog_url(route.url(), places["searchpath"])
     warn_about_subdirectory(site["url"])
-    images = _images(settings)
+    images = _images(settings, places["searchpath"])
     agent_ready = arguments.agent_ready or settings.get("agent_ready") is True
     if agent_ready:
         check_agent_settings(site)
@@ -215,11 +217,12 @@ def _automatic_dates(settings) -> dict:
     return chosen
 
 
-def _images(settings) -> dict:
+def _images(settings, searchpath) -> dict:
     """Find what to do with the images in pages.
 
     Args:
         settings: All settings.
+        searchpath: The source directory.
 
     Returns:
         ``lazy``, which is True or False, and ``sizes``, which is a list of widths. Empty if both are off, and then images are
@@ -232,6 +235,8 @@ def _images(settings) -> dict:
     refuse_unusable_images(chosen)
     lazy, sizes = bool(chosen.get("lazy")), chosen.get("sizes") or []
     sizes = application_default_widths() if sizes is True else sizes
+    if sizes:
+        refuse_file_in_the_way(searchpath, DIRECTORY_OF_COPIES)
     return {"lazy": lazy, "sizes": sizes} if lazy or sizes else {}
 
 

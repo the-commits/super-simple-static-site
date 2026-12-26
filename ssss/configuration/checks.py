@@ -161,6 +161,21 @@ def refuse_unusable_images(chosen):
         raise ValueError("images: sizes needs Pillow. Install ssss[images] instead of ssss, or write uvx 'ssss[images]'")
 
 
+def refuse_file_in_the_way(searchpath, name):
+    """Refuse a file in the source with the name of a directory that ssss writes in.
+
+    Args:
+        searchpath: The source directory.
+        name: The name of the directory.
+
+    Raises:
+        ValueError: If there is such a file.
+    """
+    if Path(searchpath, name).is_file():
+        raise ValueError("images: sizes needs a directory called " + name + " in the site, but " + name + " is a file in the "
+                         "source. Give it another name")
+
+
 def _are_widths(sizes) -> bool:
     """Tell if something is a list of widths.
 

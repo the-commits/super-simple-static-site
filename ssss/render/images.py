@@ -14,9 +14,10 @@ from ssss.common.io import ending_of_smaller, image_size, smaller_image
 from ssss.render.value import Name
 
 logger = logging.getLogger(__name__)
-DIRECTORY = "resized/"
+DIRECTORY = "resized"
 VERSION_OF_COPIES = b"1"
 LETTERS_OF_HASH = 20
+NAME_OF_A_COPY = r"[0-9a-f]{20}-\d+\.(jpg|png|webp)"
 
 
 class ImageFiles:
@@ -164,6 +165,6 @@ class SmallerCopies:
             file = name + "-" + str(width) + ending
             copy = self.__kept.get(file, partial(smaller_image, image, width))
             if copy and len(copy) < len(image):
-                self.__output.write_bytes(Name(DIRECTORY + file), copy)
-                made.append((DIRECTORY + file, width))
+                self.__output.write_bytes(Name(DIRECTORY + "/" + file), copy)
+                made.append((DIRECTORY + "/" + file, width))
         return made

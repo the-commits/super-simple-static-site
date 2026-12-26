@@ -53,7 +53,7 @@ def _size_of_png(file, beginning) -> tuple[int, int] | None:
     """
     if beginning[12:16] != b"IHDR":
         return None
-    return None if _is_turned(_part(file, len(PNG), b"eXIf", _head_in_png)) else struct.unpack_from(">II", beginning, 16)
+    return None if _is_turned(part_of_png(file, b"eXIf")) else struct.unpack_from(">II", beginning, 16)
 
 
 def _size_of_gif(_, beginning) -> tuple[int, int]:
@@ -120,6 +120,19 @@ def _size_of_jpeg(file, _) -> tuple[int, int] | None:
         return None
     height, width = size
     return (height, width) if orientation(about or b"") in ON_ITS_SIDE else (width, height)
+
+
+def part_of_png(file, name) -> bytes:
+    """Read a part of a PNG image.
+
+    Args:
+        file: The open file.
+        name: The name of the part, such as ``b"gAMA"``.
+
+    Returns:
+        What the part holds. Empty if there is none.
+    """
+    return _part(file, len(PNG), name, _head_in_png)
 
 
 def _part(file, start, wanted, read_head) -> bytes:
