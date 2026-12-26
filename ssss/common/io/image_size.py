@@ -1,19 +1,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
 
-"""Read how large an image is. Only the beginning of the file is read, and no other library is needed."""
+"""Read how large an image is. The image itself isn't read, and no other library is needed."""
 
 import struct
 
+from ssss.common.io.exif import orientation
+
+EXIF = b"Exif\0\0"
 PNG = b"\x89PNG\r\n\x1a\n"
 START_OF_JPEG = b"\xff\xd8"
-MARKERS_WITH_SIZE = {*range(0xc0, 0xd0)} - {0xc4, 0xc8, 0xcc}
-MARKER_OF_EXIF = 0xe1
-MARKER_OF_CONTENT = 0xda
-ORIENTATION = 0x0112
+MARKERS_WITH_SIZE = {bytes([marker]) for marker in range(0xc0, 0xd0)} - {b"\xc4", b"\xc8", b"\xcc"}
+MARKER_OF_EXIF = b"\xe1"
+MARKER_OF_CONTENT = b"\xda"
+MARKERS_TO_READ = {*MARKERS_WITH_SIZE, MARKER_OF_EXIF}
 ON_ITS_SIDE = (5, 6, 7, 8)
 LONGEST_BEGINNING = 32
-WEBP_HAS_EXIF = 8
 
 
 def image_size(path) -> tuple[int, int] | None:
@@ -24,109 +26,160 @@ def image_size(path) -> tuple[int, int] | None:
 
     Returns:
         The width and the height in pixels. A photo that is stored on its side has the size that it has after it is turned.
-        ``None`` for other files, for broken ones, and for a WebP that may be turned.
+        ``None`` for other files, for broken ones, and for a PNG or WebP that is turned.
 
     Raises:
         OSError: If the file can't be read.
     """
     with open(path, "rb") as file:
         beginning = file.read(LONGEST_BEGINNING)
+        read = next((read for start, read in KINDS.items() if beginning.startswith(start)), None)
         try:
-            if beginning.startswith(START_OF_JPEG):
-                file.seek(len(START_OF_JPEG))
-                size = _size_of_jpeg(file)
-            else:
-                size = _size_in(beginning)
-        except (struct.error, IndexError):
+            size = read(file, beginning) if read else None
+        except struct.error:
             return None
     return size if size and all(size) else None
 
 
-def _size_in(beginning) -> tuple[int, int] | None:
-    """Read the size from the beginning of a file that has it in a fixed place.
+def _size_of_png(file, beginning) -> tuple[int, int] | None:
+    """Read the size of a PNG image.
 
     Args:
-        beginning: The first bytes.
+        file: The open file.
+        beginning: Its first bytes.
 
     Returns:
-        The width and the height, or ``None`` if it is another kind of file. ``struct.error`` is raised if it is too short.
+        The width and the height, or ``None`` if the file is broken, or turned when it is shown.
     """
-    if beginning.startswith(PNG):
-        return struct.unpack_from(">II", beginning, 16)
-    if beginning.startswith((b"GIF87a", b"GIF89a")):
-        return struct.unpack_from("<HH", beginning, 6)
-    if beginning.startswith(b"RIFF") and beginning[8:12] == b"WEBP":
-        return _size_of_webp(beginning[12:16], beginning)
-    return None
+    if beginning[12:16] != b"IHDR":
+        return None
+    return None if _is_turned(_part(file, len(PNG), b"eXIf", _head_in_png)) else struct.unpack_from(">II", beginning, 16)
 
 
-def _size_of_webp(kind, beginning) -> tuple[int, int] | None:
+def _size_of_gif(_, beginning) -> tuple[int, int]:
+    """Read the size of a GIF image.
+
+    Args:
+        _: The open file. It isn't needed.
+        beginning: Its first bytes.
+
+    Returns:
+        The width and the height.
+    """
+    return struct.unpack_from("<HH", beginning, 6)
+
+
+def _size_of_webp(file, beginning) -> tuple[int, int] | None:
     """Read the size of a WebP image.
 
     Args:
-        kind: Which of the three kinds it is.
-        beginning: The first bytes of the file.
+        file: The open file.
+        beginning: Its first bytes.
 
     Returns:
-        The width and the height, or ``None`` if it can't be known.
+        The width and the height, or ``None`` if it is another kind of file, or turned when it is shown.
     """
-    if kind == b"VP8 ":
+    kind = beginning[8:16]
+    if kind == b"WEBPVP8 ":
         width, height = struct.unpack_from("<HH", beginning, 26)
         return width & 0x3fff, height & 0x3fff
-    if kind == b"VP8L":
+    if kind == b"WEBPVP8L":
         both = struct.unpack_from("<I", beginning, 21)[0]
         return (both & 0x3fff) + 1, (both >> 14 & 0x3fff) + 1
-    if kind == b"VP8X" and not beginning[20] & WEBP_HAS_EXIF:
-        width, width_above, height, height_above = struct.unpack_from("<HBHB", beginning, 24)
-        return (width_above << 16 | width) + 1, (height_above << 16 | height) + 1
-    return None
+    if kind != b"WEBPVP8X" or _is_turned(_part(file, len(b"RIFFsizeWEBP"), b"EXIF", _head_in_webp).removeprefix(EXIF)):
+        return None
+    width, width_above, height, height_above = struct.unpack_from("<HBHB", beginning, 24)
+    return (width_above << 16 | width) + 1, (height_above << 16 | height) + 1
 
 
-def _size_of_jpeg(file) -> tuple[int, int] | None:
-    """Go through the parts of a JPEG image until the one with the size.
+def _size_of_jpeg(file, _) -> tuple[int, int] | None:
+    """Go through the parts of a JPEG image until its content begins.
 
     Args:
-        file: The open file, after its first two bytes.
+        file: The open file.
+        _: Its first bytes. They aren't needed.
 
     Returns:
-        The width and the height, or ``None`` if there is no such part.
+        The width and the height, or ``None`` if they aren't told.
     """
-    is_on_its_side = False
+    size = about = None
+    file.seek(len(START_OF_JPEG))
     while file.read(1) == b"\xff":
-        marker = file.read(1)[0]
-        while marker == 0xff:
-            marker = file.read(1)[0]
-        length = struct.unpack(">H", file.read(2))[0] - 2
+        marker = file.read(1)
+        while marker == b"\xff":
+            marker = file.read(1)
+        length = int.from_bytes(file.read(2)) - 2
         if marker == MARKER_OF_CONTENT or length < 0:
-            return None
+            break
+        content = file.read(length) if marker in MARKERS_TO_READ else file.seek(length, 1)
         if marker in MARKERS_WITH_SIZE:
-            height, width = struct.unpack_from(">HH", file.read(length), 1)
-            return (height, width) if is_on_its_side else (width, height)
-        if marker == MARKER_OF_EXIF:
-            is_on_its_side = is_on_its_side or _orientation(file.read(length)) in ON_ITS_SIDE
-        else:
-            file.seek(length, 1)
-    return None
+            size = struct.unpack_from(">HH", content, 1)
+        elif marker == MARKER_OF_EXIF and content.startswith(EXIF):
+            about = about or content.removeprefix(EXIF)
+    if not size:
+        return None
+    height, width = size
+    return (height, width) if orientation(about or b"") in ON_ITS_SIDE else (width, height)
 
 
-def _orientation(exif) -> int:
-    """Read how a photo is to be turned.
+def _part(file, start, wanted, read_head) -> bytes:
+    """Find a part of a file that is made of parts, each with a name and a length.
 
     Args:
-        exif: What the camera has written about the photo.
+        file: The open file.
+        start: Where the first part begins.
+        wanted: The name of the part.
+        read_head: A function that takes the first eight bytes of a part. It gives the name, the length of what the part holds,
+            and how many bytes come after that.
 
     Returns:
-        A number from 1 to 8. 1 means that it isn't turned, and is also given if nothing is said.
+        What the part holds. Empty if there is none.
     """
-    order = {b"Exif\0\0II": "<", b"Exif\0\0MM": ">"}.get(exif[:8])
-    if not order:
-        return 1
-    try:
-        start = 6 + struct.unpack_from(order + "I", exif, 10)[0]
-        for number in range(struct.unpack_from(order + "H", exif, start)[0]):
-            name, value = struct.unpack_from(order + "H6xH", exif, start + 2 + 12 * number)
-            if name == ORIENTATION:
-                return value
-    except struct.error:
-        return 1
-    return 1
+    file.seek(start)
+    while len(head := file.read(8)) == 8:
+        name, length, rest = read_head(head)
+        if name == wanted:
+            return file.read(length)
+        file.seek(length + rest, 1)
+    return b""
+
+
+def _head_in_png(head) -> tuple[bytes, int, int]:
+    """Read the beginning of a part of a PNG image.
+
+    Args:
+        head: The first eight bytes.
+
+    Returns:
+        The name, the length, and the length of the checksum that comes after.
+    """
+    return head[4:], int.from_bytes(head[:4], "big"), 4
+
+
+def _head_in_webp(head) -> tuple[bytes, int, int]:
+    """Read the beginning of a part of a WebP image.
+
+    Args:
+        head: The first eight bytes.
+
+    Returns:
+        The name, the length, and 1 if a byte is added to make the length even.
+    """
+    length = int.from_bytes(head[4:], "little")
+    return head[:4], length, length % 2
+
+
+def _is_turned(exif) -> bool:
+    """Tell if an image is turned or mirrored when it is shown.
+
+    Args:
+        exif: What the camera has written about it. It may be empty.
+
+    Returns:
+        True if it is.
+    """
+    return orientation(exif) != 1
+
+
+KINDS = {START_OF_JPEG: _size_of_jpeg, PNG: _size_of_png, b"GIF87a": _size_of_gif, b"GIF89a": _size_of_gif,
+         b"RIFF": _size_of_webp}

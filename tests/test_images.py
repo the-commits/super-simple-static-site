@@ -11,16 +11,21 @@ from scaffolded import Scaffolded
 from ssss.common.io import image_size
 
 
-def png(width, height):
-    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII", 13, b"IHDR", width, height) + b"\x08\x02\0\0\0" + bytes(4)
+def chunk(name, content):
+    return struct.pack(">I", len(content)) + name + content + bytes(4)
+
+
+def png(width, height, *chunks):
+    header = chunk(b"IHDR", struct.pack(">II", width, height) + b"\x08\x02\0\0\0")
+    return b"\x89PNG\r\n\x1a\n" + header + b"".join(chunks)
 
 
 def segment(marker, content):
     return bytes([0xff, marker]) + struct.pack(">H", len(content) + 2) + content
 
 
-def exif(orientation, order="<", names=(0x0100, 0x0112)):
-    entries = b"".join(struct.pack(order + "HHIHH", name, 3, 1, orientation, 0) for name in names)
+def exif(orientation, order="<", names=(0x0100, 0x0112), kind=3):
+    entries = b"".join(struct.pack(order + "HHIHH", name, kind, 1, orientation, 0) for name in names)
     return b"Exif\0\0" + (b"II" if order == "<" else b"MM") + struct.pack(order + "HIH", 42, 8, len(names)) + entries
 
 
@@ -30,6 +35,12 @@ def jpeg(width, height, *before, start=0xc0):
 
 def webp(kind, content):
     return b"RIFF" + bytes(4) + b"WEBP" + kind + bytes(4) + content
+
+
+def webp_with_more(chunks, about=b""):
+    size = (639).to_bytes(3, "little") + (479).to_bytes(3, "little")
+    about = b"EXIF" + struct.pack("<I", len(about)) + about if about else b""
+    return b"RIFF" + bytes(4) + b"WEBPVP8X" + struct.pack("<I", 10) + bytes(4) + size + chunks + about
 
 
 class SizeOfAnImage(unittest.TestCase):
@@ -49,7 +60,10 @@ class SizeOfAnImage(unittest.TestCase):
             .replace(b"\xff\xff\xff", b"\xff\xff"),
             "webp with loss": webp(b"VP8 ", bytes(6) + struct.pack("<HH", 640, 480 | 0x4000)),
             "webp without loss": webp(b"VP8L", b"\x2f" + struct.pack("<I", 639 | 479 << 14) + bytes(5)),
-            "webp with more": webp(b"VP8X", bytes(4) + (639).to_bytes(3, "little") + (479).to_bytes(3, "little")),
+            "webp with more": webp_with_more(b"ALPH\x03\0\0\0abc\0"),
+            "webp from a camera": webp_with_more(b"ALPH\0\0\0\0", exif(1)),
+            "png from a camera": png(640, 480, chunk(b"IDAT", b"x" * 99), chunk(b"eXIf", exif(1)[6:])),
+            "jpeg that tells the size first": jpeg(640, 480, start=0xc0)[:-2] + segment(0xe1, exif(1)) + b"\xff\xda",
         }.items():
             with self.subTest(name=name):
                 self.assertEqual(self.size(content), (640, 480))
@@ -58,11 +72,20 @@ class SizeOfAnImage(unittest.TestCase):
         for order in "<>":
             for orientation, size in ((1, (640, 480)), (3, (640, 480)), (6, (480, 640)), (8, (480, 640))):
                 self.assertEqual(self.size(jpeg(640, 480, segment(0xe1, exif(orientation, order)))), size)
-        for odd in (b"Exif\0\0", b"Exif\0\0II*\0", b"http://ns.adobe.com/", exif(6)[:20], exif(6, names=(0x0100,))):
+        turned, straight = segment(0xe1, exif(6)), segment(0xe1, exif(1))
+        more = segment(0xe1, b"http://ns.adobe.com/")
+        self.assertEqual(self.size(jpeg(640, 480, turned, more, segment(0xe2, b"x"))), (480, 640))
+        self.assertEqual(self.size(jpeg(640, 480, turned, straight)), (480, 640))
+        self.assertEqual(self.size(jpeg(640, 480)[:-2] + turned + b"\xff\xda"), (480, 640))
+        for odd in (exif(6, kind=1), exif(9), b"Exif\0\0", b"Exif\0\0II*\0", b"http://ns.adobe.com/", exif(6)[:20],
+                    exif(6, names=(0x0100,))):
             self.assertEqual(self.size(jpeg(640, 480, segment(0xe1, odd))), (640, 480))
 
     def test_what_nobody_can_say_the_size_of(self):
-        turned = webp(b"VP8X", b"\x08" + bytes(9))
+        turned = webp_with_more(b"", exif(6))
+        self.assertIsNone(self.size(webp_with_more(b"", exif(6)[6:])))
+        self.assertIsNone(self.size(png(640, 480, chunk(b"IDAT", b"x"), chunk(b"eXIf", exif(3)[6:]))))
+        self.assertIsNone(self.size(png(640, 480).replace(b"IHDR", b"CgBI")))
         for content in (b"", b"text", b"<svg/>", png(640, 480)[:20], png(0, 5), b"\xff\xd8", b"\xff\xd8\xff",
                         b"\xff\xd8\xff\xda\0\2", b"\xff\xd8\xff\xe0\0\0", jpeg(640, 480)[:8], b"GIF89a",
                         webp(b"VP8 ", b""), webp(b"VP8L", b""), webp(b"VP8X", b""), webp(b"ALPH", bytes(20)),
@@ -90,9 +113,9 @@ class Lazy(Scaffolded):
     def test_all_but_the_first_wait_until_they_are_needed(self):
         lazy = ' loading="lazy"'
         self.assertEqual(self.images("![One](/a.png)\n\n- ![Two](a.png \"T\")\n\n[![Three](/a.png?x=1#y)](/)\n"), [
-            '<img alt="One" decoding="async" height="480" src="/a.png" width="640" />',
-            '<img alt="Two" decoding="async" height="480"' + lazy + ' src="a.png" title="T" width="640" />',
-            '<img alt="Three" decoding="async" height="480"' + lazy + ' src="/a.png?x=1#y" width="640" />'])
+            '<img alt="One" data-full-size="" decoding="async" height="480" src="/a.png" width="640" />',
+            '<img alt="Two" data-full-size="" decoding="async" height="480"' + lazy + ' src="a.png" title="T" width="640" />',
+            '<img alt="Three" data-full-size="" decoding="async" height="480"' + lazy + ' src="/a.png?x=1#y" width="640" />'])
 
     def test_what_people_have_written_as_html_is_left_alone(self):
         html = '<img src="/a.png" alt="Own">'
@@ -127,6 +150,21 @@ class Lazy(Scaffolded):
         told = self.images("![1](/a.png)\n\n![2](/a.png){loading=eager width=50 decoding=sync}\n")[1]
         self.assertEqual((told.count("loading"), told.count("decoding"), "height" in told), (1, 1, False))
 
+    def test_a_size_that_someone_has_chosen_is_not_marked(self):
+        self.write_plugin("def plugin(add, settings): add.markdown('attr_list')\n")
+        self.assertNotIn("data-full-size", self.images("![1](/a.png){width=100 height=100}\n")[0])
+
+    def test_addresses_with_escaped_letters(self):
+        for name in ("my_photo_1.png", "a(1).png", "a&b.png"):
+            self.image(name, 30, 20)
+        told = self.images("![x](/my\\_photo\\_1.png) ![x](/a\\(1\\).png) ![x](/a&amp;b.png) ![x](/a&b.png)\n")
+        self.assertEqual([image.count('width="30"') for image in told], [1, 1, 1, 1])
+
+    def test_a_name_of_your_own_does_not_change_the_stylesheet(self):
+        self.settings(images=None, site={"lazy_images": True})
+        (self.root / "site/source/_templates/default.j2").unlink()
+        self.assertNotIn("img[", self.text(self.build(), "static/css/ssss.css"))
+
     def write_plugin(self, code):
         (self.root / "plugins").mkdir()
         (self.root / "plugins/mine.py").write_text(code)
@@ -140,7 +178,7 @@ class Lazy(Scaffolded):
     def test_large_images_stay_inside_the_page(self):
         (self.root / "site/source/_templates/default.j2").unlink()
         self.page("tea.md", "![One](/a.png)\n")
-        rule = "img[decoding][width][height] { max-width: 100%; height: auto; }"
+        rule = "img[data-full-size] { max-width: 100%; height: auto; }"
         self.assertIn(rule, self.text(self.build(), "static/css/ssss.css"))
         self.settings(images={"lazy": False})
         self.assertNotIn("img[", self.text(self.build(), "static/css/ssss.css"))

@@ -27,7 +27,8 @@ def converter(*extensions) -> markdown.Markdown:
         >>> converter("meta").convert("Title: Pets\n\n*Cats*")
         '<p><em>Cats</em></p>'
     """
-    prepared = _prepared(*extensions)
+    is_only_names = all(isinstance(extension, str) for extension in extensions)
+    prepared = _prepared(*extensions) if is_only_names else _prepared_for_one_site(*extensions)
     prepared.parser.state.clear()
     return prepared.reset()
 
@@ -38,6 +39,21 @@ def _prepared(*extensions) -> markdown.Markdown:
 
     Args:
         *extensions: The names of the extensions.
+
+    Returns:
+        The converter, as the last page left it.
+    """
+    return markdown.Markdown(extensions=extensions)
+
+
+@lru_cache(maxsize=1)
+def _prepared_for_one_site(*extensions) -> markdown.Markdown:
+    """Prepare a converter with extensions that belong to a site.
+
+    Only the last one is kept. The extensions know their site, so each one that is kept also keeps a whole site in memory.
+
+    Args:
+        *extensions: The extensions, and the names of others.
 
     Returns:
         The converter, as the last page left it.

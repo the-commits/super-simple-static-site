@@ -98,7 +98,7 @@ def build_config(settings, arguments, settings_file) -> dict:
         - ``no_sitemap``, ``no_feed``, ``no_llm``: Whether these files are left out.
         - ``route``: Where the blog is published, and what the addresses of pages look like.
         - ``env_globals``: The variables that every template can use: ``site``, each name in it, ``charset``, the three above
-          that start with ``no_``, and ``lazy_images`` if images are lazy.
+          that start with ``no_``, and ``ssss_lazy_images`` if images are lazy.
         - ``agent_ready``: Whether files for AI agents are written.
         - ``images``: The setting ``images``, or an empty dict.
         - ``automatic_dates``: The setting ``dates``, or an empty dict.
@@ -127,7 +127,7 @@ def build_config(settings, arguments, settings_file) -> dict:
         check_agent_settings(site)
     left_out = _left_out(arguments, places["searchpath"])
     older_dates_file = Path(settings_file).with_suffix(".dates.yml")
-    lazy = {"lazy_images": True} if images.get("lazy") else {}
+    lazy = {"ssss_lazy_images": True} if images.get("lazy") else {}
     variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out | lazy
     return places | reading | left_out | {
         "route": route, "env_globals": variables, "agent_ready": agent_ready, "images": images,
