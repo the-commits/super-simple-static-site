@@ -13,14 +13,14 @@ from ssss.common.application.variables import (
 )
 from ssss.common.md import parse_date, read_meta, sortable_moment, title_from_name
 from ssss.render.engine import JinjaEngine
-from ssss.render.page import Converter
+from ssss.render.pages import Converter, PageReader
 from ssss.render.route import BlogRoute
 from ssss.render.specification import Matching, Visible
 from ssss.render.value import Url
 
 
 def posts(searchpath, directory, route=BlogRoute(), names=None, encoding=application_default_encoding(),
-          describe=None, converter=None) -> list[dict]:
+          describe=None, heading_of=None) -> list[dict]:
     """List the posts in a directory of the source.
 
     Drafts and hidden files, whose names start with ``_`` or ``.``, aren't posts. Neither is the index page of the directory.
@@ -34,7 +34,8 @@ def posts(searchpath, directory, route=BlogRoute(), names=None, encoding=applica
         encoding: The encoding of the files.
         describe: A function that takes a source file and gives its front matter. Without it, the front matter is read from
             the file.
-        converter: The ``Converter`` that finds headings. Pass the one of the site, so that no page is converted twice.
+        heading_of: A function that takes a source file and gives its heading. Pass the one of the site, so that no page is
+            converted twice.
 
     Returns:
         The posts, sorted by ``newest_first``. Each is its front matter with ``title``, ``url`` and ``page_url``. The title is
@@ -49,7 +50,7 @@ def posts(searchpath, directory, route=BlogRoute(), names=None, encoding=applica
     post_directory = _post_directory(searchpath, directory)
 
     describe = describe or (lambda name: read_meta(searchpath / name, encoding))
-    converter = converter or Converter()
+    heading_of = heading_of or Converter(PageReader(searchpath, encoding)).heading_of
     if names is None:
         names = filter(Matching(application_default_data()).is_satisfied_by, JinjaEngine(str(searchpath)).names())
 
@@ -58,7 +59,7 @@ def posts(searchpath, directory, route=BlogRoute(), names=None, encoding=applica
         md_file = searchpath / name
         if md_file.parent == post_directory and _is_listed(md_file):
             meta = describe(name)
-            title = meta.get("title") or converter.heading_in_source(md_file, encoding) or title_from_name(md_file.stem)
+            title = meta.get("title") or heading_of(name) or title_from_name(md_file.stem)
             result.append(meta | _addresses(name, route) | {"title": title})
     return newest_first(result)
 

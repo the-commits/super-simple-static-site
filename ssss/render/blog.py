@@ -17,18 +17,20 @@ class Blog:
     for pages in other directories.
     """
 
-    def __init__(self, list_posts, has_a_blog, route):
+    def __init__(self, list_posts, has_a_blog, route, steps):
         """Prepare the blog. Nothing is read yet.
 
         Args:
             list_posts: A function that takes a directory and gives its posts, newest first.
             has_a_blog: Whether the source has a directory for the blog. If not, there are no topics.
             route: The ``Route`` that gives the pages of the topics their addresses.
+            steps: The ``Steps`` of the build.
         """
         super().__init__()
         self.__list_posts = list_posts
         self.__has_a_blog = has_a_blog
         self.__route = route
+        self.__steps = steps
         self.__posts = {}
 
     def posts(self, directory, topic=None):
@@ -47,7 +49,7 @@ class Blog:
             ValueError: If the directory is outside the source.
         """
         if directory not in self.__posts:
-            posts = self.__list_posts(directory)
+            posts = self.__steps.run("posts", str(directory), lambda: self.__list_posts(directory))
             self.__posts[directory] = posts, posts_by_topic(posts)
         posts, by_topic = self.__posts[directory]
         chosen = posts if topic is None else by_topic.get(same_topic(topic), [])
@@ -60,7 +62,8 @@ class Blog:
         Returns:
             A dict with ``title``, ``count`` and ``url`` for each topic, sorted by name. Empty without a blog or topics.
         """
-        return topics_of(self.__own_posts, lambda source: self.__route.page_url(self.__route.published(source)))
+        return self.__steps.run("topics", "", lambda: topics_of(
+            self.__own_posts, lambda source: self.__route.page_url(self.__route.published(source))))
 
     @cached_property
     def helpers(self):

@@ -55,7 +55,7 @@ class AutomaticDates:
         self.__committed_before_change = committed_before_change
         self.__now = (now or datetime.now().astimezone()).isoformat(" ", "minutes")
 
-    def dated(self, name, meta, read_page):
+    def dated(self, name, meta, read_page, left_alone=()):
         """Give a page its dates, and remember the new ones in ``new``.
 
         Args:
@@ -63,16 +63,18 @@ class AutomaticDates:
             meta: Its front matter. It isn't changed.
             read_page: A function without arguments that gives the whole text of the file. It is only called if the answer is
                 needed.
+            left_alone: Which of ``date`` and ``updated`` to leave as they are in ``meta``, because a hook has chosen them.
 
         Returns:
             The front matter with ``date`` and ``updated`` filled in. A page that says ``no``, or that says ``yes`` and has
             nothing to show yet, gets an empty text, which also hides a date in the settings of the site.
         """
-        meta = meta | {key.lower(): change.after for key, change in self.__moving.get(name, {}).items()}
+        meta = meta | {key.lower(): change.after for key, change in self.__moving.get(name, {}).items()
+                       if key.lower() not in left_alone}
         dates = {key: "" if yes_or_no(meta[key]) is not None else meta[key] for key in ("date", "updated") if key in meta}
-        if self.__fills_in("published", name, meta.get("date")):
+        if "date" not in left_alone and self.__fills_in("published", name, meta.get("date")):
             dates["date"] = self.__write(name, "Date", meta.get("date"))
-        if self.__is_updated(name, meta.get("updated"), dates.get("date"), read_page):
+        if "updated" not in left_alone and self.__is_updated(name, meta.get("updated"), dates.get("date"), read_page):
             dates["updated"] = self.__write(name, "Updated", meta.get("updated"))
         return meta | dates
 

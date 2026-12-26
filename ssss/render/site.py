@@ -8,6 +8,7 @@ import os
 from functools import cached_property
 
 from ssss.common.application.variables import application_default_blog_directory, shared_static_files
+from ssss.common.steps import Steps
 from ssss.render.blog import Blog
 from ssss.render.cache import read_again
 from ssss.render.dates import AutomaticDates
@@ -15,7 +16,7 @@ from ssss.render.engine import errors_that_name
 from ssss.render.links import is_linked, stylesheets_linked_from_build
 from ssss.render.listing import posts
 from ssss.render.output import Output
-from ssss.render.page import Converter
+from ssss.render.pages import Converter, PageReader
 from ssss.render.rule import CopyRule, MarkdownRule, PlainRule, TopicRule
 from ssss.render.sources import names_outside
 from ssss.render.specification import Visible
@@ -41,7 +42,8 @@ class Site:
         route: The ``Route`` that decides where pages are published.
         agent_ready: Whether pages get Markdown copies.
         dates: The ``AutomaticDates``, which also knows the dates that are new.
-        remember: The function that keeps what is read from files, or reads them each time.
+        steps: The ``Steps`` that the build is run in.
+        reader: The ``PageReader`` of the source files.
         converter: The ``Converter`` from Markdown to HTML.
         output: The ``Output`` that files are written with.
         blog: The ``Blog``, with posts and topics.
@@ -52,7 +54,7 @@ class Site:
 
         Args:
             config: The settings: ``searchpath``, ``outpath``, ``encoding``, ``env_globals``, ``route``, ``rules``,
-                ``agent_ready`` and ``not_sources``. The rules are asked in their order, and before the
+                ``agent_ready`` and ``not_sources``. It can have ``steps``. The rules are asked in their order, and before the
                 ones for binary and other files.
             engine: The ``Engine`` that finds the source files and reads the templates.
             dates: The ``AutomaticDates``. Without it, only a page that says ``yes`` gets dates.
@@ -65,10 +67,12 @@ class Site:
         self.route = config["route"]
         self.agent_ready = config["agent_ready"]
         self.dates = dates or AutomaticDates()
-        self.remember = remember
-        self.converter = Converter(remember)
-        self.output = Output(config["outpath"], self.encoding)
-        self.blog = Blog(self.__list_posts, os.path.isdir(self.path(application_default_blog_directory())), self.route)
+        self.steps = config.get("steps") or Steps()
+        self.reader = PageReader(self.searchpath, self.encoding, self.steps, remember)
+        self.converter = Converter(self.reader)
+        self.output = Output(config["outpath"], self.encoding, self.steps)
+        has_a_blog = os.path.isdir(self.path(application_default_blog_directory()))
+        self.blog = Blog(self.__list_posts, has_a_blog, self.route, self.steps)
         self.__meta = {}
         self.__places_without_sources = config["not_sources"]
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
@@ -156,7 +160,8 @@ class Site:
             ValueError: If the directory is outside the source.
         """
         return posts(self.searchpath, directory, route=self.route, encoding=self.encoding,
-                     names=filter(self.__is_listed, self.names), describe=self.__meta_of_file, converter=self.converter)
+                     names=filter(self.__is_listed, self.names), describe=self.__meta_of_file,
+                     heading_of=self.converter.heading_of)
 
     def __is_listed(self, name):
         """Tell if a file can be in a list of posts.
@@ -188,10 +193,10 @@ class Site:
 
         Returns:
             The heading as plain text. Empty if there is none, if the page has tags, if it is the page of a topic, or if it
-            isn't a Markdown page. Also empty if the encoding of the site doesn't fit, see ``Converter.heading_in_source``.
+            isn't a Markdown page. Also empty if the encoding of the site doesn't fit, see ``Converter.heading_of``.
         """
         has_a_heading = self.is_page(name) and name not in self.generated
-        return self.converter.heading_in_source(self.path(name), self.encoding) if has_a_heading else ""
+        return self.converter.heading_of(name) if has_a_heading else ""
 
     def path(self, name):
         """Find the full path of a source file.
@@ -338,7 +343,7 @@ class Site:
             OSError: If the file can't be written.
             UnicodeEncodeError: If the encoding of the site lacks a letter. Errors in the template come as Jinja raises them.
         """
-        self.output.write(name, template.render(context))
+        self.output.write(name, lambda: template.render(context))
 
     def __write_shared_files_that_pages_link_to(self):
         """Write the shared stylesheets that the built site links to and has no file of its own for.

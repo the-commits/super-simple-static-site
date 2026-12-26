@@ -6,7 +6,7 @@
 from pathlib import Path
 
 from ssss.common.application.variables import application_default_template_path
-from ssss.common.md import front_matter, iso_moment, meta_of, read_meta, read_text, title_from_name, without_front_matter
+from ssss.common.md import front_matter, iso_moment, meta_of, read_text, title_from_name, without_front_matter
 from ssss.render.breadcrumbs import breadcrumbs
 from ssss.render.contract import Rule
 from ssss.render.heading import heading_apart, heading_text
@@ -50,17 +50,16 @@ class _PageRule(Rule):
             OSError: If a file can't be read or written. Errors in the page or its layout come as Jinja raises them.
         """
         published = site.route.published(name)
-        text = self.text(site, name)
-        trail = breadcrumbs(site, name, site.meta(name))
-        page = site.meta(name) | {"content": site.converter.html(text)}
+        converted = site.converter.convert(name, lambda: self.text(site, name))
+        page = site.steps.run("layout", name, lambda: site.meta(name) | {
+            "content": converted.html, "page_url": site.route.page_url(published),
+            "breadcrumbs": site.steps.run("breadcrumbs", name, lambda: breadcrumbs(site, name, site.meta(name)))})
         offered = site.blog.helpers | heading_apart(page) | {"page_topics": site.blog.topics_of_page(name)}
         context = _without(site.variables, offered) | page
-        context["page_url"] = site.route.page_url(published)
-        context["breadcrumbs"] = trail
         is_shown = site.built.get(self.output(published).value()) == name
         if site.agent_ready and is_shown and not self.__is_taken(MarkdownName(published), site, name):
             context["markdown_url"] = MarkdownUrl(published).value()
-            copy = _described(published, context, site) + "\n" + without_front_matter(text)
+            copy = _described(published, context, site) + "\n" + without_front_matter(converted.markdown)
             site.output.write_copy(MarkdownName(published), copy)
         site.write(self.output(published), site.get_template(find_template(site, name)), context)
 
@@ -90,14 +89,15 @@ class MarkdownRule(Matching, _PageRule):
             name: The source file.
 
         Returns:
-            The front matter, with keys in lower case.
+            The front matter, with keys in lower case. A date that a hook has changed is left as the hook wants it.
 
         Raises:
             UnicodeError: If the file has another encoding than the site.
         """
-        path = site.path(name)
-        said = site.remember("front matter", path, lambda: read_meta(path, site.encoding))
-        return site.dates.dated(name, said, lambda: read_text(path, site.encoding))
+        said = site.reader.front_matter(name)
+        meta = site.steps.run("meta", name, lambda: said)
+        changed = [key for key in ("date", "updated") if meta.get(key) != said.get(key)]
+        return site.dates.dated(name, meta, lambda: read_text(site.path(name), site.encoding), changed)
 
     def text(self, site, name):
         """Read a page and fill in its tags.
@@ -112,7 +112,7 @@ class MarkdownRule(Matching, _PageRule):
         Raises:
             UnicodeError: If the file has another encoding than the site. Errors in the tags come as Jinja raises them.
         """
-        return markdown_text(site.path(name), site.encoding, site.meta(name), site.variables, site.blog.helpers)
+        return markdown_text(site.reader.text(name), site.meta(name), site.variables, site.blog.helpers)
 
 
 class TopicRule(_PageRule):
@@ -136,7 +136,7 @@ class TopicRule(_PageRule):
         Returns:
             The front matter, with keys in lower case. It gets no automatic dates.
         """
-        return meta_of(self.text(site, name))
+        return site.steps.run("meta", name, lambda: meta_of(self.text(site, name)))
 
     def text(self, site, name):
         """Write the text of a topic's page, with ``topic.md``, or that of the list of topics, with ``topics.md``.
@@ -237,7 +237,7 @@ class CopyRule(Binary, _KeptRule):
         Raises:
             OSError: If the file can't be read or written.
         """
-        site.output.copy(site.path(name), self.output(site.route.published(name)))
+        site.steps.run("copy", name, lambda: site.output.copy(site.path(name), self.output(site.route.published(name))))
 
 
 class PlainRule(_KeptRule):

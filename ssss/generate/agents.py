@@ -84,7 +84,7 @@ def _host(url) -> str | None:
     return parts.hostname if parts.scheme in ("http", "https") else None
 
 
-def generate_agent_files(outpath, site, has):
+def generate_agent_files(outpath, site, has, steps):
     """Write the skill, the index of skills and the catalog.
 
     Args:
@@ -93,19 +93,19 @@ def generate_agent_files(outpath, site, has):
             ``url`` must have a host and no slash last.
         has: Which other files the site has: True or False for ``llms``, ``feed``, ``sitemap`` and ``start``, the Markdown copy
             of the start page. The skill only mentions those that are there.
+        steps: The ``Steps`` of the build. The index has the checksum of the skill as the hooks want it.
 
     Raises:
         OSError: If a file can't be written.
     """
     site = {key: " ".join(text.split()) for key, text in site.items()} | {"host": _host(site["url"])}
     summary = "Find and read the pages of " + site["title"] + " (" + site["url"] + ") as Markdown."
-    skill = _skill(site, has, summary)
-    _write(outpath, SKILL, skill)
-    _write(outpath, SKILLS + "index.json", _json(_index_of_skills(site, summary, skill)))
-    _write(outpath, CATALOG, _json(_catalog(site, summary)))
+    skill = _write(outpath, SKILL, steps, lambda: _skill(site, has, summary))
+    _write(outpath, SKILLS + "index.json", steps, lambda: _json(_index_of_skills(site, summary, skill)))
+    _write(outpath, CATALOG, steps, lambda: _json(_catalog(site, summary)))
 
 
-def _skill(site, has, summary) -> bytes:
+def _skill(site, has, summary) -> str:
     """Write the skill: what an agent should do to find and read the pages.
 
     Args:
@@ -117,7 +117,7 @@ def _skill(site, has, summary) -> bytes:
         The content of the file: front matter with the name and the summary, and then Markdown.
     """
     body = JinjaEngine().parse(application_default_agent_skill_content()).render(site, has=has)
-    return (front_matter({"name": SKILL_NAME, "description": summary}) + "\n" + body + "\n").encode("utf-8")
+    return front_matter({"name": SKILL_NAME, "description": summary}) + "\n" + body + "\n"
 
 
 def _index_of_skills(site, summary, skill) -> dict:
@@ -138,7 +138,7 @@ def _index_of_skills(site, summary, skill) -> dict:
             "type": "skill-md",
             "description": summary,
             "url": site["url"] + SKILL,
-            "digest": "sha256:" + hashlib.sha256(skill).hexdigest(),
+            "digest": "sha256:" + hashlib.sha256(skill.encode("utf-8")).hexdigest(),
         }],
     }
 
@@ -167,33 +167,40 @@ def _catalog(site, summary) -> dict:
     }
 
 
-def _json(value) -> bytes:
+def _json(value) -> str:
     r"""Write a value as JSON for a file.
 
     Args:
         value: The value.
 
     Returns:
-        The JSON in UTF-8, on several lines and with a line ending last.
+        The JSON, on several lines and with a line ending last.
 
     Example:
         >>> _json({"name": "tea"})
-        b'{\n  "name": "tea"\n}\n'
+        '{\n  "name": "tea"\n}\n'
     """
-    return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
 
 
-def _write(outpath, address, content):
-    """Write a file at an address of the site, and make the directories that it needs.
+def _write(outpath, address, steps, make) -> str:
+    """Write a file at an address of the site in UTF-8, and make the directories that it needs.
 
     Args:
         outpath: Where the site is built, as a ``Path``.
         address: The address from the root of the site, with a slash first.
-        content: The content, as bytes.
+        steps: The ``Steps`` of the build.
+        make: A function without arguments that gives the text.
+
+    Returns:
+        The text that is written, as the hooks want it.
 
     Raises:
         OSError: If the file can't be written.
     """
-    path = outpath / address.lstrip("/")
+    name = address.lstrip("/")
+    text = steps.run("write", name, make)
+    path = outpath / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content)
+    path.write_bytes(text.encode("utf-8"))
+    return text

@@ -52,6 +52,22 @@ class Steps:
         self.__clock = clock
         self.__seconds_inside = 0
 
+    def changes(self, *steps) -> bool:
+        """Tell if there is a hook for any of some steps.
+
+        Args:
+            *steps: The names of the steps.
+
+        Returns:
+            True if the value of at least one of them can be changed.
+
+        Example:
+            >>> steps = Steps(hooks=[("html", lambda html, page: html)])
+            >>> steps.changes("read", "html"), steps.changes("read")
+            (True, False)
+        """
+        return any(step in self.__hooks for step in steps)
+
     def run(self, step, page, make) -> object:
         """Run a step.
 
