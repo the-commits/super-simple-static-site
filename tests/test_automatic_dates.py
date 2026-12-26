@@ -425,6 +425,17 @@ class TheHeader(WithAutomaticDates):
             with self.subTest(before=before):
                 self.assertEqual(with_front_matter(before, "Updated", "x"), after)
 
+    def test_a_value_on_the_line_below_is_replaced(self):
+        for before, after in (("Updated:\n    old\nTitle: A\n\nText\n", "Updated: x\nTitle: A\n\nText\n"),
+                              ("---\r\nUpdated: \r\n\told\r\n---\r\nText\r\n", "---\r\nUpdated: x\r\n---\r\nText\r\n"),
+                              ("Updated:\n    old\n    more\n\nText\n", "Updated: x\n    more\n\nText\n"),
+                              ("Updated: old\n    more\n\nText\n", "Updated: x\n    more\n\nText\n"),
+                              ("Updated:\n    \n    code\n", "Updated: x\n    \n    code\n"),
+                              ("Updated:\n\n    code\n", "Updated: x\n\n    code\n"),
+                              ("Updated:\n    old", "Updated: x\n")):
+            with self.subTest(before=before):
+                self.assertEqual(with_front_matter(before, "Updated", "x"), after)
+
     def test_a_header_below_a_tag_is_left_alone(self):
         for page in ("{# a note -#}\nTitle: Seen\n\nText\n", "{# a note #}Title: Seen\n\nText\n",
                      "\n{%- set a = 1 -%}\n\nTitle: Seen\n\nText\n", "{% set a = 1 -%}\n---\nTitle: Seen\n---\n\nText\n",

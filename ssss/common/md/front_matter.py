@@ -60,6 +60,8 @@ def with_front_matter(page, key, value) -> str:
                          "Have the header at the top, with an empty line after it")
     said = _line_of(key, lines, header)
     if said is not None:
+        if _is_value_below(said, lines, header):
+            del lines[said + 1]
         lines[said] = re.sub(r":[^\r\n]*", lambda found: ": " + value, lines[said], count=1)
     else:
         lines.insert(_place_for(key, lines, header), key + ": " + value + _line_ending(lines) * (1 if header else 2))
@@ -68,6 +70,11 @@ def with_front_matter(page, key, value) -> str:
 
 def _line_of(key, lines, header) -> int | None:
     return next((at for at in range(header) if re.match(" {0,3}" + key + ":", lines[at], re.IGNORECASE)), None)
+
+
+def _is_value_below(at, lines, header) -> bool:
+    is_empty = not lines[at].partition(":")[2].strip()
+    return is_empty and at + 1 < header and re.match(r"(?: {4}| {0,3}\t)\s*\S", lines[at + 1]) is not None
 
 
 def _place_for(key, lines, header) -> int:
