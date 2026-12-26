@@ -222,7 +222,8 @@ class WholeSite(unittest.TestCase):
             self.assertEqual(sorted(re.findall(r'href="[^"]*/reference/([^"]+)"', menu)), sorted(modules))
             self.assertEqual(re.findall(r"<strong>(.*?)</strong>", menu),
                              ["ssss", "ssss.common", "ssss.common.application", "ssss.common.fs", "ssss.common.io",
-                              "ssss.common.md", "ssss.configuration", "ssss.generate", "ssss.render", "ssss.serve"])
+                              "ssss.common.md", "ssss.configuration", "ssss.generate", "ssss.plugins", "ssss.render",
+                              "ssss.serve"])
             self.assertIn('ssss.render.route.html" aria-current="page">route</a>', menu)
             self.assertNotIn("<aside>", (out / "reference/index.html").read_text(encoding="utf-8"))
 
