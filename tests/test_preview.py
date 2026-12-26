@@ -73,7 +73,10 @@ class SameAsABuild(Previewed):
         name = re.search(rb"resized/\S+", self.preview.show("a.html")).group().decode("utf-8")
         self.assertTrue(self.preview.show(name).startswith(b"\x89PNG"))
         self.assertFalse((self.shown / "whole").exists())
-        self.assertIsNone(self.preview.show("resized/missing.png"))
+        secret = self.shown / "secret.txt"
+        secret.write_text("secret")
+        for outside in ("missing.png", "../../secret.txt", "../../" * 20 + str(secret), str(secret), "", "\0"):
+            self.assertIsNone(self.preview.show("resized/" + outside), outside)
 
     def test_with_every_choice_that_moves_or_adds_files(self):
         self.settings(clean_urls=True, agent_ready=True, encoding="latin-1", site={"blog_url": "/news/all"})
