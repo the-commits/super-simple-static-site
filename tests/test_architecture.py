@@ -76,7 +76,7 @@ class Architecture(unittest.TestCase):
         for package in ("ssss.render", "ssss.configuration", "ssss.generate", "ssss.serve"):
             self.assertEqual([path for path in importers_of(package) if path.startswith("ssss/plugins/")], [], package)
         self.assertEqual([path for path in importers_of("ssss.plugins") if not path.startswith("ssss/plugins/")],
-                         ["ssss/configuration/application.py", "ssss/configuration/plugins.py"])
+                         ["ssss/configuration/application.py"])
 
     def test_only_the_program_knows_the_preview(self):
         self.assertEqual([path for path in importers_of("ssss.serve") if not path.startswith("ssss/serve/")],

@@ -93,7 +93,7 @@ Inside these functions, a plugin can also use:
 | `add.all_topics()` | The [topics](topics.md) of the blog |
 
 They only work inside a function, since no page is read yet when `plugin` is called. The two lists can be used in functions, filters, files, and hooks for
-`layout` and `write`, but not in other hooks or in events, since the lists may not be ready there.
+`layout` and `write`, but not in other hooks, in events or in an extension to Markdown, since the lists may not be ready there.
 
 ## Examples
 
@@ -135,6 +135,9 @@ def plugin(add, settings):
     add.markdown("toc", permalink="#")
 ```
 
+The sign is left out where the heading is used as a title, such as in lists and the feed. ssss knows it by its class, `headerlink`, so keep that one if you
+set `permalink_class`.
+
 ### Change the HTML of some pages
 
 `plugins/spaces.py` keeps a number and its unit on the same line, but only in the blog. A hook gets the value of the step and the name of the page, and
@@ -171,7 +174,7 @@ def plugin(add, settings):
 ```
 
 Each page has `title`, `description`, `date`, `updated`, `topics`, `url`, `page_url` and `content`. Text is written in the [`encoding`](settings.md) of the site.
-Give bytes for something else, such as an image. The files are written last, and aren't in the sitemap. A file that the site already has is kept, and so are
+Give bytes for something else, such as an image, or JSON with letters like `å` on a site that isn't in UTF-8. The files are written last, and aren't in the sitemap. A file that the site already has is kept, and so are
 the stylesheets of ssss.
 
 ### Which pages are slow
@@ -197,9 +200,9 @@ version of ssss never takes a name that your site uses. You get a warning when a
 one of its functions.
 
 `site`, `content`, `page_url`, `breadcrumbs` and `markdown_url` always come from ssss. A function can't have the name of a value that ssss uses, such as `title`,
-`date` or `image`, since every page would get the function instead of the value. The message says so.
+`date` or `image`, since the templates would get the function instead of the value. The message says so.
 
-In your own `rss.xml.j2`, `sitemap.xml.j2` and `llms.txt.j2`, `posts` and `pages` are lists that ssss gives, whatever a plugin says.
+In your own `rss.xml.j2`, `posts` is the list of posts that ssss gives, also when a plugin has a function called `posts`.
 
 ## When something is wrong
 

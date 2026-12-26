@@ -6,12 +6,9 @@
 import logging
 import os
 from copy import deepcopy
-from functools import partial
 
 from ssss.common.fs.directory import holds
-from ssss.common.application.variables import application_default_site
-from ssss.plugins import mistake_in_markdown
-from ssss.render import ALWAYS_FROM_SSSS, FUNCTIONS_OF_SSSS, filter_names, names_in_shared_templates
+from ssss.render import ALWAYS_FROM_SSSS, FUNCTIONS_OF_SSSS, VALUES_IN_TEMPLATES, filter_names
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +48,7 @@ def with_plugins(config, offered, directory) -> dict:
 
         - ``functions``, ``filters``: The functions and the filters, by name.
         - ``markdown``: The extensions to Markdown.
-        - ``markdown_mistake``: A function that takes an error from one of them, and gives one that names the plugin.
+        - ``in_markdown``: A function that calls the one it gets, which converts a page with them.
         - ``more_files``: Pairs of an ``Origin``, and a function that takes the pages and gives more files.
         - ``lent``: Where the site puts what plugins can use when the pages are made.
 
@@ -65,8 +62,7 @@ def with_plugins(config, offered, directory) -> dict:
     return config | {
         "env_globals": offered.functions | config["env_globals"], "functions": offered.functions, "filters": offered.filters,
         "markdown": tuple(extension for _, extension in offered.markdown),
-        "markdown_mistake": partial(mistake_in_markdown, [origin for origin, _ in offered.markdown]),
-        "more_files": offered.files, "lent": offered.lent,
+        "in_markdown": offered.in_markdown, "more_files": offered.files, "lent": offered.lent,
         "not_sources": (*config["not_sources"], directory)}
 
 
@@ -129,5 +125,5 @@ def _refuse_names_of_values(name, origin):
     Raises:
         ValueError: If the name is one of those.
     """
-    if name in (names_in_shared_templates() | {*application_default_site()}) - {*FUNCTIONS_OF_SSSS}:
+    if name in VALUES_IN_TEMPLATES:
         raise ValueError(str(origin) + ": ssss uses the name " + name + " for something else. Choose another name")

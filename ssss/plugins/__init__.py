@@ -10,7 +10,6 @@ knows nothing of pages and templates: what the plugins offer reaches those throu
 
 from .chosen import Chosen, chosen_plugins
 from .loading import load_plugins
-from .mistakes import mistake_in_markdown
 from .offers import Offered
 
-__all__ = ["Chosen", "Offered", "chosen_plugins", "load_plugins", "mistake_in_markdown"]
+__all__ = ["Chosen", "Offered", "chosen_plugins", "load_plugins"]

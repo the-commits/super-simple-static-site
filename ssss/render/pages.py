@@ -129,17 +129,17 @@ class Converter:
     it.
     """
 
-    def __init__(self, reader, extensions=(), mistake=None):
+    def __init__(self, reader, extensions=(), in_markdown=None):
         """Start without any pages.
 
         Args:
             reader: The ``PageReader`` of the site.
             extensions: More extensions to Markdown, from ``page_extension``.
-            mistake: A function that takes an error from one of them, and gives the error to raise instead. It must be there if
-                there are extensions.
+            in_markdown: A function that calls the one it gets, which converts a page, and raises ``ValueError`` if an
+                extension has a mistake. It must be there if there are extensions.
         """
         self.__extensions = extensions
-        self.__mistake = mistake
+        self.__in_markdown = in_markdown
         self.__reader = reader
         self.__steps = reader.steps
         self.__converted = {}
@@ -229,6 +229,6 @@ class Converter:
         if not self.__extensions:
             return to_html(text)
         try:
-            return to_html(text, *self.__extensions)
-        except (Exception, SystemExit) as e:
-            raise ValueError(name + ": " + str(self.__mistake(e))) from e
+            return self.__in_markdown(lambda: to_html(text, *self.__extensions))
+        except ValueError as e:
+            raise ValueError(name + ": " + str(e)) from e

@@ -466,15 +466,31 @@ class Mistakes(WithPlugins):
             self.assertIn("plugin mine: ssss uses the name " + name + " for something else", self.refused())
 
     def test_a_link_to_the_heading_itself_is_no_part_of_a_title(self):
-        self.adds("add.markdown('toc', permalink='#', permalink_class='own')")
         self.settings(site={"breadcrumbs": True}, agent_ready=True)
-        self.page("blog/tea.md", "Date: 2026-01-02\n\n# Green [tea](/tea)\n\nHi\n")
-        built = self.build()
-        for name in ("blog/index.html", "blog/tea.html", "blog/tea.md", "rss.xml", "llms.txt"):
-            self.assertIn("Green tea", self.text(built, name), name)
-            self.assertNotIn("Green tea#", self.text(built, name), name)
-        self.adds("add.markdown('toc', anchorlink=True)")
-        self.assertIn("Green tea", self.text(self.build(), "llms.txt"))
+        self.page("blog/tea.md", "Date: 2026-01-02\n\n# Why [tea](/tea) is *green*\n\nHi\n")
+        for options in ("permalink='#'", "permalink='#', permalink_class='a headerlink b'", "permalink='#', anchorlink=True",
+                        "anchorlink=True", "permalink='#', permalink_leading=True"):
+            self.adds("add.markdown('toc', " + options + ")")
+            built = self.build()
+            for name in ("blog/index.html", "blog/tea.html", "blog/tea.md", "rss.xml", "llms.txt"):
+                self.assertIn("Why tea is green", self.text(built, name), name + options)
+                self.assertNotRegex(self.text(built, name), "#Why tea is|Why tea is green#", name + options)
+
+    def test_an_extension_to_markdown_can_not_ask_for_lists(self):
+        self.plugin("mine", "from markdown.extensions import Extension\nfrom markdown.preprocessors import Preprocessor\n\n"
+                            "def plugin(add, settings):\n    class Lists(Preprocessor):\n"
+                            "        def run(self, lines): return [str(add.posts('blog'))]\n\n"
+                            "    class Ours(Extension):\n"
+                            "        def extendMarkdown(self, md): md.preprocessors.register(Lists(md), 'lists', 1)\n\n"
+                            "    add.markdown(Ours())\n")
+        self.assertIn("(mine.py, line 6), in an extension to Markdown: add.posts can't be used in an extension to Markdown",
+                      self.ssss().stdout)
+
+    def test_names_that_the_templates_only_use_themselves_are_free(self):
+        self.page("tea.md", "Image: /a.png\n\nHi\n")
+        before = self.build()
+        self.adds("@add.function", "def summary(): return 'x'", "@add.function", "def alt(): return 'x'")
+        self.assertEqual(self.text(self.build(), "tea.html"), self.text(before, "tea.html"))
 
     def test_the_nearest_wins_in_the_feed_too(self):
         self.settings(site={"tea": "Green"})

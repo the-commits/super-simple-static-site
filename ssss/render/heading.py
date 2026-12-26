@@ -17,12 +17,11 @@ HEADINGS = ((HEADING_FROM_MARKDOWN, TO_THE_LAST_END_FROM_MARKDOWN), (ANY_OTHER_H
 TAG = re.compile(r"<[^>]+>")
 LINE_BREAK = re.compile(r"\s*\n\s*")
 WRITTEN_LINE_BREAK = re.compile(r"<br(?:[\s/][^>]*)?>", re.IGNORECASE)
-HEADING_ID = re.compile(r'<h1\s[^>]*?\bid="([^">]*)"', re.IGNORECASE)
-LINK = re.compile(r'<a\s[^>]*?\bhref="#([^">]*)"[^>]*>(?:(?!</a>).)*</a>', re.DOTALL | re.IGNORECASE)
+PERMALINK = re.compile(r'<a class="(?:[^">]* )?headerlink(?: [^">]*)?"[^>]*>[^<]*</a>')
 ANY_HEADING = re.compile(r"<h1[\s>]", re.IGNORECASE)
 
 
-def heading_text(content, can_link_to_itself=False) -> str:
+def heading_text(content, can_have_permalink=False) -> str:
     """Find the heading of a page, to use as a title.
 
     A heading without attributes, as Markdown makes them, is chosen before one with attributes, even if it comes later. One
@@ -30,8 +29,8 @@ def heading_text(content, can_link_to_itself=False) -> str:
 
     Args:
         content: The HTML of the page.
-        can_link_to_itself: Whether to leave out a link from a heading to its own ``id``, since the site has an extension to
-            Markdown that can write one. It is often a sign such as ``#``.
+        can_have_permalink: Whether to leave out links with the class ``headerlink``, since the site has an extension to
+            Markdown that can write one. It leads to the heading itself, and is often a sign such as ``#``.
 
     Returns:
         The heading on one line, without tags. Empty if there is none.
@@ -41,7 +40,7 @@ def heading_text(content, can_link_to_itself=False) -> str:
         'Cats & dogs'
         >>> heading_text('<h1 class="logo">Pets</h1><h1>Cats</h1>'), heading_text("<p>Hi</p>")
         ('Cats', '')
-        >>> heading_text('<h1 id="cats">Cats<a href="#cats">#</a></h1>', can_link_to_itself=True)
+        >>> heading_text('<h1 id="cats">Cats<a class="headerlink" href="#cats">#</a></h1>', can_have_permalink=True)
         'Cats'
     """
     shown = re.sub(COMMENT, "", content, flags=re.DOTALL)
@@ -49,28 +48,9 @@ def heading_text(content, can_link_to_itself=False) -> str:
         with_an_end = to_the_last_end.match(shown)
         found = with_an_end and heading.search(with_an_end.group())
         if found:
-            text = _without_markup(_without_link_to_itself(found.group())) if can_link_to_itself else ""
-            return text or _without_markup(found.group(1))
+            text = found.group(1)
+            return _without_markup(PERMALINK.sub("", text) if can_have_permalink else text)
     return ""
-
-
-def _without_link_to_itself(heading) -> str:
-    """Remove the links from a heading to its own ``id``.
-
-    Args:
-        heading: The HTML of the heading, with its tags.
-
-    Returns:
-        The HTML without them.
-
-    Example:
-        >>> _without_link_to_itself('<h1 id="a">See <a href="/b">b</a> <a class="own" href="#a">#</a></h1>')
-        '<h1 id="a">See <a href="/b">b</a> </h1>'
-    """
-    its_id = HEADING_ID.match(heading)
-    if not its_id:
-        return heading
-    return LINK.sub(lambda link: "" if link.group(1) == its_id.group(1) else link.group(), heading)
 
 
 def _without_markup(heading) -> str:

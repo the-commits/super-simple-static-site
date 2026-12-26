@@ -88,7 +88,7 @@ class SpecialFiles:
         self.__has_start_page_copy = "index.md" in copies
         route = config.get("route", BlogRoute())
         self.pages = built_pages(self.__outpath, route, self.__encoding, copies, self.__texts["description"], meta_of_built,
-                                 partial(heading_text, can_link_to_itself=bool(config.get("markdown"))))
+                                 partial(heading_text, can_have_permalink=bool(config.get("markdown"))))
         self.__posts = newest_first(page for page in self.pages if is_post(page, route.url()))
 
     def write(self):

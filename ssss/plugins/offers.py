@@ -10,6 +10,7 @@ from pathlib import Path
 from ssss.common.md import page_extension
 from ssss.common.steps import CHANGED, EVERY_STEP, WATCHED
 from ssss.plugins.files import checked_files
+from ssss.plugins.mistakes import mistake_in_markdown
 
 STEPS_AFTER_THE_LISTS = ("layout", "write")
 WHEN_TOLD = "when a step is told"
@@ -37,6 +38,26 @@ class Offered:
         self.functions, self.filters, self.origins, self.lent = {}, {}, {}, {}
         self.variables, self.hooks, self.listeners, self.markdown, self.files, self.replaced = [], [], [], [], [], []
         self.inside = []
+
+    def in_markdown(self, convert):
+        """Convert a page with the extensions to Markdown. They can't ask for lists, since those may need the same converter.
+
+        Args:
+            convert: A function without arguments that does it.
+
+        Returns:
+            What the function gives.
+
+        Raises:
+            ValueError: If one of the extensions has a mistake.
+        """
+        self.inside.append("in an extension to Markdown")
+        try:
+            return convert()
+        except (Exception, SystemExit) as e:
+            raise mistake_in_markdown([origin for origin, _ in self.markdown], e) from e
+        finally:
+            self.inside.pop()
 
 
 class Offers:
