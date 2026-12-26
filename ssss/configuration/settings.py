@@ -99,9 +99,9 @@ def build_config(settings, arguments, settings_file) -> dict:
           above that start with ``no_``.
         - ``agent_ready``: Whether files for AI agents are written.
         - ``automatic_dates``: The setting ``dates``, or an empty dict.
-        - ``settings_file``: The same as the argument, so that it isn't published if it is in the source.
         - ``read_only``: Whether the source must stay as it is.
         - ``older_dates_file``: Where ssss 3.7.0 kept the dates, beside the settings. It may not exist.
+        - ``not_sources``: The output, the settings and the older dates, which aren't published if they are in the source.
 
     Raises:
         ValueError: If a setting can't be used. Nothing is written or deleted here, so the last build is still there.
@@ -120,11 +120,12 @@ def build_config(settings, arguments, settings_file) -> dict:
     if agent_ready:
         check_agent_settings(site)
     left_out = _left_out(arguments, places["searchpath"])
+    older_dates_file = Path(settings_file).with_suffix(".dates.yml")
     variables = {"site": site, "charset": html_charset(reading["encoding"])} | site | left_out
     return places | reading | left_out | {
         "route": route, "env_globals": variables, "agent_ready": agent_ready,
-        "automatic_dates": _automatic_dates(settings), "settings_file": settings_file, "read_only": arguments.read_only,
-        "older_dates_file": Path(settings_file).with_suffix(".dates.yml")}
+        "automatic_dates": _automatic_dates(settings), "read_only": arguments.read_only,
+        "older_dates_file": older_dates_file, "not_sources": (places["outpath"], settings_file, older_dates_file)}
 
 
 def _names_and_values(settings, name) -> dict:

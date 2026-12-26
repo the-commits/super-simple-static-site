@@ -52,7 +52,7 @@ class Site:
 
         Args:
             config: The settings: ``searchpath``, ``outpath``, ``encoding``, ``env_globals``, ``route``, ``rules``,
-                ``agent_ready``, ``settings_file`` and ``older_dates_file``. The rules are asked in their order, and before the
+                ``agent_ready`` and ``not_sources``. The rules are asked in their order, and before the
                 ones for binary and other files.
             engine: The ``Engine`` that finds the source files and reads the templates.
             dates: The ``AutomaticDates``. Without it, only a page that says ``yes`` gets dates.
@@ -70,7 +70,7 @@ class Site:
         self.output = Output(config["outpath"], self.encoding)
         self.blog = Blog(self.__list_posts, os.path.isdir(self.path(application_default_blog_directory())), self.route)
         self.__meta = {}
-        self.__places_without_sources = (config["outpath"], config["settings_file"], config["older_dates_file"])
+        self.__places_without_sources = config["not_sources"]
         self.__rules = [*config["rules"], CopyRule(self.searchpath, self.encoding), PlainRule()]
         self.__topic_rule = TopicRule()
         self.__engine = engine
@@ -273,10 +273,47 @@ class Site:
         """
         for name in self.__visible():
             logger.info("Rendering %s...", name)
-            with errors_that_name(name):
-                self.__rule(name).render(self, name)
+            self.__render(name)
             self.__warn_if_replaced(name)
         self.__write_shared_files_that_pages_link_to()
+
+    def render_one(self, built) -> bool:
+        """Write one page or file of the site, and nothing else but its Markdown copy.
+
+        Args:
+            built: Its path in the built site, such as ``blog/first.html``.
+
+        Returns:
+            True if it is written. False if the site has no such file, or if it is one of those that are made of the whole
+            site, such as the feed. A shared stylesheet is written even if no page links to it.
+
+        Raises:
+            FileNotFoundError: If a template is missing. The other errors are also the same as those of ``render``.
+        """
+        if built in self.built:
+            self.__render(self.built[built])
+            return True
+        if built in shared_static_files():
+            self.__write_shared_file(built)
+            return True
+        return False
+
+    def __render(self, name):
+        """Write what becomes of one source file. Errors say in which file they are.
+
+        Args:
+            name: The source file, or the name of a page in ``generated``.
+        """
+        with errors_that_name(name):
+            self.__rule(name).render(self, name)
+
+    def __write_shared_file(self, name):
+        """Write a shared stylesheet.
+
+        Args:
+            name: Its name, as in ``shared_static_files``.
+        """
+        self.write(Name(name), self.get_template(name), {})
 
     def get_template(self, name):
         """Read a file as a template.
@@ -311,7 +348,7 @@ class Site:
         links = stylesheets_linked_from_build(self.output.directory, self.encoding)
         for name in shared_static_files():
             if name not in self.sources and is_linked(name, links):
-                self.write(Name(name), self.get_template(name), {})
+                self.__write_shared_file(name)
 
     def __warn_if_replaced(self, name):
         """Warn if two source files become the same file, since only one of them is seen.

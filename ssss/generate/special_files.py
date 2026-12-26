@@ -20,7 +20,7 @@ from ssss.common.application.variables import (
     read_shared_file,
 )
 from ssss.common.md import read_text, rss_date
-from ssss.generate.agents import CATALOG, content_signal, generate_agent_files
+from ssss.generate.agents import AGENT_FILES, CATALOG, content_signal, generate_agent_files
 from ssss.generate.pages import built_pages, is_post
 from ssss.render import BlogRoute, JinjaEngine
 from ssss.render.engine import errors_that_name
@@ -28,10 +28,27 @@ from ssss.render.listing import newest_first
 
 logger = logging.getLogger(__name__)
 
+AT_THE_TOP = ("sitemap.xml", "rss.xml", "feed.xml", "llms.txt", "robots.txt")
 UTF_8_THAT_BROWSERS_RECOGNIZE = "utf-8-sig"
 ROBOTS = ("User-agent: *\n{% if signal %}Content-Signal: {{ signal }}\n{% endif %}Allow: /\n"
           "{% if not no_sitemap %}\nSitemap: {{ url }}/sitemap.xml{% endif %}"
           "{% if catalog %}\nAgentmap: {{ url }}{{ catalog }}{% endif %}")
+
+
+def is_special(name) -> bool:
+    """Tell if a file is one that ``SpecialFiles`` can write. Which ones it does write depends on the settings.
+
+    Args:
+        name: The path in the built site.
+
+    Returns:
+        True if it is one of them.
+
+    Example:
+        >>> is_special("rss.xml"), is_special("blog/rss.xml"), is_special(".well-known/ai-catalog.json")
+        (True, False, True)
+    """
+    return name in AT_THE_TOP or "/" + name in AGENT_FILES
 
 
 class SpecialFiles:

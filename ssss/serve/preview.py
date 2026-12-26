@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+"""Make the files of a site one at a time, when they are asked for, exactly as a build would."""
+
+import shutil
+from pathlib import Path
+from threading import Lock
+
+from ssss.generate.committed import Committed
+from ssss.generate.older_dates import moving_dates
+from ssss.generate.site import bake, open_site
+from ssss.generate.special_files import is_special
+from ssss.render import OutputName
+from ssss.render.cache import FileCache
+
+
+class Preview:
+    """Gives the files of the built site, without writing anything in the site itself.
+
+    A page is made alone. The feed and the other special files need every page, so the first of them that is asked for makes a
+    whole build, which is used until something changes. Only one file is made at a time.
+    """
+
+    def __init__(self, read_config, directory):
+        """Prepare the preview. Nothing is read yet.
+
+        Args:
+            read_config: A function without arguments that reads the settings of the build, see ``build_config``. It is called
+                again after each change.
+            directory: An empty directory outside the site, where the preview may write and remove files.
+        """
+        self.__read_config = read_config
+        self.__pages = Path(directory, "pages")
+        self.__whole = Path(directory, "whole")
+        self.__lock = Lock()
+        self.__cache = FileCache()
+        self.__encoding = None
+        self.__site = None
+
+    def forget(self):
+        """Look at the source and the settings again before the next file is made. Call it when something has changed."""
+        with self.__lock:
+            self.__site = None
+
+    def show(self, name) -> bytes | None:
+        """Make one file.
+
+        Args:
+            name: Its path in the built site, such as ``blog/first.html``.
+
+        Returns:
+            What the file holds. ``None`` if a build wouldn't write it.
+
+        Raises:
+            ValueError: If the settings, a page or a template has an error. The message says where.
+            OSError: If a file can't be read or written, or a template is missing.
+        """
+        with self.__lock:
+            if self.__site is None:
+                self.__site = self.__open()
+            if self.__site.render_one(name):
+                return (self.__pages / name).read_bytes()
+            if is_special(name):
+                return self.__from_whole_build(name)
+            return self.__copy_of_page(name)
+
+    def __open(self):
+        """Read the settings, and find the files of the site. What was made before is removed.
+
+        Returns:
+            The ``Site``, which writes in the directory of the preview.
+        """
+        for made_before in (self.__pages, self.__whole):
+            shutil.rmtree(made_before, ignore_errors=True)
+        self.__config = self.__read_config()
+        if self.__config["encoding"] != self.__encoding:
+            self.__cache, self.__encoding = FileCache(), self.__config["encoding"]
+        return open_site(*self.__what_to_build(self.__pages), self.__cache.of_file)
+
+    def __what_to_build(self, directory):
+        """Gather what a build needs.
+
+        Args:
+            directory: Where to build.
+
+        Returns:
+            The settings, the older versions of the pages, and the dates that aren't written in the pages yet.
+        """
+        config = self.__config | {"outpath": directory}
+        committed = Committed(config["searchpath"], config["encoding"], config["rules"][0].is_satisfied_by)
+        return config, committed, moving_dates(config, config["automatic_dates"]).changes
+
+    def __from_whole_build(self, name):
+        """Find a special file in a whole build, which is made the first time.
+
+        Args:
+            name: The path of the file.
+
+        Returns:
+            What it holds. ``None`` if the settings leave it out.
+        """
+        if not self.__whole.exists():
+            unfinished = self.__whole.with_name("unfinished")
+            shutil.rmtree(unfinished, ignore_errors=True)
+            unfinished.mkdir()
+            bake(*self.__what_to_build(unfinished))
+            unfinished.rename(self.__whole)
+        file = self.__whole / name
+        return file.read_bytes() if file.is_file() else None
+
+    def __copy_of_page(self, name):
+        """Find the Markdown copy of a page. It is written together with the page.
+
+        Args:
+            name: The path of the copy.
+
+        Returns:
+            What it holds. ``None`` if there is no such page, or if the site has no copies.
+        """
+        if name.endswith(".md"):
+            self.__site.render_one(OutputName(name).value())
+        return (self.__pages / name).read_bytes() if name in self.__site.output.copies else None
