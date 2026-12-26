@@ -4,7 +4,12 @@
 """A build from start to finish."""
 
 from ssss.generate.committed import Committed
-from ssss.generate.dates import warn_about_unsaved_dates, warn_about_what_is_not_committed, write_dates
+from ssss.generate.dates import (
+    warn_about_unreadable_dates,
+    warn_about_unsaved_dates,
+    warn_about_what_is_not_committed,
+    write_dates,
+)
 from ssss.generate.forgotten import warn_about_forgotten_updates
 from ssss.generate.older_dates import moving_dates, save_moved_dates, with_new_dates
 from ssss.generate.output import empty_output
@@ -39,6 +44,7 @@ def build(config) -> str:
         save_moved_dates(config, with_new_dates(moving, site.dates.new))
         new = {name: dates for name, dates in site.dates.new.items() if name not in moving.entries}
         write_dates(config["searchpath"], config["encoding"], new)
+    warn_about_unreadable_dates(site)
     warn_about_forgotten_updates(config, committed, site, moving.entries)
     if not config["strict"]:
         return ""

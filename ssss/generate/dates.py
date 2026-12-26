@@ -12,9 +12,13 @@ import logging
 from pathlib import Path
 
 from ssss.common.fs.file import overwrite_file
-from ssss.common.md import read_meta, with_front_matter
+from ssss.common.md import read_meta, unreadable_part, with_front_matter
 
 logger = logging.getLogger(__name__)
+
+HOW_TO_WRITE_IT = ": %s. Write it as 2026-12-24 or 2026-12-24 18:00"
+UNREADABLE = {"date": "%s: %s can't be read, so it doesn't count",
+              "time": "%s: the time in %s can't be read as it is written"}
 
 
 def write_dates(searchpath, encoding, new):
@@ -64,6 +68,22 @@ def warn_about_what_is_not_committed(new, moving, older_file):
     for name in (name for name, dates in new.items() if "Updated" in dates):
         logger.warning("%s was changed after the last commit, so its Updated is new in every build. "
                        "Run a plain ssss where you write, and commit the page", name)
+
+
+def warn_about_unreadable_dates(site):
+    """Warn about each date of a page that isn't a date, or that has a time that isn't read as it is written.
+
+    The site is already built. Readers see the date as it is written, but lists, the feed and the sitemap don't understand it.
+
+    Args:
+        site: The rendered ``Site``. Only the pages that it publishes are looked at.
+    """
+    for name in site.built.values():
+        meta = site.meta(name) if site.is_page(name) and name not in site.generated else {}
+        for key in ("Date", "Updated"):
+            unreadable = unreadable_part(meta.get(key.lower()))
+            if unreadable:
+                logger.warning(UNREADABLE[unreadable] + HOW_TO_WRITE_IT, name, key, meta[key.lower()])
 
 
 def change_dates(searchpath, encoding, changes) -> dict:

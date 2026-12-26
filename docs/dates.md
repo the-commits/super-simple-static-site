@@ -12,6 +12,9 @@ A post shows both. Lists have the latest day and time first, as they are written
 nothing. It is also `lastmod` in the sitemap, where a time needs an offset; without one, only the day is written. In the
 feed, a time without an offset is UTC.
 
+Each build warns about a date that can't be read, such as `2026-02-30`. Readers see it as it is written, but the post comes last in
+lists and has no date in the feed. It also warns about a time that can't be read as it is written, such as `6:00 PM`.
+
 ## Automatic dates
 
 ssss can write both lines in the front matter for you. A new site has this in `ssss.yml`, and an older site can add it:
