@@ -426,6 +426,17 @@ class Program(Served):
         self.program.send_signal(signal.SIGINT)
         self.assertEqual(self.program.communicate(timeout=20)[0].count("example.com/below"), 1)
 
+    def test_a_warning_that_is_there_from_the_start_is_told_once(self):
+        self.stop()
+        self.settings(site={"url": "https://example.com/below"})
+        self.program = subprocess.Popen([sys.executable, "-m", "ssss", "--serve", "0"], cwd=self.root, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        told = self.told_until("http://localhost")
+        self.port = int(re.search(r"http://localhost:(\d+)", told).group(1))
+        self.body("/")
+        self.program.send_signal(signal.SIGINT)
+        self.assertEqual((told + self.program.communicate(timeout=20)[0]).count("example.com/below"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

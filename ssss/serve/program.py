@@ -46,7 +46,7 @@ def serve(read_config, port):
         watcher = Watcher(lambda: _places(server.preview.config, commits))
         Thread(target=_watch, args=(watcher, server), daemon=True).start()
         logger.info("The site is shown at %s until you press Ctrl+C", server.url)
-        _tell_only_what_is_new()
+        _tell_only_warnings()
         _stop_in_the_same_way_as_with_ctrl_c()
         try:
             server.serve_forever()
@@ -141,30 +141,6 @@ def _watch(watcher, server):
         time.sleep(max(LOOKS_AGAIN_AFTER, took) if watcher.is_settling else max(LOOKS_EVERY, SHARE_OF_THE_TIME * took))
 
 
-def _tell_only_what_is_new():
-    """Print only warnings from now on, and each of them once, since the settings are read again after every change."""
+def _tell_only_warnings():
+    """Print only warnings from now on, since the settings are read again after every change."""
     logging.getLogger(application_name()).setLevel(logging.WARNING)
-    for handler in logging.getLogger().handlers:
-        handler.addFilter(_NotToldBefore())
-
-
-class _NotToldBefore(logging.Filter):
-    """Lets each message through once."""
-
-    def __init__(self):
-        """Start without any messages."""
-        super().__init__()
-        self.__told = set()
-
-    def filter(self, record):
-        """Tell if a message is new.
-
-        Args:
-            record: The message.
-
-        Returns:
-            True the first time.
-        """
-        is_new = record.getMessage() not in self.__told
-        self.__told.add(record.getMessage())
-        return is_new
