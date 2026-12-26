@@ -330,6 +330,9 @@ class Told(Hooked):
         self.page("tea.md", "One")
         self.page("tea.html", "Two")
         self.page("photo.png", "\0not really")
+        (self.root / "plugins").mkdir()
+        (self.root / "plugins/more.py").write_text("def plugin(add, settings): add.files(lambda pages: {'a.txt': 'A'})\n")
+        self.settings(plugins={"production": {"more": None}})
         self.addCleanup(setattr, sys, "argv", sys.argv)
         sys.argv = ["ssss"]
         build(Application(self.steps))

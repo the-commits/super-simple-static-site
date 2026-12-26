@@ -11,4 +11,4 @@ site:
     Start: [getting-started, pages, settings, commands]
     Your site: [templates, topics, dates, breadcrumbs]
     Shown by others: [social-media, agent-ready]
-    Build on ssss: [how-it-works, browsers]
+    Build on ssss: [plugins, how-it-works, browsers]
