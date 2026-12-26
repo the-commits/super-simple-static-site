@@ -57,7 +57,7 @@ class Hooked(Scaffolded):
     def built_with(self, *hooks, listeners=()):
         build(self.read_config(hooks, listeners))
         output = self.root / "site/build"
-        return {path.relative_to(output).as_posix(): path.read_bytes().decode("utf-8-sig")
+        return {path.relative_to(output).as_posix(): path.read_bytes().decode("utf-8-sig", "replace")
                 for path in output.rglob("*") if path.is_file()}
 
     def source(self, name):
@@ -337,10 +337,11 @@ class Told(Hooked):
         self.page("blog/new.md", "New\n")
         self.page("tea.md", "One")
         self.page("tea.html", "Two")
-        self.page("photo.png", "\0not really")
+        Image.new("RGB", (64, 8)).save(self.root / "site/source/photo.png")
+        self.page("photo.md", "![x](/photo.png)\n")
         (self.root / "plugins").mkdir()
         (self.root / "plugins/more.py").write_text("def plugin(add, settings): add.files(lambda pages: {'a.txt': 'A'})\n")
-        self.settings(plugins={"production": {"more": None}})
+        self.settings(plugins={"production": {"more": None}}, images={"sizes": [16]})
         self.addCleanup(setattr, sys, "argv", sys.argv)
         sys.argv = ["ssss"]
         build(Application(self.steps))
