@@ -109,7 +109,7 @@ def meta_of(text) -> dict:
     Returns:
         The keys in small letters, and their values as text. A value on several lines is a list of them, and so are the values
         of a key that is there more than once. But ``title``, ``description`` and ``image_alt`` are joined to one line, and
-        ``date`` and ``updated`` have only their first line. A key without a value has an empty text.
+        ``date`` and ``updated`` have only the first line that isn't empty. A key without a value has an empty text.
         Empty if there is no front matter.
 
     Example:
@@ -129,7 +129,7 @@ def meta_of(text) -> dict:
             meta[text] = one_line(meta[text])
     for moment in ("date", "updated"):
         if isinstance(meta.get(moment), list):
-            meta[moment] = meta[moment][0]
+            meta[moment] = next(filter(str.strip, meta[moment]), "")
     return meta
 
 
