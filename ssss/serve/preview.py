@@ -20,16 +20,24 @@ class Preview:
 
     A page is made alone. The feed and the other special files need every page, so the first of them that is asked for makes a
     whole build, which is used until something changes. Only one file is made at a time.
+
+    Attributes:
+        config: The settings as they were when they last could be read.
     """
 
     def __init__(self, read_config, directory):
-        """Prepare the preview. Nothing is read yet.
+        """Prepare the preview, and read the settings. No page is read yet.
 
         Args:
             read_config: A function without arguments that reads the settings of the build, see ``build_config``. It is called
                 again after each change.
             directory: An empty directory outside the site, where the preview may write and remove files.
+
+        Raises:
+            ValueError: If a setting can't be used.
+            OSError: If the settings can't be read.
         """
+        self.config = read_config()
         self.__read_config = read_config
         self.__pages = Path(directory, "pages")
         self.__whole = Path(directory, "whole")
@@ -73,9 +81,9 @@ class Preview:
         """
         for made_before in (self.__pages, self.__whole):
             shutil.rmtree(made_before, ignore_errors=True)
-        self.__config = self.__read_config()
-        if self.__config["encoding"] != self.__encoding:
-            self.__cache, self.__encoding = FileCache(), self.__config["encoding"]
+        self.config = self.__read_config()
+        if self.config["encoding"] != self.__encoding:
+            self.__cache, self.__encoding = FileCache(), self.config["encoding"]
         return open_site(*self.__what_to_build(self.__pages), self.__cache.of_file)
 
     def __what_to_build(self, directory):
@@ -87,7 +95,7 @@ class Preview:
         Returns:
             The settings, the older versions of the pages, and the dates that aren't written in the pages yet.
         """
-        config = self.__config | {"outpath": directory}
+        config = self.config | {"outpath": directory}
         committed = Committed(config["searchpath"], config["encoding"], config["rules"][0].is_satisfied_by)
         return config, committed, moving_dates(config, config["automatic_dates"]).changes
 

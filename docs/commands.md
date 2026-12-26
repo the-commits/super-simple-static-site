@@ -7,6 +7,7 @@ looks in `~/.ssss/`. `ssss --help` shows the flags.
 |---|---|
 | `--scaffold` | Create config, directories, and starter files, then build |
 | `--init` | Create config and directories only |
+| `--serve [PORT]` | [Show the site while you write](getting-started.md#look-at-it-while-you-write), at <http://localhost:8000> or another port, without building it |
 | `--config`, `-c` | Path to a configuration file |
 | `--read-only` | Build without writing [dates](dates.md) in the pages, for a server that builds what others commit |
 | `--agent-ready` | (beta) Also write [files for AI agents](agent-ready.md) |

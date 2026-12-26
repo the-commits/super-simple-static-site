@@ -19,6 +19,8 @@ jobs:
         run: sudo safaridriver --enable
       - name: Check it
         run: poetry run scripts/check-browser --dir site/build --browser safari --screenshots pictures --log pictures/browser.log
+      - name: Write in a site while it is shown
+        run: poetry run scripts/check-serve --browser safari --log pictures/serve.log
       - name: Keep the pictures and the log
         if: always()
         uses: actions/upload-artifact@v7

@@ -65,12 +65,16 @@ class Architecture(unittest.TestCase):
         self.assertEqual(importers_of("jinja2"), ["ssss/render/engine.py"])
 
     def test_common_does_not_know_the_other_packages(self):
-        for package in ("ssss.render", "ssss.configuration", "ssss.generate"):
+        for package in ("ssss.render", "ssss.configuration", "ssss.generate", "ssss.serve"):
             self.assertEqual([path for path in importers_of(package) if path.startswith("ssss/common/")], [], package)
 
     def test_render_does_not_know_its_callers(self):
-        for package in ("ssss.configuration", "ssss.generate"):
+        for package in ("ssss.configuration", "ssss.generate", "ssss.serve"):
             self.assertEqual([path for path in importers_of(package) if path.startswith("ssss/render/")], [], package)
+
+    def test_only_the_program_knows_the_preview(self):
+        self.assertEqual([path for path in importers_of("ssss.serve") if not path.startswith("ssss/serve/")],
+                         ["ssss/__init__.py"])
 
 
 if __name__ == "__main__":

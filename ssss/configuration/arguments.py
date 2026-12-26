@@ -7,6 +7,8 @@ import argparse
 
 from ssss.common.application import application_description, application_name, application_version
 
+USUAL_PORT = 8000
+HIGHEST_PORT = 65535
 STARTING_A_SITE = {
     "--init": "Create configuration file and site directory structure",
     "--scaffold": "Run --init and write starter template and content files",
@@ -51,10 +53,34 @@ def read_arguments(given=None) -> argparse.Namespace:
                         help="Move the dates that ssss 3.7.0 kept in ssss.dates.yml to the pages, without building")
     parser.add_argument("-v", "--version", action="version", version=application_version())
     _add_switches(parser, BUILDING_A_SITE)
+    parser.add_argument("--serve", nargs="?", type=_port, const=USUAL_PORT, metavar="PORT",
+                        help="Show the site in the browser while you write, without building it. The port is "
+                             + str(USUAL_PORT) + " if you don't choose one")
     arguments = parser.parse_args(given)
     if arguments.convert_dates and arguments.read_only:
         parser.error("--convert-dates writes in the pages, so it can't be used with --read-only")
+    does_something_else = arguments.init or arguments.convert_dates or arguments.customize is not None
+    if arguments.serve is not None and does_something_else and not arguments.scaffold:
+        parser.error("--serve shows a finished site, so it can't be used with --init, --customize or --convert-dates")
     return arguments
+
+
+def _port(written) -> int:
+    """Read the number of a port.
+
+    Args:
+        written: What is written after ``--serve``.
+
+    Returns:
+        The number. 0 means any port that is free.
+
+    Raises:
+        ValueError: If it isn't the number of a port.
+    """
+    port = int(written)
+    if port not in range(HIGHEST_PORT + 1):
+        raise ValueError(written)
+    return port
 
 
 def _add_switches(parser, switches):

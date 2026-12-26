@@ -90,6 +90,29 @@ class Application:
         if self.__arguments.customize is not None:
             customize(self.config, self.__arguments.customize)
 
+    def read_config_again(self) -> dict:
+        """Read the settings as they are now, with the same choices from the command line. Nothing is made.
+
+        Returns:
+            The settings of the build, see ``build_config``.
+
+        Raises:
+            OSError: If the file can't be read.
+            ValueError: If a setting can't be used, or the source is missing.
+        """
+        settings = with_defaults(application_default_config_data(), read_settings(self.__settings_file))
+        config = build_config(settings, self.__arguments, self.__settings_file)
+        refuse_missing_source(config["searchpath"])
+        return config
+
+    def port(self) -> int | None:
+        """Tell where to show the site while it is written.
+
+        Returns:
+            The port after ``--serve``, or ``None`` if the site is to be built instead.
+        """
+        return self.__arguments.serve
+
     def only_creates_structure(self):
         """Tell if ssss is done when the settings and the directories are made.
 

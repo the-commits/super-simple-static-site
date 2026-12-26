@@ -33,6 +33,12 @@ So a page is rendered twice: first its text, then its layout. Pages and layouts 
 A page can list other pages, and a topic page has no file at all. So `render/site.py` first finds out what the site holds, and only as much as
 somebody asks for. `render/blog.py` does the same for posts and topics.
 
+## The site in the browser while you write
+
+`ssss --serve` uses the same code as a build, but asks for one page at a time. `Preview` in `ssss/serve/preview.py` makes a new `Site` after each change and
+renders only what the browser asks for, in a temporary directory. The front matter and the headings of all other pages are kept in
+`render/cache.py` until their files change. So a page is always the same as in a build, and nobody has to know which pages depend on which.
+
 ## The names of a page
 
 | Name | For example | With `blog_url: /articles` and `clean_urls: yes` |
@@ -52,6 +58,7 @@ somebody asks for. `render/blog.py` does the same for posts and topics.
 | `ssss/render/` | Pages, templates, topics and breadcrumbs | `common` |
 | `ssss/configuration/` | Settings and flags, and new sites | the two above, and one check in `generate` |
 | `ssss/generate/` | A whole build, and the special files | `common` and `render` |
+| `ssss/serve/` | The site in the browser while you write | `common`, `render` and `generate` |
 | `ssss/scaffold/` | The templates and stylesheets, and the first pages of a new site | |
 
 Only `render/engine.py` knows Jinja. Only `ssss/__init__.py` prints an error and exits. All other code raises `ValueError` or an `OSError`, with a text that
