@@ -9,6 +9,8 @@ from pathlib import Path
 from ssss.common.application import application_default_config_data
 from ssss.common.fs import find_config
 from ssss.common.fs.directory import create_directory_if_not_exists
+from ssss.common.io import warnings_told_to
+from ssss.common.steps import Steps
 from ssss.configuration.arguments import read_arguments
 from ssss.configuration.checks import refuse_missing_source
 from ssss.configuration.default import config_file_path
@@ -26,8 +28,11 @@ class Application:
     ``application.config["outpath"]``. ``data`` has the settings as they are in the file, with default values.
     """
 
-    def __init__(self):
+    def __init__(self, steps=None):
         """Read the settings and make what is missing. All choices come from the command line.
+
+        Args:
+            steps: The ``Steps`` to read and build in. Without it, nothing is changed and nobody is told.
 
         Raises:
             OSError: If there are no settings, or a file can't be read or written.
@@ -35,6 +40,7 @@ class Application:
             SystemExit: If the command line asks for help or the version, or is wrong.
         """
         self.config = {}
+        self.__steps = steps or Steps()
         self.data = application_default_config_data()
         self.__arguments = read_arguments()
         self.__settings_file = _chosen_file(self.__arguments.config)
@@ -80,8 +86,7 @@ class Application:
             OSError: If a file can't be read or written.
             ValueError: If a setting can't be used, the source is missing, or ``--customize`` names an unknown file.
         """
-        self.data = with_defaults(self.data, read_settings(self.__settings_file))
-        self.config = build_config(self.data, self.__arguments, self.__settings_file)
+        self.data, self.config = self.__read(self.data)
         if not self.__starts_a_site():
             refuse_missing_source(self.config["searchpath"])
         only_shows_the_site = self.port() is not None and not self.__starts_a_site()
@@ -102,10 +107,27 @@ class Application:
             OSError: If the file can't be read.
             ValueError: If a setting can't be used, or the source is missing.
         """
-        settings = with_defaults(application_default_config_data(), read_settings(self.__settings_file))
-        config = build_config(settings, self.__arguments, self.__settings_file)
+        _, config = self.__read(application_default_config_data())
         refuse_missing_source(config["searchpath"])
         return config
+
+    def __read(self, defaults) -> tuple[dict, dict]:
+        """Read the settings, in the step ``settings``. All checks are made on what the hooks want them to be.
+
+        Args:
+            defaults: The default settings.
+
+        Returns:
+            The settings as they are in the file, with default values, and then those of the build, with the ``steps``.
+
+        Raises:
+            OSError: If the file can't be read.
+            ValueError: If a setting can't be used.
+        """
+        with warnings_told_to(lambda text: self.__steps.tell("warning", message=text)):
+            said = self.__steps.run("settings", "", lambda: read_settings(self.__settings_file))
+            settings = with_defaults(defaults, said)
+            return settings, build_config(settings, self.__arguments, self.__settings_file) | {"steps": self.__steps}
 
     def port(self) -> int | None:
         """Tell where to show the site while it is written.

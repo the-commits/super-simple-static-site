@@ -6,6 +6,7 @@
 import logging
 import signal
 import time
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
@@ -136,9 +137,29 @@ def _watch(watcher, server):
         changes = watcher.changes()
         took = time.thread_time() - started
         if changes:
-            server.preview.forget()
-            server.listeners.tell("styles" if all(path.endswith(".css") for path in changes) else "reload")
+            what_to_do = "styles" if all(path.endswith(".css") for path in changes) else "reload"
+            source = server.preview.config["searchpath"]
+            server.preview.forget(sorted(_name_in(source, path) for path in changes), what_to_do)
+            server.listeners.tell(what_to_do)
         time.sleep(max(LOOKS_AGAIN_AFTER, took) if watcher.is_settling else max(LOOKS_EVERY, SHARE_OF_THE_TIME * took))
+
+
+def _name_in(source, path) -> str:
+    """Name a file as others know it.
+
+    Args:
+        source: The source directory.
+        path: The full path of the file.
+
+    Returns:
+        Its path in the source, with slashes. A file that is somewhere else, such as the settings, has only its name.
+
+    Example:
+        >>> _name_in("/site/source", "/site/source/blog/tea.md"), _name_in("/site/source", "/site/ssss.yml")
+        ('blog/tea.md', 'ssss.yml')
+    """
+    file = Path(path)
+    return file.relative_to(source).as_posix() if file.is_relative_to(source) else file.name
 
 
 def _tell_only_warnings():

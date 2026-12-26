@@ -6,12 +6,14 @@ import os
 import random
 import re
 import shutil
+import sys
 import tempfile
 
 from scaffolded import Scaffolded
 
 from ssss.common.application import application_default_config_data
-from ssss.common.steps import Steps
+from ssss.common.steps import CHANGED, WATCHED, Steps
+from ssss.configuration.application import Application
 from ssss.configuration.arguments import read_arguments
 from ssss.configuration.settings import build_config, read_settings, with_defaults
 from ssss.generate.site import build
@@ -170,6 +172,80 @@ class Watched(Hooked):
         steps = {step for step, _ in self.told_about()}
         self.assertEqual(steps & {"feed", "agent_files", "dates", "copy"}, set())
         self.assertIn("sitemap", steps)
+
+
+class Told(Hooked):
+    def setUp(self):
+        super().setUp()
+        self.told = []
+        self.steps = Steps(listeners=[("*", self.told.append)])
+
+    def messages(self, step):
+        return [(event.page, event.message) for event in self.told if event.step == step]
+
+    def preview(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        return Preview(lambda: self.read_config() | {"steps": self.steps}, temporary.name)
+
+    def test_a_warning_of_a_build(self):
+        self.page("tea.md", "One")
+        self.page("tea.html", "Two")
+        build(Settings(self.read_config() | {"steps": self.steps}))
+        self.assertEqual(self.messages("warning"), [("", "tea.html and tea.md both become tea.html: tea.md is used")])
+        build(self.read_config())
+        self.assertEqual(len(self.messages("warning")), 1)
+
+    def test_what_happens_in_the_preview(self):
+        preview = self.preview()
+        preview.show("blog/tea.html")
+        preview.forget(["blog/tea.md", "ssss.yml"], "reload")
+        self.assertEqual(self.messages("change"), [])
+        preview.show("index.html")
+        self.assertEqual(self.messages("show"), [("blog/tea.html", ""), ("index.html", "")])
+        self.assertEqual(self.messages("change"), [("blog/tea.md", ""), ("ssss.yml", "")])
+        self.assertEqual(self.messages("reload"), [("", "reload")])
+        preview.show("index.html")
+        self.assertEqual(len(self.messages("change")), 2)
+
+    def test_a_warning_in_the_preview(self):
+        self.settings(dates={"published": True})
+        self.page("blog/tea.md", "Title: Tea\nTopics: Tea\n\nHi\n")
+        self.page("blog/topics/Tea.md", "Mine\n")
+        self.preview().show("index.html")
+        self.assertIn("blog/topics/Tea.md is not the page of a topic", str(self.messages("warning")))
+
+    def test_every_step_is_run(self):
+        self.settings(agent_ready=True, dates={"published": True}, site={"breadcrumbs": True})
+        self.page("blog/new.md", "New\n")
+        self.page("tea.md", "One")
+        self.page("tea.html", "Two")
+        self.page("photo.png", "\0not really")
+        self.addCleanup(setattr, sys, "argv", sys.argv)
+        sys.argv = ["ssss"]
+        build(Application(self.steps))
+        preview = self.preview()
+        preview.forget(["tea.md"], "reload")
+        preview.show("tea.html")
+        self.assertEqual({event.step for event in self.told}, {*CHANGED, *WATCHED})
+
+
+class TheSettings(Hooked):
+    def application(self, *hooks, flags=()):
+        self.addCleanup(setattr, sys, "argv", sys.argv)
+        sys.argv = ["ssss", *flags]
+        return Application(Steps(hooks))
+
+    def test_a_hook_changes_them_before_they_are_checked(self):
+        config = self.application(("settings", lambda said, _: said | {"clean_urls": True, "site": {"title": "Chai"}}))
+        self.assertEqual((config["env_globals"]["title"], config["route"].page_url("a.html")), ("Chai", "/a"))
+        self.assertEqual(config.read_config_again()["env_globals"]["title"], "Chai")
+        with self.assertRaisesRegex(ValueError, "encoding"):
+            self.application(("settings", lambda said, _: said | {"encoding": "tea"}))
+
+    def test_the_same_steps_are_used_in_the_build(self):
+        build(self.application(("html", lambda html, page: html + "!")))
+        self.assertIn("Hello :)</p>!", (self.root / "site/build/blog/tea.html").read_text(encoding="utf-8"))
 
 
 class DatesFromHooks(Hooked):

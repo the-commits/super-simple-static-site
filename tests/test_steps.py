@@ -59,7 +59,7 @@ class Events(unittest.TestCase):
 
     def test_a_step_is_told_when_it_is_done(self):
         self.assertEqual(self.steps("html").run("html", "tea.md", lambda: self.clock.takes(2, "Tea")), "Tea")
-        self.assertEqual([tuple(event) for event in self.told], [("html", "tea.md", 2)])
+        self.assertEqual([event[:3] for event in self.told], [("html", "tea.md", 2)])
 
     def test_only_the_steps_that_are_asked_for_are_told(self):
         steps = self.steps("feed")
@@ -90,7 +90,7 @@ class Events(unittest.TestCase):
             self.clock.takes(1)
 
         steps.run("build", "", build)
-        self.assertEqual([tuple(event) for event in self.told],
+        self.assertEqual([event[:3] for event in self.told],
                          [("read", "a.md", 100), ("read", "b.md", 100), ("build", "", 2)])
 
     def test_time_in_hooks_belongs_to_the_step(self):
@@ -111,11 +111,19 @@ class Events(unittest.TestCase):
                 steps.run("html", "tea.md", lambda: {}[self.clock.takes(3)])
 
         steps.run("build", "", build)
-        self.assertEqual([tuple(event) for event in self.told], [("build", "", 0)])
+        self.assertEqual([event[:3] for event in self.told], [("build", "", 0)])
 
     def test_an_event_can_be_sent_as_json(self):
         self.steps("html").run("html", "tea.md", lambda: self.clock.takes(0.5, "Tea"))
-        self.assertEqual(json.loads(json.dumps(self.told[0]._asdict())), {"step": "html", "page": "tea.md", "seconds": 0.5})
+        self.assertEqual(json.loads(json.dumps(self.told[0]._asdict())),
+                         {"step": "html", "page": "tea.md", "seconds": 0.5, "message": ""})
+
+    def test_something_that_happens_can_be_told_with_a_message(self):
+        steps = Steps(listeners=[("warning", self.told.append), ("warning", lambda event: self.clock.takes(9)),
+                                 ("build", self.told.append)], clock=self.clock)
+        steps.run("build", "", lambda: steps.tell("warning", message="Look"))
+        self.assertEqual([tuple(event) for event in self.told], [("warning", "", 0, "Look"), ("build", "", 0, "")])
+        Steps().tell("warning", message="Nobody hears")
 
 
 if __name__ == "__main__":

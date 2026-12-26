@@ -8,6 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from threading import Lock
 
+from ssss.common.io import warnings_told_to
+from ssss.common.steps import Steps
 from ssss.generate.committed import Committed
 from ssss.generate.older_dates import moving_dates
 from ssss.generate.site import bake, open_site
@@ -49,11 +51,21 @@ class Preview:
         self.__cache = FileCache()
         self.__encoding = None
         self.__site = None
+        self.__untold = []
 
-    def forget(self):
-        """Look at the source and the settings again before the next file is made. Call it when something has changed."""
+    def forget(self, changed=(), browsers_do=""):
+        """Look at the source and the settings again before the next file is made. Call it when something has changed.
+
+        Those who listen to the steps are told when the next file is made, since the settings can choose others to listen.
+
+        Args:
+            changed: The names of the files that have changed.
+            browsers_do: What the browsers are told to do, ``styles`` or ``reload``. Empty if they aren't told anything.
+        """
         with self.__lock:
             self.__site = None
+            self.__untold += [("change", name, "") for name in changed]
+            self.__untold += [("reload", "", browsers_do)] * bool(browsers_do)
 
     def show(self, name) -> bytes | None:
         """Make one file.
@@ -73,11 +85,26 @@ class Preview:
             if self.__site is None or now.date() != self.__now.date():
                 self.__now, self.__site = now, None
                 self.__site = self.__open()
-            if self.__site.render_one(name):
-                return (self.__pages / name).read_bytes()
-            if is_special(name):
-                return self.__from_whole_build(name)
-            return self.__copy_of_page(name)
+            steps = self.config.get("steps") or Steps()
+            while self.__untold:
+                steps.tell(*self.__untold.pop(0))
+            with warnings_told_to(lambda text: steps.tell("warning", message=text)):
+                return steps.run("show", name, lambda: self.__make(name))
+
+    def __make(self, name):
+        """Make one file, in the way that is quickest for it.
+
+        Args:
+            name: Its path in the built site.
+
+        Returns:
+            The same as ``show``, and it raises the same errors.
+        """
+        if self.__site.render_one(name):
+            return (self.__pages / name).read_bytes()
+        if is_special(name):
+            return self.__from_whole_build(name)
+        return self.__copy_of_page(name)
 
     def __open(self):
         """Read the settings, and find the files of the site. What was made before is removed.
