@@ -92,7 +92,8 @@ Inside these functions, a plugin can also use:
 | `add.posts("blog")` | The posts in a directory, newest first, as [in a page](pages.md) |
 | `add.all_topics()` | The [topics](topics.md) of the blog |
 
-They only work inside a function, since no page is read yet when `plugin` is called.
+They only work inside a function, since no page is read yet when `plugin` is called. The two lists can be used in functions, filters, files, and hooks for
+`layout` and `write`, but not in other hooks or in events, since the lists may not be ready there.
 
 ## Examples
 
@@ -169,8 +170,9 @@ def plugin(add, settings):
         return {"data/titles.json": json.dumps(titles)}
 ```
 
-Each page has `title`, `description`, `date`, `updated`, `topics`, `url`, `page_url` and `content`. Text is written as UTF-8. Give bytes for something else, such as
-an image. The files are written last, and aren't in the sitemap. A file that the site already has is kept.
+Each page has `title`, `description`, `date`, `updated`, `topics`, `url`, `page_url` and `content`. Text is written in the [`encoding`](settings.md) of the site.
+Give bytes for something else, such as an image. The files are written last, and aren't in the sitemap. A file that the site already has is kept, and so are
+the stylesheets of ssss.
 
 ### Which pages are slow
 
@@ -194,7 +196,10 @@ itself, without the steps inside it.
 version of ssss never takes a name that your site uses. You get a warning when a plugin replaces a function or filter of ssss, or when nobody can use
 one of its functions.
 
-`site`, `content`, `page_url`, `breadcrumbs` and `markdown_url` always come from ssss.
+`site`, `content`, `page_url`, `breadcrumbs` and `markdown_url` always come from ssss. A function can't have the name of a value that ssss uses, such as `title`,
+`date` or `image`, since every page would get the function instead of the value. The message says so.
+
+In your own `rss.xml.j2`, `sitemap.xml.j2` and `llms.txt.j2`, `posts` and `pages` are lists that ssss gives, whatever a plugin says.
 
 ## When something is wrong
 
@@ -212,6 +217,6 @@ With `--serve`, the message is shown in the browser. Save the plugin again, and 
 - **A plugin can be a directory** with an `__init__.py`. Plugins can share code: `from .shared import words` gets it from `plugins/shared.py`. A plugin
   that is a directory writes `from ..shared import words`.
 - **`plugins/` is beside `ssss.yml`,** also when `--config` names a file somewhere else.
+- **`add` is only for `plugin`.** What is added later, inside a function, is refused.
 - **Lists ask for headings.** `posts()` reads a page that has no title, so a hook for `html` can be called for a page before its turn. Each page is changed once.
-- **A hook for `read` or `meta` can't use `add.posts`,** since the list of posts is made of what those hooks return.
 - **Dates from a hook** are shown but never written in your pages.

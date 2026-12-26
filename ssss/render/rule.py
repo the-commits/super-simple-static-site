@@ -16,8 +16,7 @@ from ssss.render.value import MarkdownName, MarkdownUrl, Name, OutputName
 
 
 ALWAYS_FROM_SSSS = ("site", "content", "page_url", "breadcrumbs", "markdown_url")
-NAMES_IN_TEMPLATES = (
-    "posts", "all_topics", "page_topics", "topic", "page_heading", "page_heading_id", "content_without_heading")
+FUNCTIONS_OF_SSSS = ("posts", "all_topics")
 
 
 class _PageRule(Rule):
@@ -225,7 +224,7 @@ def _described(name, page, site) -> str:
         or else the name of the file. A page that says nothing about its description gets that of the site.
     """
     return front_matter({
-        "title": page.get("title") or heading_text(page["content"]) or title_from_name(Path(name).stem),
+        "title": page.get("title") or heading_text(page["content"], bool(site.extensions)) or title_from_name(Path(name).stem),
         "description": page.get("description", site.variables.get("description")),
         "date": iso_moment(page.get("date")),
         "updated": iso_moment(page.get("updated")),

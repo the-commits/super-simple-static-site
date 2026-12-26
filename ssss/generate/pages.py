@@ -17,7 +17,7 @@ from ssss.render.topics import topic_titles
 INDEX = "index.html"
 
 
-def built_pages(outpath, route, encoding, copies, site_description, meta_of_built) -> list[dict]:
+def built_pages(outpath, route, encoding, copies, site_description, meta_of_built, heading_of=heading_text) -> list[dict]:
     """Describe every page of a built site.
 
     Args:
@@ -27,6 +27,7 @@ def built_pages(outpath, route, encoding, copies, site_description, meta_of_buil
         copies: The paths of the Markdown copies that were written, as text.
         site_description: What to say about a page that has no description.
         meta_of_built: A function that takes the path of a built page and gives its front matter, as ``Site.meta_of_built``.
+        heading_of: A function that takes the HTML of a page and gives its heading as text.
 
     Returns:
         A dict for each page, sorted by path, with these names:
@@ -49,7 +50,7 @@ def built_pages(outpath, route, encoding, copies, site_description, meta_of_buil
     for html_file in sorted(files_of_build(outpath, "*.html")):
         file = html_file.relative_to(outpath)
         content = html_file.read_text(encoding=encoding)
-        about = _about(meta_of_built(file.as_posix()), file, content, site_description)
+        about = _about(meta_of_built(file.as_posix()), file, heading_of(content), site_description)
         pages.append(_addresses(file, route, copies) | about | {"content": content})
     return pages
 
@@ -94,13 +95,13 @@ def _addresses(file, route, copies) -> dict:
     }
 
 
-def _about(own_meta, file, content, site_description) -> dict:
+def _about(own_meta, file, heading, site_description) -> dict:
     """Collect what is said about a page.
 
     Args:
         own_meta: Its front matter. A value on several lines may be a list.
         file: The path in the built site, as a ``Path``.
-        content: Its HTML.
+        heading: Its heading as text. Empty if it has none.
         site_description: What to say if the front matter has no description. One that is there but empty stays empty.
 
     Returns:
@@ -110,7 +111,7 @@ def _about(own_meta, file, content, site_description) -> dict:
     meta = {key: one_line(value) for key, value in own_meta.items()}
     return {
         "topics": topic_titles(own_meta.get("topics")),
-        "title": meta.get("title") or heading_text(content) or title_from_name(file.stem),
+        "title": meta.get("title") or heading or title_from_name(file.stem),
         "description": meta.get("description", site_description),
         "date": meta.get("date"),
         "updated": meta.get("updated"),

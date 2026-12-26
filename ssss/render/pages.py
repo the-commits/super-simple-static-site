@@ -129,14 +129,17 @@ class Converter:
     it.
     """
 
-    def __init__(self, reader, extensions=()):
+    def __init__(self, reader, extensions=(), mistake=None):
         """Start without any pages.
 
         Args:
             reader: The ``PageReader`` of the site.
             extensions: More extensions to Markdown, from ``page_extension``.
+            mistake: A function that takes an error from one of them, and gives the error to raise instead. It must be there if
+                there are extensions.
         """
         self.__extensions = extensions
+        self.__mistake = mistake
         self.__reader = reader
         self.__steps = reader.steps
         self.__converted = {}
@@ -206,6 +209,26 @@ class Converter:
             markdown = "\n" + self.__steps.run("markdown", name, lambda: header_and_body(fill_in())[1])
         else:
             markdown = self.__steps.run("markdown", name, fill_in)
-        html = self.__steps.run("html", name, lambda: to_html(markdown, *self.__extensions))
-        self.__headings_of_converted[name] = heading_text(html)
+        html = self.__steps.run("html", name, lambda: self.__to_html(name, markdown))
+        self.__headings_of_converted[name] = heading_text(html, bool(self.__extensions))
         return Converted(markdown, html)
+
+    def __to_html(self, name, text):
+        """Turn Markdown into HTML with the extensions of the site.
+
+        Args:
+            name: The source file.
+            text: The page as Markdown.
+
+        Returns:
+            The HTML.
+
+        Raises:
+            ValueError: If an extension has a mistake.
+        """
+        if not self.__extensions:
+            return to_html(text)
+        try:
+            return to_html(text, *self.__extensions)
+        except (Exception, SystemExit) as e:
+            raise ValueError(name + ": " + str(self.__mistake(e))) from e

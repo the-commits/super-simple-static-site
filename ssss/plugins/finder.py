@@ -10,10 +10,9 @@ from importlib.util import find_spec
 from pathlib import Path
 from types import ModuleType
 
-from ssss.plugins.mistakes import Origin
+from ssss.plugins.mistakes import INSTALLED, Origin
 
 PACKAGE = "ssss_plugins_of_the_site"
-INSTALLED = "ssss_"
 
 
 class _Loader(SourceFileLoader):
@@ -96,8 +95,8 @@ def find_plugin(name, directory) -> tuple:
         module, origin = INSTALLED + name, Origin(name, _place_of_installed(name, directory))
     try:
         function = getattr(importlib.import_module(module), "plugin", None)
-    except Exception as e:
-        raise origin.mistake(e) from e
+    except (Exception, SystemExit) as e:
+        raise origin.mistake(e, where=own[0].relative_to(directory).as_posix() if own else "") from e
     if not callable(function):
         raise ValueError(str(origin) + " has no function called plugin. It must have def plugin(add, settings):")
     return function, origin

@@ -5,6 +5,8 @@
 
 from pathlib import PurePosixPath, PureWindowsPath
 
+REFUSED = {".", "..", ".git"}
+
 
 def checked_files(files, origin) -> dict:
     """Refuse files that aren't inside the built site, or that aren't text or bytes.
@@ -33,6 +35,8 @@ def checked_files(files, origin) -> dict:
 def _is_inside(name) -> bool:
     r"""Tell if a path is that of a file inside the directory that it is counted from.
 
+    A ``.git`` there is kept between builds, and what is written in it can be run by git. So no file may be in it.
+
     Args:
         name: The path.
 
@@ -43,6 +47,6 @@ def _is_inside(name) -> bool:
         >>> [_is_inside(name) for name in ("data/tea.json", "../tea.json", "/tea.json", "a//b", "C:tea", "a\\b", "")]
         [True, False, False, False, False, False, False]
     """
-    if not isinstance(name, str) or "\\" in name or "\0" in name or PureWindowsPath(name).drive:
+    if not isinstance(name, str) or "\\" in name or not name.isprintable() or PureWindowsPath(name).drive:
         return False
-    return name == PurePosixPath(name).as_posix() and name != "." and not name.startswith("/") and ".." not in name.split("/")
+    return name == PurePosixPath(name).as_posix() and not name.startswith("/") and not REFUSED & {*name.lower().split("/")}
