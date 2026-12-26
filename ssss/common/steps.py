@@ -20,12 +20,15 @@ class Event(NamedTuple):
     Attributes:
         step: The name of the step.
         page: The source file that the step was for. Empty if it was for the whole site.
-        seconds: How long the step took, without the steps inside it.
+        seconds: How long the step took, without the steps inside it. 0 for something that only happens, such as a warning.
+        message: What there is to say about it: the text of a warning, or ``styles`` or ``reload`` for what a browser is told.
+            Empty for most steps.
     """
 
     step: str
     page: str
     seconds: float
+    message: str = ""
 
 
 class Steps:
@@ -94,10 +97,22 @@ class Steps:
         self.__seconds_inside = 0
         try:
             value = self.__changed(step, page, make())
-            self.__tell(Event(step, page, self.__clock() - started - self.__seconds_inside))
+            self.__call_listeners(Event(step, page, self.__clock() - started - self.__seconds_inside))
             return value
         finally:
             self.__seconds_inside = before + self.__clock() - started
+
+    def tell(self, step, page="", message=""):
+        """Tell those who listen about something that happens, without any work to measure.
+
+        Args:
+            step: Its name, one of ``WATCHED``.
+            page: The file that it is about. Empty if it is about the whole site.
+            message: What to say about it.
+        """
+        started = self.__clock()
+        self.__call_listeners(Event(step, page, 0, message))
+        self.__seconds_inside += self.__clock() - started
 
     def __changed(self, step, page, value):
         """Let the hooks of a step change its value.
@@ -121,8 +136,8 @@ class Steps:
             value = changed
         return value
 
-    def __tell(self, event):
-        """Tell those who listen that a step is done.
+    def __call_listeners(self, event):
+        """Give an event to those who listen for its step, and then to those who listen for every step.
 
         Args:
             event: The ``Event``.

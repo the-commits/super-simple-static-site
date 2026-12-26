@@ -30,6 +30,9 @@ poetry run pre-commit install --hook-type commit-msg
     older version that people use, and one with many pages. A site must never lose files, dates or addresses in an update. If
     the update can't do it for them, stop and say what to do.
 
+13. **What makes or changes text in the build is a step.** Run it with `Steps`, so that others can change or watch it, and write it in
+    the table in [how ssss works](docs/how-it-works.md#the-steps-of-a-build). A hook never changes what is written in a page.
+
 Rule 5 is also for size: `scripts/build-large-site` builds 10,000 posts with 3 images each, twice, and checks the result, the
 time and the memory. Run it before you open a pull request. CI runs it too.
 
@@ -38,7 +41,7 @@ your change, and shows every difference. CI runs it too. A difference that you m
 name of the file, where `*` stands for anything, and why, such as `*/rss.xml  the newest post is first`. Say it in the
 documentation too, for those who upgrade. Remove the lines after the next stable version.
 
-`tests/test_rules.py` and flake8 check rules 1 to 3 and the type hints, and tests of the built sites check rules 6, 7 and 11. The limits of 25 and
+`tests/test_rules.py` and flake8 check rules 1 to 3, the names of the steps in rule 13 and the type hints, and tests of the built sites check rules 6, 7 and 11. The limits of 25 and
 200 lines are not for tests.
 
 ## Running Tests

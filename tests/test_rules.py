@@ -8,6 +8,8 @@ import tokenize
 import unittest
 from pathlib import Path
 
+from ssss.common.steps import CHANGED, WATCHED
+
 ROOT = Path(__file__).parent.parent
 LINK = re.compile(r"\]\((?!\w+:|\{)([^)#\s]+)")
 PUBLISHED = re.compile(r"github\.com/the-commits/super-simple-static-site/blob/main/([^)#\s]+)")
@@ -133,6 +135,26 @@ class Rules(unittest.TestCase):
 
     def test_text_is_joined_with_plus(self):
         self.assertEqual(places(sources("ssss", "scripts", "tests"), ast.JoinedStr, lambda _: True), [])
+
+
+class StepsOfABuild(unittest.TestCase):
+    def test_the_steps_in_the_code_are_those_that_can_be_chosen(self):
+        code = {name: ast.parse(text) for name, text in sources("ssss").items() if name != "ssss/common/steps.py"}
+        nodes = [node for tree in code.values() for node in ast.walk(tree)]
+        run = {call.args[0].value for call in nodes if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+               and call.func.attr in ("run", "tell") and "steps" in ast.unparse(call.func.value).lower()
+               and call.args and isinstance(call.args[0], ast.Constant)}
+        words = {node.value for node in nodes if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+        self.assertGreater(len(run), 10)
+        self.assertEqual(run - {*CHANGED, *WATCHED}, set())
+        self.assertEqual({*CHANGED, *WATCHED} - words, set())
+
+    def test_the_documentation_names_them_all(self):
+        guide = (ROOT / "docs/how-it-works.md").read_text(encoding="utf-8")
+        part = guide.split("## The steps of a build")[1].split("\n## ")[0]
+        changed, watched = part.split("can only be watched")
+        self.assertEqual(re.findall(r"^\| `(\w+)` \|", changed, re.MULTILINE), list(CHANGED))
+        self.assertEqual(re.findall(r"^\| `(\w+)` \|", watched, re.MULTILINE), list(WATCHED))
 
 
 if __name__ == "__main__":

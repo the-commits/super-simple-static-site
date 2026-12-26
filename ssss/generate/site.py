@@ -3,6 +3,7 @@
 
 """A build from start to finish."""
 
+from ssss.common.io import warnings_told_to
 from ssss.common.steps import Steps
 from ssss.generate.committed import Committed
 from ssss.generate.dates import (
@@ -33,7 +34,9 @@ def build(config) -> str:
         ValueError: If the output holds files that ssss didn't build, or if something in the source has an error.
         OSError: If a file can't be read or written, or a template is missing.
     """
-    return (config.config.get("steps") or Steps()).run("build", "", lambda: _build(config))
+    steps = config.config.get("steps") or Steps()
+    with warnings_told_to(lambda text: steps.tell("warning", message=text)):
+        return steps.run("build", "", lambda: _build(config))
 
 
 def _build(config) -> str:

@@ -5,4 +5,4 @@
 
 from .charset import html_charset
 from .prompt import confirm_overwrite
-from .warnings import EachWarningOnce, WarningCounter
+from .warnings import EachWarningOnce, WarningCounter, warnings_told_to

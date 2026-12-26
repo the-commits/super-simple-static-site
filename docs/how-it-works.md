@@ -33,6 +33,47 @@ So a page is rendered twice: first its text, then its layout. Pages and layouts 
 A page can list other pages, and a topic page has no file at all. So `render/site.py` first finds out what the site holds, and only as much as
 somebody asks for. `render/blog.py` does the same for posts and topics.
 
+## The steps of a build
+
+What makes or changes text in a build is a step with a name. `Steps` in `ssss/common/steps.py` runs it. A **hook** gets a copy of the value of a step and the name of the page, and
+returns the value to use instead. A **listener** gets an `Event` when a step is done, with the step, the page, a message if there is one, and the seconds it took. Time in other steps
+inside it isn't counted. Without hooks and listeners nothing is changed, and a step costs less than a microsecond.
+
+These can be changed, and are run in this order for a page:
+
+| Step | The value |
+|---|---|
+| `settings` | What `ssss.yml` says, before it is checked |
+| `read` | The whole page as it is written |
+| `meta` | Its front matter, before ssss fills in dates |
+| `markdown` | Its text after Jinja, without the front matter |
+| `html` | Its text as HTML, also when only the heading is needed for a list |
+| `layout` | What the page gives the layout: the front matter, `content`, `page_url` and `breadcrumbs` |
+| `write` | The finished text of any file. The name is that of the file in the built site |
+
+Everything that shows a page follows from them. A title that is changed in `meta` is the same on the page, in lists, breadcrumbs, topics, the feed and the sitemap. A date from a hook
+is shown but never written in the page, and ssss doesn't fill in another one.
+
+These can only be watched, since they follow from the ones above:
+
+| Step | When it is done |
+|---|---|
+| `build` | The whole site is built |
+| `posts` | The posts in a directory are listed. The name is that of the directory |
+| `topics` | The topics of the blog are found |
+| `breadcrumbs` | The breadcrumbs of a page are made |
+| `copy` | A binary file is copied |
+| `sitemap` | `sitemap.xml` is written |
+| `feed` | `rss.xml` and `feed.xml` are written |
+| `llms` | `llms.txt` is written |
+| `robots` | `robots.txt` is written |
+| `agent_files` | The files for AI agents are written |
+| `dates` | New dates are written in the pages |
+| `warning` | ssss warns about something. The message is the warning |
+| `change` | A file is saved while `--serve` runs |
+| `show` | `--serve` has made a file for the browser |
+| `reload` | The browsers are told to reload. The message is `styles` if only the stylesheets are replaced |
+
 ## The site in the browser while you write
 
 `ssss --serve` uses the same code as a build, but asks for one page at a time. `Preview` in `ssss/serve/preview.py` makes a new `Site` after each change and
