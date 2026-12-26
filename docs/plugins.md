@@ -34,7 +34,8 @@ plugins:
 Now a page can say `{{ gallery("photos") }}`, and shows every photo in `site/source/photos`.
 
 The file has one function, `plugin`. ssss calls it before each build. `add` is where you say what the plugin has, and `settings` is what is written below its
-name in `ssss.yml`. A plugin without settings has only its name and a colon.
+name in `ssss.yml`. A plugin without settings has only its name and a colon, and gets an empty `settings`. So write `settings.get("columns", 3)` for a setting that can be
+left out. `settings["columns"]` stops the build if it is missing.
 
 ## Use one that others have made
 
@@ -88,7 +89,7 @@ Inside these functions, a plugin can also use:
 
 | | What it is |
 |---|---|
-| `add.source` | The directory with your pages, as a [`Path`](https://docs.python.org/3/library/pathlib.html) |
+| `add.source` | The directory with your pages, as a [`Path`](https://docs.python.org/3/library/pathlib.html). The files are as you wrote them: tags such as `{{ title }}` aren't filled in |
 | `add.posts("blog")` | The posts in a directory, newest first, as [in a page](pages.md) |
 | `add.all_topics()` | The [topics](topics.md) of the blog |
 
@@ -173,7 +174,21 @@ def plugin(add, settings):
         return {"data/titles.json": json.dumps(titles)}
 ```
 
-Each page has `title`, `description`, `date`, `updated`, `topics`, `url`, `page_url` and `content`. Text is written in the [`encoding`](settings.md) of the site.
+Each page has:
+
+| | What it is |
+|---|---|
+| `title`, `description`, `date`, `updated`, `topics` | What the page says about itself |
+| `page_url` | The address to link to |
+| `url` | The same address, but always with `.html` |
+| `markdown_url` | The address of the [Markdown copy](agent-ready.md), or `None` |
+| `file` | The path in the built site, such as `blog/tea.html` |
+| `lastmod`, `changefreq`, `priority` | What the sitemap says |
+| `content` | The whole finished page, with its layout. It isn't only the text, as `content` in a layout is. So a search index made from it has the menu and the footer of every page, unless you remove them |
+
+Other lines in the front matter aren't there. For posts, `add.posts("blog")` has them, with the same `page_url`.
+
+Text is written in the [`encoding`](settings.md) of the site.
 Give bytes for something else, such as an image, or JSON with letters like `å` on a site that isn't in UTF-8. The files are written last, and aren't in the sitemap. A file that the site already has is kept, and so are
 the stylesheets of ssss.
 
@@ -214,6 +229,8 @@ blog/tea.md, line 3: plugin gallery (gallery.py, line 7): KeyError: 'columns'
 ```
 
 With `--serve`, the message is shown in the browser. Save the plugin again, and the page comes back.
+
+`--serve` looks for changes in your pages, `ssss.yml` and `plugins/`. If a plugin reads a file somewhere else, reload the page yourself when you have changed that file.
 
 ## Good to know
 
