@@ -54,18 +54,28 @@ content.
 
 Set `title`, `description`, `author` and `url` in `ssss.yml` before you publish. See [settings](settings.md).
 
-## Look at it
+## Look at it while you write
 
 ```bash
-python3 -m http.server --directory site/build
+ssss --serve
 ```
 
-Then open <http://localhost:8000>. A file that is opened directly is shown without colours and layout, since the pages find their
-stylesheets from the root of a web server.
+Then open <http://localhost:8000>. Save a page, a template or `ssss.yml`, and the browser shows it at once. If only stylesheets have changed, they are
+replaced without reloading the page. Press Ctrl+C to stop. If the port is taken, choose another one: `ssss --serve 8001`.
+
+- **Nothing is written** in `site/build` or in your pages. A new post shows today's date, but it is written in the post when you build.
+- **A mistake** is shown in the browser, with the file and the line. The page comes back when you have corrected it.
+- **Links stay on your computer:** `site.url` is `http://localhost:8000` while you look.
+- **Only you see it.** It answers this computer only, and it isn't a web server to publish with.
+- Only the page that you look at is made, so it is fast also on a large site. `sitemap.xml`, the feed and `llms.txt` need every page, and take as long
+  as a build the first time after each change.
+
+A built site can be shown with any web server, such as `python3 -m http.server --directory site/build`. A file that is opened directly is
+shown without colours and layout, since the pages find their stylesheets from the root of a web server.
 
 ## Build it
 
-After each change, run ssss without flags in the same directory, and reload the page:
+When you are ready, run ssss without flags in the same directory:
 
 ```bash
 ssss

@@ -15,7 +15,9 @@ on:
       - "poetry.lock"
       - "scripts/browsers/**"
       - "scripts/check-browser"
+      - "scripts/check-serve"
       - "ssss/scaffold/**"
+      - "ssss/serve/**"
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
@@ -69,6 +71,9 @@ jobs:
         run: ${{ matrix.setup }}
       - name: Check it
         run: poetry run scripts/check-browser --dir site/build --browser ${{ matrix.browser }} --screenshots pictures --log pictures/browser.log ${{ matrix.options }}
+      - name: Write in a site while it is shown
+        if: matrix.browser != 'lynx'
+        run: poetry run scripts/check-serve --browser ${{ matrix.browser }} --log pictures/serve.log ${{ matrix.options }}
       - name: Keep the pictures and the log
         if: always() && matrix.browser != 'lynx'
         uses: actions/upload-artifact@v7
@@ -107,7 +112,9 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
-          script: poetry run scripts/check-browser --dir site/build --browser android --screenshots pictures --log pictures/browser.log
+          script: |
+            poetry run scripts/check-browser --dir site/build --browser android --screenshots pictures --log pictures/browser.log
+            poetry run scripts/check-serve --browser android --log pictures/serve.log
       - name: Keep the pictures and the log
         if: always()
         uses: actions/upload-artifact@v7

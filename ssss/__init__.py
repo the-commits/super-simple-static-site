@@ -8,6 +8,7 @@ The parts, and the order in which they work:
 - ``ssss.configuration`` reads the command line and ``ssss.yml``, and starts new sites.
 - ``ssss.generate`` builds the site, and writes the sitemap, the feed and the other special files.
 - ``ssss.render`` makes the pages from Markdown and templates.
+- ``ssss.serve`` shows the site in the browser while it is written.
 - ``ssss.common`` has what all of them use.
 
 This is the only place that catches errors, prints them and ends the program. The other parts raise built-in exceptions, with a
@@ -20,13 +21,14 @@ from ssss.common.application import application_name
 from ssss.configuration import application
 from ssss.generate import site
 from ssss.generate.older_dates import convert_dates
+from ssss.serve.program import serve
 
 
 def main():
     """Run the command ``ssss``: read the settings, and build the site unless something else is asked for.
 
     ``--init`` and ``--customize`` are done when the settings have been read, so nothing is built after them. ``--scaffold``
-    always builds.
+    always builds, or shows the site if ``--serve`` is given too.
 
     Raises:
         SystemExit: With code 1 if something goes wrong, after the reason is printed. The command line can also end the
@@ -38,6 +40,8 @@ def main():
     config = _read_config()
     if config.only_converts_dates():
         _do(convert_dates, config)
+    elif config.port() is not None:
+        _do(lambda config: serve(config.read_config_again, config.port()), config)
     elif not config.only_creates_structure() and not config.only_customizes():
         _do(site.build, config)
 

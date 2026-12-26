@@ -42,13 +42,13 @@ Topics: Rust, The web
 Text in **Markdown**.
 ```
 
-Build again:
+See it at <http://localhost:8000>, where it is shown again each time you save:
 
 ```bash
-ssss
+ssss --serve
 ```
 
-The post is now at `/blog/my-post.html`, and in the list of posts, the feed and the sitemap.
+Then build the site with `ssss`. The post is at `/blog/my-post.html`, and in the list of posts, the feed and the sitemap.
 
 ## Documentation
 

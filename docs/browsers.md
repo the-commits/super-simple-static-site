@@ -39,4 +39,5 @@ git clone https://github.com/the-commits/super-simple-static-site.git
 cd super-simple-static-site
 poetry install --with browsers
 poetry run scripts/check-browser --dir PATH_TO_YOUR_SITE/site/build --browser firefox
+poetry run scripts/check-serve --browser firefox           # write in a new site while it is shown
 ```

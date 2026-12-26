@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2023-2026 Magnus Åberg (The Commits) <himself@magnusaberg.me>
+
+"""Write in a new site while a real browser shows it with ``ssss --serve``, and check that each change is seen.
+
+It needs the packages of ``poetry install --with browsers``. The site is made in a temporary directory.
+"""
+
+import argparse
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from browsers.android import share_port
+from browsers.writing import Writer, steps
+
+BROWSERS = ("android", "chrome", "edge", "firefox", "ladybird", "opera", "safari")
+
+
+def parse_arguments():
+    """Read the command line.
+
+    Returns:
+        The choices: ``browser``, ``binary``, ``driver``, ``log`` and ``patience``.
+
+    Raises:
+        SystemExit: If the command line asks for help, or is wrong.
+    """
+    parser = argparse.ArgumentParser(description="Check in a real browser that ssss --serve shows each change.")
+    parser.add_argument("--browser", required=True, choices=BROWSERS, help="android is Chrome on a device connected with adb")
+    parser.add_argument("--binary", help="the browser's program (default: the installed one; Opera needs it)")
+    parser.add_argument("--driver", help="the browser's WebDriver program (default: found by Selenium)")
+    parser.add_argument("--log", type=Path, help="file for what the browser's WebDriver program says")
+    parser.add_argument("--patience", type=float, default=15, help="seconds to wait for each change (default: %(default)s)")
+    args = parser.parse_args()
+    if args.browser == "opera" and not args.binary:
+        parser.error("opera needs --binary, or Chrome is started in its place")
+    return args
+
+
+def seconds_until(is_seen, patience) -> float | None:
+    """Wait for something to be seen.
+
+    Args:
+        is_seen: A function without arguments that tells if it is.
+        patience: How many seconds to wait.
+
+    Returns:
+        How long it took, or ``None`` if it wasn't seen.
+    """
+    started = time.monotonic()
+    while time.monotonic() - started < patience:
+        if is_seen():
+            return time.monotonic() - started
+        time.sleep(0.02)
+    return None
+
+
+def main():
+    """Do each step, and print how long it took until the browser showed it.
+
+    Raises:
+        SystemExit: With 1 if a change wasn't seen, or something couldn't be started.
+    """
+    from browsers.webdriver import session
+
+    args = parse_arguments()
+    failed = False
+    try:
+        with (session(args.browser, args.binary, args.driver, args.log) as (browser, _),
+              tempfile.TemporaryDirectory() as directory, Writer(Path(directory)) as writer):
+            if args.browser == "android":
+                share_port(writer.port)
+            for told, change, is_seen in steps(writer, browser):
+                change()
+                took = seconds_until(is_seen, args.patience)
+                failed |= took is None
+                print(told + ": " + ("NOT SEEN" if took is None else format(took, ".2f") + " s"), flush=True)
+    except (OSError, ValueError) as e:
+        sys.exit(str(e))
+    sys.exit(failed)
+
+
+if __name__ == "__main__":
+    main()
