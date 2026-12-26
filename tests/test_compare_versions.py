@@ -14,6 +14,8 @@ sys.path.insert(0, str(PROJECT / "scripts"))
 from compare.builds import differences, unexpected  # noqa: E402
 from compare.sites import SITES, move_to_an_earlier_day  # noqa: E402
 
+NO_LUCK = "def build(config):\n    raise ValueError('no luck')\n\n\ndef as_it_was("
+
 
 class CompareVersions(unittest.TestCase):
     def setUp(self):
@@ -52,14 +54,13 @@ class CompareVersions(unittest.TestCase):
         self.assertIn("No difference is like plain/gone.html any more", result.stdout)
 
     def test_a_version_that_cannot_build_is_named(self):
-        start = "def build(config):"
-        after = self.changed_copy("ssss/generate/site.py", start, start + "\n    raise ValueError('no luck')")
+        after = self.changed_copy("ssss/generate/site.py", "def build(", NO_LUCK)
         result = self.script("--before", str(PROJECT), "--after", after, "--sites", "plain")
         self.assertEqual(result.returncode, 1)
         self.assertIn("no luck", result.stderr)
 
     def test_a_path_is_counted_from_where_the_script_is_run(self):
-        self.changed_copy("ssss/generate/site.py", "def build(config):", "def build(config):\n    raise ValueError('no luck')")
+        self.changed_copy("ssss/generate/site.py", "def build(", NO_LUCK)
         result = self.script("--before", str(PROJECT), "--after", "changed", "--sites", "plain")
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("no luck", result.stderr)

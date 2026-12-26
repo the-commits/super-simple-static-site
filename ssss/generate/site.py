@@ -4,7 +4,7 @@
 """A build from start to finish."""
 
 from ssss.generate.committed import Committed
-from ssss.generate.dates import warn_about_unsaved_dates, write_dates
+from ssss.generate.dates import warn_about_unsaved_dates, warn_about_what_is_not_committed, write_dates
 from ssss.generate.forgotten import warn_about_forgotten_updates
 from ssss.generate.older_dates import moving_dates, save_moved_dates, with_new_dates
 from ssss.generate.output import empty_output
@@ -13,7 +13,7 @@ from ssss.render import AutomaticDates, JinjaEngine, Site
 from ssss.render.cache import read_again
 
 
-def build(config):
+def build(config) -> str:
     """Build the whole site: the pages, the special files, and the dates that are new.
 
     The older file with dates is read before the output is emptied, so that a mistake in it doesn't cost the last build. Dates
@@ -21,6 +21,10 @@ def build(config):
 
     Args:
         config: The settings, from ``Application``. With ``read_only``, nothing in the source is changed.
+
+    Returns:
+        With ``strict``, why nobody can say if an ``Updated`` is forgotten. Empty if that is checked, or if no page shall have
+        such a date.
 
     Raises:
         ValueError: If the output holds files that ssss didn't build, or if something in the source has an error.
@@ -36,6 +40,10 @@ def build(config):
         new = {name: dates for name, dates in site.dates.new.items() if name not in moving.entries}
         write_dates(config["searchpath"], config["encoding"], new)
     warn_about_forgotten_updates(config, committed, site, moving.entries)
+    if not config["strict"]:
+        return ""
+    warn_about_what_is_not_committed(site.dates.new, moving.changes, config["older_dates_file"])
+    return committed.why_unknown(site.dates.followed)
 
 
 def bake(config, committed, moving, now=None) -> Site:

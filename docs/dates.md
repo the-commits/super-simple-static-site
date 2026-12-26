@@ -60,7 +60,7 @@ ssss && git add site/source
 
 **On a server that builds what you have committed**, use `ssss --read-only`. It shows the same dates but writes nothing in the
 pages, so that the next `git pull` works. A post that is committed without a `Date` is new in every such build, and ssss tells
-you which.
+you which. `ssss --strict` does the same, and [fails if a date is missing or forgotten](commands.md#on-a-build-server).
 
 When you move `Date` to a later day, remove `Updated`.
 

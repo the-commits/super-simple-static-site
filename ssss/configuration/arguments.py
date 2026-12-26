@@ -19,6 +19,7 @@ BUILDING_A_SITE = {
     "--no-feed": "Omit RSS feed from the build",
     "--no-sitemap": "Omit sitemap.xml from the build",
     "--read-only": "Build without writing dates in the pages, for a server that builds what others commit",
+    "--strict": "Build with --read-only, and end with code 1 if there is a warning, or 3 if Updated can't be checked",
     "--agent-ready": "(beta) Also write what AI agents look for: Markdown copies of the pages and a skill",
 }
 
@@ -60,6 +61,9 @@ def read_arguments(given=None) -> argparse.Namespace:
     if arguments.convert_dates and arguments.read_only:
         parser.error("--convert-dates writes in the pages, so it can't be used with --read-only")
     does_something_else = arguments.init or arguments.convert_dates or arguments.customize is not None
+    if arguments.strict and (does_something_else or arguments.scaffold or arguments.serve is not None):
+        parser.error("--strict checks a build of a finished site, so it can't be used with --scaffold, --init, --customize, "
+                     "--convert-dates or --serve")
     if arguments.serve is not None and does_something_else and not arguments.scaffold:
         parser.error("--serve shows a finished site, so it can't be used with --init, --customize or --convert-dates")
     return arguments
