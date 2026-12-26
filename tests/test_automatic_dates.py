@@ -212,6 +212,14 @@ class Updated(WithAutomaticDates):
                 self.page("blog/a.md", self.HEADER + "Updated: yes\n\nOther text\n")
                 self.assertNotIn("without a new Updated", self.ssss().stderr)
 
+    def test_a_date_on_the_line_below_is_kept(self):
+        for text in ("Title: A\nDate:\n    " + EARLIER + "\nUpdated:\n    " + LATER + "\n\nText\n",
+                     "Title: A\nDate: \n    " + EARLIER + "\n    more\n\nText\n"):
+            with self.subTest(text=text):
+                self.page("blog/a.md", text)
+                self.assertEqual(self.shown("blog/a.html")[0], EARLIER)
+                self.assertEqual((self.source / "blog/a.md").read_text(encoding="utf-8"), text)
+
     def test_a_line_that_was_removed_together_with_a_change_is_noticed(self):
         for before, after in (("Updated: " + LATER + "\n", ""), ("Updated: no\n", ""), ("", "Updated:\n")):
             with self.subTest(before=before, after=after):

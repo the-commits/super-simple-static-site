@@ -54,7 +54,7 @@ def meta_of(text) -> dict:
             meta[text] = one_line(meta[text])
     for moment in ("date", "updated"):
         if isinstance(meta.get(moment), list):
-            meta[moment] = meta[moment][0]
+            meta[moment] = next(filter(str.strip, meta[moment]), "")
     return meta
 
 
