@@ -4,7 +4,7 @@
 import logging
 from pathlib import Path
 
-from ssss.common.md import meta_of, parse_date, parse_moment, read_text, yes_or_no
+from ssss.common.md import meta_of, parse_date, parse_moment, read_text
 from ssss.render import is_automatic, is_on_a_later_day, words_of
 
 logger = logging.getLogger(__name__)
@@ -26,7 +26,7 @@ def _is_forgotten(chosen, name, before, after, moment) -> bool:
     meta = meta_of(after)
     said = meta.get("updated")
     return (is_automatic(chosen, "updated", name, None if parse_date(said) else said)
-            and (said == meta_of(before).get("updated") or yes_or_no(said) is True)
+            and (parse_date(said) is None or said == meta_of(before).get("updated"))
             and is_on_a_later_day(moment, meta.get("date"))
             and is_on_a_later_day(moment, said)
             and words_of(before) != words_of(after))
