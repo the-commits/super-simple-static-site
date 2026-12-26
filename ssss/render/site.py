@@ -60,8 +60,8 @@ class Site:
         Args:
             config: The settings: ``searchpath``, ``outpath``, ``encoding``, ``env_globals``, ``route``, ``rules``,
                 ``agent_ready`` and ``not_sources``. It can have ``steps``, ``images``, and what plugins offer: ``functions``,
-                ``filters``, ``markdown`` with ``in_markdown``, and ``lent``. The rules are asked in their order, and before the
-                ones for binary and other files.
+                ``filters``, ``markdown`` with ``in_markdown``, and ``lent``. The rules are asked in their order, and before
+                the ones for binary and other files.
             engine: The ``Engine`` that finds the source files and reads the templates.
             dates: The ``AutomaticDates``. Without it, only a page that says ``yes`` gets dates.
             remember: A function that is used as ``FileCache.of_file``. Give the one from a cache if several sites are made of

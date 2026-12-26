@@ -10,6 +10,31 @@ Every file in `site/source/` is built:
 If a page exists both as Markdown and as HTML, the Markdown is used, and ssss says so. Files are read and pages written in UTF-8, or in
 the `encoding` in `ssss.yml`. Set `followlinks: false` there to leave out directories that are symbolic links, also from `posts()`.
 
+## Images
+
+Save `photo.jpg` in `site/source/static`, and write this where it shall be shown:
+
+```markdown
+![What it shows](/static/photo.jpg)
+```
+
+To let a page with many images open faster, add this to `ssss.yml`:
+
+```yaml
+images:
+  lazy: yes
+```
+
+- **All images but the first wait** until the reader comes near them. The first one is loaded at once, since it is often seen when the page opens.
+- **The page doesn't jump** when an image comes, since it says how large each one is. That works for PNG, JPEG, GIF and WebP files in your site.
+- **Only images written in Markdown are changed,** not those that you have written as HTML, and not those in layouts.
+
+If you have a stylesheet of your own instead of the one from ssss, add this to it. Otherwise large photos are wider than the page:
+
+```css
+img[decoding][width][height] { max-width: 100%; height: auto; }
+```
+
 ## Front matter
 
 A page can start with lines about itself. The `---` around them can be left out, but not the empty line after them:

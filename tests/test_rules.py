@@ -11,6 +11,7 @@ from pathlib import Path
 from ssss.common.steps import CHANGED, WATCHED
 
 ROOT = Path(__file__).parent.parent
+EXAMPLE = re.compile(r"^```.*?^```$", re.DOTALL | re.MULTILINE)
 LINK = re.compile(r"\]\((?!\w+:|\{)([^)#\s]+)")
 PUBLISHED = re.compile(r"github\.com/the-commits/super-simple-static-site/blob/main/([^)#\s]+)")
 LICENSE = "AGPL-3.0-or-later"
@@ -110,7 +111,7 @@ class Rules(unittest.TestCase):
     def test_links_between_documents_work(self):
         documents = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", *(ROOT / "docs").glob("*.md")]
         for path in documents:
-            text = path.read_text(encoding="utf-8")
+            text = EXAMPLE.sub("", path.read_text(encoding="utf-8"))
             files = [path.parent / link for link in LINK.findall(text)] + [ROOT / file for file in PUBLISHED.findall(text)]
             self.assertEqual([str(file) for file in files if not file.exists()], [])
 
