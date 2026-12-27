@@ -91,7 +91,10 @@
     {%- endif %}
 
     {%- if site.seo is not sameas false %}
+    {%- set signal = site.content_signal if site.content_signal is mapping else {} %}
+    {%- if not no_llm and signal.get("ai-input", true) and signal.get("ai-train", true) %}
     <meta name="llm-content" content="allowed">
+    {%- endif %}
     {%- if not no_llm %}
     <link rel="llms-txt" href="{{ root }}/llms.txt">
     {%- endif %}
