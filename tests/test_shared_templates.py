@@ -115,6 +115,21 @@ class Charset(Scaffolded):
         self.assertIn("\ud55c\uad6d\uc5b4", page)
 
 
+class RefusedByTheSite(Scaffolded):
+    ALLOWED = '<meta name="llm-content" content="allowed">'
+
+    def test_no_page_says_that_everything_is_allowed(self):
+        self.assertNotIn(self.ALLOWED, self.text(self.build("--no-llm"), "index.html"))
+        for signal in ({"ai-train": False}, {"ai-input": False, "ai-train": True}, {"search": True, "ai-input": False}):
+            self.settings(site={"content_signal": signal})
+            self.assertNotIn(self.ALLOWED, self.text(self.build(), "index.html"), signal)
+
+    def test_other_sites_are_as_before(self):
+        for signal in (None, {}, {"search": False}, {"ai-input": True, "ai-train": True}, "yes"):
+            self.settings(site={"content_signal": signal})
+            self.assertIn(self.ALLOWED, self.text(self.build(), "index.html"), signal)
+
+
 class WithoutSeo(Scaffolded):
     SCAFFOLD = ("--scaffold", "--no-seo")
     TAGS = ('property="og:title"', 'name="twitter:card"', 'rel="canonical"', 'name="llm-content"')
